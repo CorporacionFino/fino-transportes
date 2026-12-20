@@ -426,10 +426,16 @@
             </div>
             <div class="flex flex-wrap gap-2">
               <button type="button" onclick="generarFactura()" class="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg text-sm transition">Generar factura</button>
+              <button type="button" id="fc-guardar" onclick="guardarFactura()" class="hidden bg-emerald-700 hover:bg-emerald-600 text-white px-4 py-2 rounded-lg text-sm transition">Guardar factura (queda sin liquidar)</button>
               <button type="button" id="fc-imprimir" onclick="window.print()" class="hidden bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-lg text-sm transition">Imprimir / guardar PDF</button>
             </div>
             <p id="fc-msg" class="text-sm text-slate-300"></p>
             <div id="factura-doc" class="fdoc hidden"></div>
+          </div>
+          <div id="facturas-guardadas" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+            <h3 class="font-semibold text-white">Facturas guardadas</h3>
+            <div id="fg-resumen" class="grid grid-cols-2 gap-2"></div>
+            <div id="fg-lista" class="divide-y divide-slate-800"></div>
           </div>
           <div id="crud-barra" class="bg-slate-900 border border-slate-800 rounded-xl p-3 space-y-3">
             <div class="barra-lista">
@@ -800,9 +806,9 @@ const SECCIONES = {
   },
   adelantos: {
     titulo: 'Facturas a conductores', nuevo: 'factura', tabla: 'adelantos_conductores', select: '*, conductores(nombre)', orden: ['fecha', false],
-    resumen: (f) => [['Facturas', f.length],
-      ['Sin liquidar', usd(f.filter(r => !r.liquidado).reduce((s, r) => s + Number(r.monto_usd || 0), 0)), `${f.filter(r => !r.liquidado).length} facturas`, 'text-amber-300'],
-      ['Liquidadas', usd(f.filter(r => r.liquidado).reduce((s, r) => s + Number(r.monto_usd || 0), 0)), '', 'text-emerald-300']],
+    resumen: (f) => [['Registros', f.length],
+      ['Por descontar', usd(f.filter(r => !r.liquidado).reduce((s, r) => s + Number(r.monto_usd || 0), 0)), `${f.filter(r => !r.liquidado).length} pendientes (se restan en la factura del chofer)`, 'text-amber-300'],
+      ['Ya descontados', usd(f.filter(r => r.liquidado).reduce((s, r) => s + Number(r.monto_usd || 0), 0)), '', 'text-emerald-300']],
     columnas: [
       ['Fecha', r => r.fecha], ['Conductor', r => r.conductores?.nombre], ['Concepto', r => r.concepto],
       ['Monto', r => usd(r.monto_usd), r => Number(r.monto_usd || 0)], ['Liquidado', r => r.liquidado ? 'Sí' : 'No'],
@@ -845,6 +851,7 @@ async function mostrar(tab) {
   $('p-crud').classList.toggle('hidden', !esCrud);
   $('garage').classList.toggle('hidden', tab !== 'vehiculos');
   $('factura-chofer').classList.toggle('hidden', tab !== 'adelantos');
+  $('facturas-guardadas').classList.toggle('hidden', tab !== 'adelantos');
   if (tab !== 'envivo') { salirRutaInd(); salirEnVivo(); }
   if (tab === 'envivo') return entrarEnVivo();
   if (tab === 'inicio') return cargarInicio();
@@ -853,7 +860,7 @@ async function mostrar(tab) {
   limpiarForm();
   await cargarTabla();
   if (tab === 'vehiculos') await pintarGarage();
-  if (tab === 'adelantos') await prepararFactura();
+  if (tab === 'adelantos') { await prepararFactura(); await pintarFacturasGuardadas(); }
 }
 
 /* ---------- Inicio ---------- */
@@ -862,14 +869,14 @@ async function cargarInicio() {
   const [v, g, a, veh] = await Promise.all([
     db.from('viajes').select('monto_cobro_usd, monto_pago_conductor_usd, estado').gte('fecha', desde),
     db.from('gastos_flota').select('monto_usd').gte('fecha', desde),
-    db.from('adelantos_conductores').select('monto_usd').eq('liquidado', false),
+    db.from('facturas_conductores').select('neto_usd').eq('pagada', false),
     db.from('vehiculos').select('placa, marca_modelo, kilometraje_actual, proximo_cambio_aceite_km').eq('activo', true),
   ]);
   const viajes = (v.data || []).filter(x => x.estado !== 'Cancelado');
   const cobro = viajes.reduce((s, x) => s + Number(x.monto_cobro_usd), 0);
   const pago = viajes.reduce((s, x) => s + Number(x.monto_pago_conductor_usd), 0);
   const gastos = (g.data || []).reduce((s, x) => s + Number(x.monto_usd), 0);
-  const adel = (a.data || []).reduce((s, x) => s + Number(x.monto_usd), 0);
+  const adel = (a.data || []).reduce((s, x) => s + Number(x.neto_usd), 0);   // facturas guardadas sin pagar
   const margen = cobro - pago - gastos;
 
   $('kpis').innerHTML =
@@ -1828,7 +1835,7 @@ async function generarFactura() {
     db.from('viajes').select('fecha, hora, pasajeros, origen, destino, distancia_km, monto_pago_conductor_usd, es_viaje_extra, empresas(nombre)')
       .eq('conductor_id', id).eq('estado', 'Completado').gte('fecha', desde).lte('fecha', hasta)
       .order('fecha').order('hora'),
-    db.from('adelantos_conductores').select('fecha, concepto, monto_usd').eq('conductor_id', id)
+    db.from('adelantos_conductores').select('id, fecha, concepto, monto_usd').eq('conductor_id', id)
       .eq('liquidado', false).lte('fecha', hasta).order('fecha'),
   ]);
   if (v.error || a.error) { msg('No se pudo generar: ' + (v.error || a.error).message); return; }
@@ -1883,7 +1890,72 @@ async function generarFactura() {
       <tr class="neto"><td>NETO A PAGAR</td><td class="der">${usd(neto)}</td></tr></tbody></table>`;
   $('factura-doc').classList.remove('hidden');
   $('fc-imprimir').classList.remove('hidden');
+  $('fc-guardar').classList.remove('hidden');
+  facturaActual = { conductor_id: id, desde, hasta, base_usd: round2(base), extras_usd: round2(extras),
+    descuentos_usd: round2(pend), neto_usd: round2(neto), adelanto_ids: facs.map(x => x.id) };
   msg(neto < 0 ? 'Ojo: las facturas pendientes superan lo ganado en el período; el neto sale negativo.' : '');
+}
+
+/* ---------- Facturas guardadas: sin liquidar / liquidadas ---------- */
+let facturaActual = null;
+const round2 = (n) => Math.round(Number(n) * 100) / 100;
+
+async function guardarFactura() {
+  const msg = (t) => { $('fc-msg').textContent = t; };
+  const f = facturaActual;
+  if (!f) { msg('Primero genera la factura.'); return; }
+  const { error } = await db.from('facturas_conductores').insert(f);
+  if (error) {
+    msg(error.code === '23505'
+      ? 'Ya guardaste una factura de este chofer para este mismo período.'
+      : 'No se pudo guardar la factura: ' + error.message);
+    return;
+  }
+  msg('Factura guardada: queda en "Sin liquidar" hasta que la marques como pagada.');
+  $('fc-guardar').classList.add('hidden');
+  facturaActual = null;
+  await pintarFacturasGuardadas();
+}
+
+async function pintarFacturasGuardadas() {
+  const { data, error } = await db.from('facturas_conductores')
+    .select('id, conductor_id, desde, hasta, neto_usd, pagada, pagada_en, conductores(nombre)')
+    .order('hasta', { ascending: false }).order('creado_en', { ascending: false });
+  if (error) { $('fg-lista').innerHTML = `<p class="py-3 text-sm text-rose-300">No se pudieron cargar las facturas: ${esc(error.message)}</p>`; return; }
+  const f = data || [];
+  const sin = f.filter(x => !x.pagada), liq = f.filter(x => x.pagada);
+  const suma = (l) => l.reduce((s, x) => s + Number(x.neto_usd || 0), 0);
+  $('fg-resumen').innerHTML =
+    tarjeta('Sin liquidar', usd(suma(sin)), `${sin.length} facturas`, 'text-amber-300') +
+    tarjeta('Liquidadas', usd(suma(liq)), `${liq.length} facturas`, 'text-emerald-300');
+  $('fg-lista').innerHTML = f.length ? f.map(x => `<div class="py-2 flex flex-wrap items-center justify-between gap-2">
+      <div><p class="text-slate-100">${esc(x.conductores?.nombre)} <span class="text-xs text-slate-400">${esc(x.desde)} al ${esc(x.hasta)}</span></p>
+        <p class="text-xs ${x.pagada ? 'text-emerald-300' : 'text-amber-300'}">${x.pagada ? 'Liquidada' + (x.pagada_en ? ' el ' + esc(x.pagada_en) : '') : 'Sin liquidar'}</p></div>
+      <div class="flex items-center gap-3"><span class="font-semibold ${x.pagada ? 'text-emerald-300' : 'text-amber-300'}">${usd(x.neto_usd)}</span>
+        ${x.pagada
+          ? `<button type="button" onclick="marcarFactura('${esc(x.id)}', false)" class="text-xs text-slate-400 hover:text-slate-200">Deshacer</button>`
+          : `<button type="button" onclick="marcarFactura('${esc(x.id)}', true)" class="bg-emerald-700 hover:bg-emerald-600 text-white px-3 py-1 rounded-lg text-xs">Marcar pagada</button>`}
+        <button type="button" onclick="borrarFacturaGuardada('${esc(x.id)}')" class="text-xs text-rose-300 hover:text-rose-200">Borrar</button></div>
+    </div>`).join('') : '<p class="py-3 text-sm text-slate-400">Todavía no hay facturas guardadas.</p>';
+}
+
+async function marcarFactura(id, pagada) {
+  const { data: fac, error: e0 } = await db.from('facturas_conductores').select('adelanto_ids').eq('id', id).maybeSingle();
+  if (e0 || !fac) { $('fc-msg').textContent = 'No se encontró la factura.'; return; }
+  const { error } = await db.from('facturas_conductores').update({ pagada, pagada_en: pagada ? hoy() : null }).eq('id', id);
+  if (error) { $('fc-msg').textContent = 'No se pudo actualizar: ' + error.message; return; }
+  // Al pagar, los descuentos que incluía la factura también quedan liquidados (y se reabren al deshacer)
+  const ids = Array.isArray(fac.adelanto_ids) ? fac.adelanto_ids : [];
+  if (ids.length) await db.from('adelantos_conductores').update({ liquidado: pagada }).in('id', ids);
+  await pintarFacturasGuardadas();
+  if (actual === 'adelantos') await cargarTabla();
+}
+
+async function borrarFacturaGuardada(id) {
+  if (!confirm('¿Borrar esta factura guardada? Esta acción no se puede deshacer.')) return;
+  const { error } = await db.from('facturas_conductores').delete().eq('id', id);
+  if (error) { $('fc-msg').textContent = 'No se pudo borrar: ' + error.message; return; }
+  await pintarFacturasGuardadas();
 }
 
 /* =====================================================================
