@@ -112,12 +112,14 @@
       #vista-admin { display: block; }
       #vista-admin > * + * { margin-top: 1.5rem !important; }
       #vista-admin > #pestanas { position: fixed; top: 0; left: 0; bottom: 0; width: 78%; max-width: 18rem; max-height: none; z-index: 1300;
-        border-radius: 0; padding: 4.5rem .75rem 1rem; transform: translateX(-105%); transition: transform .2s ease; box-shadow: 4px 0 24px rgba(0,0,0,.25); }
-      body.menu-abierto #vista-admin > #pestanas { transform: translateX(0); }
+        border-radius: 0; padding: 4.5rem .75rem 1rem; transform: translateX(-105%); box-shadow: 4px 0 24px rgba(0,0,0,.25);
+        /* Cerrado: fuera de pantalla Y fuera del orden de Tab y de los lectores de pantalla */
+        visibility: hidden; transition: transform .2s ease, visibility 0s linear .2s; }
+      body.menu-abierto #vista-admin > #pestanas { transform: translateX(0); visibility: visible; transition: transform .2s ease, visibility 0s; }
       #btn-menu.visible { display: inline-flex; }
       body.menu-abierto #velo-menu { display: block; position: fixed; inset: 0; background: rgba(11,31,20,.45); z-index: 1250; }
     }
-    @media (prefers-reduced-motion: reduce) { #vista-admin > #pestanas { transition: none; } }
+    @media (prefers-reduced-motion: reduce) { #vista-admin > #pestanas, body.menu-abierto #vista-admin > #pestanas { transition: none; } }
     .tab { flex: 0 0 auto; white-space: nowrap; background: transparent; color: var(--tinta-3); border: 0 !important; border-radius: 8px !important;
       font-family: var(--f-texto); font-size: .85rem !important; font-weight: 600; padding: .45rem .8rem !important; }
     .tab:hover { background: #EEF2F0 !important; }
@@ -200,7 +202,7 @@
   <header class="border-b border-slate-800 bg-slate-900/80 sticky top-0 z-[1100] backdrop-blur">
     <div class="max-w-6xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-2">
       <div class="flex items-center gap-3">
-        <button id="btn-menu" type="button" onclick="document.body.classList.toggle('menu-abierto')" aria-label="Abrir menú" class="items-center justify-center w-10 h-10 rounded-lg bg-slate-700 text-white text-xl leading-none">☰</button>
+        <button id="btn-menu" type="button" onclick="alternarMenu()" aria-label="Menú de secciones" aria-expanded="false" aria-controls="pestanas" class="items-center justify-center w-10 h-10 rounded-lg bg-slate-700 text-white text-xl leading-none">☰</button>
         <img src="logo.jpg" alt="Logo de Fino Transportes" class="logo-marca" width="64" height="64" />
         <div>
           <h1 class="text-xl font-bold tracking-tight text-white">Fino Transportes</h1>
@@ -214,7 +216,7 @@
     </div>
   </header>
 
-  <div id="velo-menu" onclick="document.body.classList.remove('menu-abierto')"></div>
+  <div id="velo-menu" onclick="cerrarMenu(true)" aria-hidden="true"></div>
   <main class="max-w-7xl mx-auto px-4 py-6">
 
     <!-- Inicio de sesión -->
@@ -653,7 +655,7 @@ async function iniciar() {
     const admin = p.rol === 'admin';
     $('vista-admin').classList.toggle('hidden', !admin);
     $('btn-menu').classList.toggle('visible', !!admin);
-    if (!admin) document.body.classList.remove('menu-abierto');
+    if (!admin) cerrarMenu(false);
     $('vista-chofer').classList.toggle('hidden', admin);
     $('enlaces-admin').classList.toggle('hidden', !admin);
 
@@ -860,9 +862,27 @@ let actual = 'inicio';
 
 function pintarPestanas() {
   $('pestanas').innerHTML = TABS.map(([k, t]) =>
-    `<button data-tab="${k}" onclick="document.body.classList.remove('menu-abierto'); mostrar('${k}')" class="tab text-sm px-3 py-1.5 rounded-lg transition">${esc(t)}</button>`
+    `<button data-tab="${k}" onclick="cerrarMenu(true); mostrar('${k}')" class="tab text-sm px-3 py-1.5 rounded-lg transition">${esc(t)}</button>`
   ).join('');
 }
+
+/* Menú lateral en celular: accesible por teclado y lector de pantalla */
+const menuMovil = () => window.matchMedia('(max-width: 767px)').matches;
+function abrirMenu() {
+  document.body.classList.add('menu-abierto');
+  $('btn-menu').setAttribute('aria-expanded', 'true');
+  // el foco entra al menú, en la sección activa (la visibilidad cambia al instante al abrir)
+  (document.querySelector('#pestanas .tab[aria-current="page"]') || document.querySelector('#pestanas .tab'))?.focus();
+}
+function cerrarMenu(devolverFoco) {
+  if (!document.body.classList.contains('menu-abierto')) return;
+  document.body.classList.remove('menu-abierto');
+  $('btn-menu').setAttribute('aria-expanded', 'false');
+  if (devolverFoco && menuMovil()) $('btn-menu').focus();
+}
+function alternarMenu() { document.body.classList.contains('menu-abierto') ? cerrarMenu(true) : abrirMenu(); }
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarMenu(true); });
+window.matchMedia('(min-width: 768px)').addEventListener('change', (e) => { if (e.matches) cerrarMenu(false); });
 
 async function mostrar(tab) {
   actual = tab;
@@ -870,6 +890,7 @@ async function mostrar(tab) {
     const on = b.dataset.tab === tab;
     b.classList.toggle('bg-blue-600', on);
     b.classList.toggle('border-blue-600', on);
+    if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
   const esCrud = !!SECCIONES[tab];
   $('p-inicio').classList.toggle('hidden', tab !== 'inicio');
