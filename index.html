@@ -1874,24 +1874,30 @@ function baseDelPeriodo(baseMensual, desde, hasta) {
 }
 
 // Calcula la factura de un chofer en un período (la usan "Generar factura" y "Crear facturas de la quincena")
+// Los MONTOS vienen de la base de datos (función factura_calcular): ahí está la única regla de cálculo.
+// Aquí solo se traen los renglones para mostrar el detalle del documento.
 async function calcularFactura(ch, desde, hasta) {
-  const [v, a] = await Promise.all([
+  const [v, r] = await Promise.all([
     db.from('viajes').select('fecha, hora, pasajeros, origen, destino, distancia_km, monto_pago_conductor_usd, es_viaje_extra, empresas(nombre)')
       .eq('conductor_id', ch.id).eq('estado', 'Completado').gte('fecha', desde).lte('fecha', hasta)
       .order('fecha').order('hora'),
-    db.from('adelantos_conductores').select('id, fecha, concepto, monto_usd').eq('conductor_id', ch.id)
-      .eq('liquidado', false).lte('fecha', hasta).order('fecha'),
+    db.rpc('factura_calcular', { p_conductor: ch.id, p_desde: desde, p_hasta: hasta }),
   ]);
-  if (v.error || a.error) throw (v.error || a.error);
-  // Base fija = transporte de Botinfy. Los viajes de Evolve (o marcados como extra) se pagan aparte, por viaje.
+  if (v.error || r.error) throw (v.error || r.error);
+  const m = Array.isArray(r.data) ? r.data[0] : r.data;
+  if (!m) throw new Error('No se pudo calcular la factura.');
+  const ids = Array.isArray(m.adelanto_ids) ? m.adelanto_ids : [];
+  let facs = [];
+  if (ids.length) {
+    const a = await db.from('adelantos_conductores').select('id, fecha, concepto, monto_usd').in('id', ids).order('fecha');
+    if (a.error) throw a.error;
+    facs = a.data || [];
+  }
   const viajes = (v.data || []).map(x => ({ ...x, extra: !!x.es_viaje_extra || /evolve/i.test(x.empresas?.nombre || '') }));
-  const facs = a.data || [];
   const baseMensual = Number(ch.base_botinfy_usd || 0);
-  const { monto: base, nota: notaBase } = baseDelPeriodo(baseMensual, desde, hasta);
-  const extras = viajes.filter(x => x.extra).reduce((s, x) => s + Number(x.monto_pago_conductor_usd || 0), 0);
-  const bruto = base + extras;
-  const pend = facs.reduce((s, x) => s + Number(x.monto_usd || 0), 0);
-  const neto = bruto - pend;
+  const notaBase = baseDelPeriodo(baseMensual, desde, hasta).nota;
+  const base = Number(m.base_usd), extras = Number(m.extras_usd), pend = Number(m.descuentos_usd);
+  const bruto = base + extras, neto = bruto - pend;
   const km = viajes.reduce((s, x) => s + Number(x.distancia_km || 0), 0);
   return { viajes, facs, baseMensual, base, notaBase, extras, bruto, pend, neto, km };
 }
@@ -1903,23 +1909,12 @@ async function crearFacturasQuincena() {
   if (!desde || !hasta || desde > hasta) { msg('Revisa las fechas del período.'); return; }
   if (hasta >= hoy() && !confirm(`El período ${desde} al ${hasta} todavía no termina. ¿Crear las facturas igual?`)) return;
   msg('Creando facturas...');
-  const { data: ya, error: e0 } = await db.from('facturas_conductores').select('conductor_id').eq('desde', desde).eq('hasta', hasta);
-  if (e0) { msg('No se pudo revisar las facturas existentes: ' + e0.message); return; }
-  const existentes = new Set((ya || []).map(x => x.conductor_id));
-  let creadas = 0, saltadas = 0, fallos = [];
-  for (const ch of facturaConductores.filter(c => c.activo !== false)) {
-    if (existentes.has(ch.id)) { saltadas++; continue; }
-    try {
-      const c = await calcularFactura(ch, desde, hasta);
-      const { error } = await db.from('facturas_conductores').insert({
-        conductor_id: ch.id, desde, hasta, base_usd: round2(c.base), extras_usd: round2(c.extras),
-        descuentos_usd: round2(c.pend), neto_usd: round2(c.neto), adelanto_ids: c.facs.map(x => x.id) });
-      if (error) throw error;
-      creadas++;
-    } catch (e) { fallos.push(`${ch.nombre}: ${e.message}`); }
-  }
-  msg(`Quincena ${desde} al ${hasta}: ${creadas} facturas creadas` + (saltadas ? `, ${saltadas} ya existían` : '') +
-    (fallos.length ? `. No se pudieron crear: ${fallos.join('; ')}` : '.'));
+  const { data, error } = await db.rpc('crear_facturas_quincena_admin', { p_desde: desde, p_hasta: hasta });
+  if (error) { msg('No se pudieron crear las facturas: ' + error.message); return; }
+  const r = data || {};
+  msg(`Quincena ${desde} al ${hasta}: ${r.creadas || 0} facturas creadas` +
+    (r.actualizadas ? `, ${r.actualizadas} sin pagar actualizadas` : '') +
+    (r.omitidas ? `, ${r.omitidas} ya pagadas sin tocar` : '') + '.');
   await pintarFacturasGuardadas();
 }
 
@@ -1988,7 +1983,8 @@ async function guardarFactura() {
   const msg = (t) => { $('fc-msg').textContent = t; };
   const f = facturaActual;
   if (!f) { msg('Primero genera la factura.'); return; }
-  const { error } = await db.from('facturas_conductores').insert(f);
+  // La base de datos recalcula con la misma regla que mostró el documento y la guarda
+  const { error } = await db.rpc('facturar_conductor', { p_conductor: f.conductor_id, p_desde: f.desde, p_hasta: f.hasta });
   if (error) {
     msg(error.code === '23505'
       ? 'Ya guardaste una factura de este chofer para este mismo período.'
@@ -2003,31 +1999,17 @@ async function guardarFactura() {
 
 // Los viajes extra y descuentos nuevos se suman a las facturas que siguen sin pagar (las pagadas no se tocan)
 async function actualizarFacturasSinPagar() {
-  const { data, error } = await db.from('facturas_conductores')
-    .select('id, conductor_id, desde, hasta, base_usd, extras_usd, descuentos_usd, neto_usd').eq('pagada', false);
-  if (error) return 0;
-  let cambios = 0;
-  for (const f of data || []) {
-    const ch = facturaConductores.find(c => c.id === f.conductor_id);
-    if (!ch) continue;
-    try {
-      const c = await calcularFactura(ch, f.desde, f.hasta);
-      const nuevo = { base_usd: round2(c.base), extras_usd: round2(c.extras), descuentos_usd: round2(c.pend),
-        neto_usd: round2(c.neto), adelanto_ids: c.facs.map(x => x.id) };
-      if (round2(f.neto_usd) === nuevo.neto_usd && round2(f.extras_usd) === nuevo.extras_usd &&
-          round2(f.descuentos_usd) === nuevo.descuentos_usd && round2(f.base_usd) === nuevo.base_usd) continue;
-      const { error: e2 } = await db.from('facturas_conductores').update(nuevo).eq('id', f.id).eq('pagada', false);
-      if (!e2) cambios++;
-    } catch { /* si una falla, las demás siguen */ }
-  }
-  return cambios;
+  // La base de datos las recalcula de la más antigua a la más reciente (así cada descuento cuenta una sola vez)
+  const { data, error } = await db.rpc('actualizar_facturas_sin_pagar');
+  if (error) { $('fc-msg').textContent = 'No se pudieron actualizar las facturas sin pagar: ' + error.message; return null; }
+  return Number(data) || 0;
 }
 
 async function refrescarFacturasGuardadas() {
   $('fc-msg').textContent = 'Actualizando facturas sin pagar...';
   const n = await actualizarFacturasSinPagar();
   await pintarFacturasGuardadas();
-  $('fc-msg').textContent = n ? `${n} facturas actualizadas con los extras y descuentos nuevos.` : 'Las facturas sin pagar ya están al día.';
+  if (n !== null) $('fc-msg').textContent = n ? `${n} facturas actualizadas con los extras y descuentos nuevos.` : 'Las facturas sin pagar ya están al día.';
 }
 
 async function pintarFacturasGuardadas() {
