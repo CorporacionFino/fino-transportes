@@ -434,7 +434,10 @@
             <div id="factura-doc" class="fdoc hidden"></div>
           </div>
           <div id="facturas-guardadas" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
-            <h3 class="font-semibold text-white">Facturas guardadas</h3>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="font-semibold text-white">Facturas guardadas</h3>
+              <button type="button" onclick="refrescarFacturasGuardadas()" class="bg-slate-700 hover:bg-slate-600 text-white px-3 py-1 rounded-lg text-xs transition">Actualizar extras de las sin pagar</button>
+            </div>
             <div id="fg-resumen" class="grid grid-cols-2 gap-2"></div>
             <div id="fg-lista" class="divide-y divide-slate-800"></div>
           </div>
@@ -861,7 +864,7 @@ async function mostrar(tab) {
   limpiarForm();
   await cargarTabla();
   if (tab === 'vehiculos') await pintarGarage();
-  if (tab === 'adelantos') { await prepararFactura(); await pintarFacturasGuardadas(); }
+  if (tab === 'adelantos') { await prepararFactura(); await actualizarFacturasSinPagar(); await pintarFacturasGuardadas(); }
 }
 
 /* ---------- Inicio ---------- */
@@ -1951,6 +1954,35 @@ async function guardarFactura() {
   $('fc-guardar').classList.add('hidden');
   facturaActual = null;
   await pintarFacturasGuardadas();
+}
+
+// Los viajes extra y descuentos nuevos se suman a las facturas que siguen sin pagar (las pagadas no se tocan)
+async function actualizarFacturasSinPagar() {
+  const { data, error } = await db.from('facturas_conductores')
+    .select('id, conductor_id, desde, hasta, base_usd, extras_usd, descuentos_usd, neto_usd').eq('pagada', false);
+  if (error) return 0;
+  let cambios = 0;
+  for (const f of data || []) {
+    const ch = facturaConductores.find(c => c.id === f.conductor_id);
+    if (!ch) continue;
+    try {
+      const c = await calcularFactura(ch, f.desde, f.hasta);
+      const nuevo = { base_usd: round2(c.base), extras_usd: round2(c.extras), descuentos_usd: round2(c.pend),
+        neto_usd: round2(c.neto), adelanto_ids: c.facs.map(x => x.id) };
+      if (round2(f.neto_usd) === nuevo.neto_usd && round2(f.extras_usd) === nuevo.extras_usd &&
+          round2(f.descuentos_usd) === nuevo.descuentos_usd && round2(f.base_usd) === nuevo.base_usd) continue;
+      const { error: e2 } = await db.from('facturas_conductores').update(nuevo).eq('id', f.id).eq('pagada', false);
+      if (!e2) cambios++;
+    } catch { /* si una falla, las demás siguen */ }
+  }
+  return cambios;
+}
+
+async function refrescarFacturasGuardadas() {
+  $('fc-msg').textContent = 'Actualizando facturas sin pagar...';
+  const n = await actualizarFacturasSinPagar();
+  await pintarFacturasGuardadas();
+  $('fc-msg').textContent = n ? `${n} facturas actualizadas con los extras y descuentos nuevos.` : 'Las facturas sin pagar ya están al día.';
 }
 
 async function pintarFacturasGuardadas() {
