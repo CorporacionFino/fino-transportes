@@ -426,6 +426,7 @@
             </div>
             <div class="flex flex-wrap gap-2">
               <button type="button" onclick="generarFactura()" class="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg text-sm transition">Generar factura</button>
+              <button type="button" onclick="crearFacturasQuincena()" class="bg-amber-600 hover:bg-amber-500 text-white px-4 py-2 rounded-lg text-sm transition">Crear facturas de la quincena (todos los choferes)</button>
               <button type="button" id="fc-guardar" onclick="guardarFactura()" class="hidden bg-emerald-700 hover:bg-emerald-600 text-white px-4 py-2 rounded-lg text-sm transition">Guardar factura (queda sin liquidar)</button>
               <button type="button" id="fc-imprimir" onclick="window.print()" class="hidden bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-lg text-sm transition">Imprimir / guardar PDF</button>
             </div>
@@ -1790,7 +1791,7 @@ function encuadrarEnVivo() {
    ===================================================================== */
 let facturaConductores = [];
 async function prepararFactura() {
-  const { data } = await db.from('conductores').select('id, nombre, cedula, telefono, base_botinfy_usd').order('nombre');
+  const { data } = await db.from('conductores').select('id, nombre, cedula, telefono, base_botinfy_usd, activo').order('nombre');
   facturaConductores = data || [];
   const previo = $('fc-chofer').value;
   $('fc-chofer').innerHTML = facturaConductores.map(c => `<option value="${esc(c.id)}">${esc(c.nombre)}</option>`).join('');
@@ -1824,21 +1825,16 @@ function baseDelPeriodo(baseMensual, desde, hasta) {
   return { monto: baseMensual * dias / 30, nota: `proporcional: ${dias} días de 30` };
 }
 
-async function generarFactura() {
-  const msg = (t) => { $('fc-msg').textContent = t; };
-  const id = $('fc-chofer').value, desde = $('fc-desde').value, hasta = $('fc-hasta').value;
-  const ch = facturaConductores.find(c => c.id === id);
-  if (!ch) { msg('Elige un chofer.'); return; }
-  if (!desde || !hasta || desde > hasta) { msg('Revisa las fechas: "Desde" no puede ser posterior a "Hasta".'); return; }
-  msg('Generando...');
+// Calcula la factura de un chofer en un período (la usan "Generar factura" y "Crear facturas de la quincena")
+async function calcularFactura(ch, desde, hasta) {
   const [v, a] = await Promise.all([
     db.from('viajes').select('fecha, hora, pasajeros, origen, destino, distancia_km, monto_pago_conductor_usd, es_viaje_extra, empresas(nombre)')
-      .eq('conductor_id', id).eq('estado', 'Completado').gte('fecha', desde).lte('fecha', hasta)
+      .eq('conductor_id', ch.id).eq('estado', 'Completado').gte('fecha', desde).lte('fecha', hasta)
       .order('fecha').order('hora'),
-    db.from('adelantos_conductores').select('id, fecha, concepto, monto_usd').eq('conductor_id', id)
+    db.from('adelantos_conductores').select('id, fecha, concepto, monto_usd').eq('conductor_id', ch.id)
       .eq('liquidado', false).lte('fecha', hasta).order('fecha'),
   ]);
-  if (v.error || a.error) { msg('No se pudo generar: ' + (v.error || a.error).message); return; }
+  if (v.error || a.error) throw (v.error || a.error);
   // Base fija = transporte de Botinfy. Los viajes de Evolve (o marcados como extra) se pagan aparte, por viaje.
   const viajes = (v.data || []).map(x => ({ ...x, extra: !!x.es_viaje_extra || /evolve/i.test(x.empresas?.nombre || '') }));
   const facs = a.data || [];
@@ -1849,6 +1845,46 @@ async function generarFactura() {
   const pend = facs.reduce((s, x) => s + Number(x.monto_usd || 0), 0);
   const neto = bruto - pend;
   const km = viajes.reduce((s, x) => s + Number(x.distancia_km || 0), 0);
+  return { viajes, facs, baseMensual, base, notaBase, extras, bruto, pend, neto, km };
+}
+
+// Crea (y deja sin liquidar) la factura de cada chofer activo para el período elegido; salta las que ya existen
+async function crearFacturasQuincena() {
+  const msg = (t) => { $('fc-msg').textContent = t; };
+  const desde = $('fc-desde').value, hasta = $('fc-hasta').value;
+  if (!desde || !hasta || desde > hasta) { msg('Revisa las fechas del período.'); return; }
+  if (hasta >= hoy() && !confirm(`El período ${desde} al ${hasta} todavía no termina. ¿Crear las facturas igual?`)) return;
+  msg('Creando facturas...');
+  const { data: ya, error: e0 } = await db.from('facturas_conductores').select('conductor_id').eq('desde', desde).eq('hasta', hasta);
+  if (e0) { msg('No se pudo revisar las facturas existentes: ' + e0.message); return; }
+  const existentes = new Set((ya || []).map(x => x.conductor_id));
+  let creadas = 0, saltadas = 0, fallos = [];
+  for (const ch of facturaConductores.filter(c => c.activo !== false)) {
+    if (existentes.has(ch.id)) { saltadas++; continue; }
+    try {
+      const c = await calcularFactura(ch, desde, hasta);
+      const { error } = await db.from('facturas_conductores').insert({
+        conductor_id: ch.id, desde, hasta, base_usd: round2(c.base), extras_usd: round2(c.extras),
+        descuentos_usd: round2(c.pend), neto_usd: round2(c.neto), adelanto_ids: c.facs.map(x => x.id) });
+      if (error) throw error;
+      creadas++;
+    } catch (e) { fallos.push(`${ch.nombre}: ${e.message}`); }
+  }
+  msg(`Quincena ${desde} al ${hasta}: ${creadas} facturas creadas` + (saltadas ? `, ${saltadas} ya existían` : '') +
+    (fallos.length ? `. No se pudieron crear: ${fallos.join('; ')}` : '.'));
+  await pintarFacturasGuardadas();
+}
+
+async function generarFactura() {
+  const msg = (t) => { $('fc-msg').textContent = t; };
+  const id = $('fc-chofer').value, desde = $('fc-desde').value, hasta = $('fc-hasta').value;
+  const ch = facturaConductores.find(c => c.id === id);
+  if (!ch) { msg('Elige un chofer.'); return; }
+  if (!desde || !hasta || desde > hasta) { msg('Revisa las fechas: "Desde" no puede ser posterior a "Hasta".'); return; }
+  msg('Generando...');
+  let c;
+  try { c = await calcularFactura(ch, desde, hasta); } catch (e) { msg('No se pudo generar: ' + e.message); return; }
+  const { viajes, facs, baseMensual, base, notaBase, extras, bruto, pend, neto, km } = c;
   const fila = (cols) => '<tr>' + cols.join('') + '</tr>';
   $('factura-doc').innerHTML = `
     <div style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-start">
