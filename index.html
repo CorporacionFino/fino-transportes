@@ -472,6 +472,15 @@
           </div>
           <ul id="sp-lista" class="divide-y divide-slate-800 text-sm"></ul>
         </div>
+        <div id="p-extras-historial" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div><h3 class="font-semibold text-white">Historial de servicios extra por empresa</h3>
+              <p class="text-xs text-slate-400">Servicios finalizados, por empresa y por mes: lo que se cobra a la empresa y lo que cobra el chofer.</p></div>
+            <div><label for="sh-empresa" class="sr-only">Empresa</label>
+              <select id="sh-empresa" onchange="cargarHistorialExtrasAdmin()" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm"><option value="">Todas las empresas</option></select></div>
+          </div>
+          <div id="sh-lista" class="space-y-2"></div>
+        </div>
         <div id="p-extras-empresas" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <h3 class="font-semibold text-white">Servicios extra pedidos por las empresas</h3>
@@ -1174,7 +1183,8 @@ async function mostrar(tab) {
   $('p-crud').classList.toggle('hidden', !esCrud);
   $('p-extras-empresas').classList.toggle('hidden', tab !== 'gastos');
   $('p-extras-precio').classList.toggle('hidden', tab !== 'gastos');
-  if (tab === 'gastos') { cargarExtrasEmpresas(); cargarPreciosExtra(); }   // sin await: la tabla de gastos carga a la vez
+  $('p-extras-historial').classList.toggle('hidden', tab !== 'gastos');
+  if (tab === 'gastos') { cargarExtrasEmpresas(); cargarPreciosExtra(); cargarHistorialExtrasAdmin(); }   // sin await: la tabla de gastos carga a la vez
   $('garage').classList.toggle('hidden', tab !== 'vehiculos');
   $('factura-chofer').classList.toggle('hidden', tab !== 'adelantos');
   $('facturas-guardadas').classList.toggle('hidden', tab !== 'adelantos');
@@ -2597,6 +2607,59 @@ async function guardarPrecioExtra(ev, id) {
   btn.disabled = false;
   if (error) { alert('No se pudo guardar el precio: ' + error.message); return; }
   cargarPreciosExtra();
+  cargarHistorialExtrasAdmin();   // el precio nuevo se refleja en el historial
+}
+
+/* ---------- Pestaña Extras: historial de servicios extra por empresa y mes ---------- */
+async function cargarHistorialExtrasAdmin() {
+  const sel = $('sh-empresa'), elegida = sel.value;
+  const [{ data, error }, emps] = await Promise.all([
+    db.from('solicitudes')
+      .select('id, fecha, origen, destino, num_pasajeros, aceptada_chofer, aceptada_placa, servicio_iniciado_en, servicio_finalizado_en, empresa_id, viaje_id, empresas(nombre), viajes(fecha, monto_cobro_usd, monto_pago_conductor_usd)')
+      .eq('tipo', 'servicio_extra').not('servicio_finalizado_en', 'is', null)
+      .order('servicio_finalizado_en', { ascending: false }).limit(500),
+    db.from('empresas').select('id, nombre').order('nombre'),
+  ]);
+  if (actual !== 'gastos') return;
+  sel.innerHTML = '<option value="">Todas las empresas</option>' + (emps.data || []).map(e => `<option value="${esc(e.id)}">${esc(e.nombre)}</option>`).join('');
+  sel.value = elegida;
+  const lista = $('sh-lista');
+  if (error) { lista.innerHTML = `<p class="text-sm text-rose-400">No se pudo cargar: ${esc(error.message)}</p>`; return; }
+  const filas = (data || []).filter(s => !sel.value || s.empresa_id === sel.value)
+    .map(s => ({ ...s, dia: s.viajes?.fecha || s.fecha || String(s.servicio_finalizado_en).slice(0, 10) }));
+  if (!filas.length) { lista.innerHTML = '<p class="text-sm text-slate-400">Todavía no hay servicios extra finalizados.</p>'; return; }
+  const porEmpresa = {};
+  filas.forEach(s => { (porEmpresa[s.empresas?.nombre || 'Sin empresa'] ||= []).push(s); });
+  const cobro = (s) => s.viajes ? Number(s.viajes.monto_cobro_usd || 0) : 0;
+  const pago = (s) => s.viajes ? Number(s.viajes.monto_pago_conductor_usd || 0) : 0;
+  lista.innerHTML = Object.keys(porEmpresa).sort().map((nombre, i) => {
+    const fs = porEmpresa[nombre].sort((a, b) => (a.dia < b.dia ? 1 : -1));
+    const sinPrecio = fs.filter(s => !s.viaje_id).length;
+    const meses = [];
+    fs.forEach(s => {
+      const k = s.dia.slice(0, 7);
+      let m = meses.find(x => x.k === k);
+      if (!m) meses.push(m = { k, filas: [] });
+      m.filas.push(s);
+    });
+    return `<details class="rounded-lg border border-slate-800" ${(!sel.value && i > 0) ? '' : 'open'}>
+      <summary class="cursor-pointer px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+        <span class="font-semibold text-slate-100">${esc(nombre)}</span>
+        <span class="text-sm text-slate-400">${fs.length} servicio${fs.length > 1 ? 's' : ''} · cobrado <span class="text-emerald-300 font-semibold">${usd(fs.reduce((t, s) => t + cobro(s), 0))}</span> · choferes <span class="text-slate-200">${usd(fs.reduce((t, s) => t + pago(s), 0))}</span>${sinPrecio ? ` · <span class="text-amber-300">${sinPrecio} sin precio</span>` : ''}</span>
+      </summary>
+      ${meses.map(m => {
+        const [a, mm] = m.k.split('-');
+        return `<div class="border-t border-slate-800">
+          <p class="px-3 py-1.5 text-xs text-slate-400 bg-slate-950/40 flex justify-between"><span>${MESES_C[Number(mm) - 1]} ${esc(a)} · ${m.filas.length} servicio${m.filas.length > 1 ? 's' : ''}</span><span>cobrado ${usd(m.filas.reduce((t, s) => t + cobro(s), 0))}</span></p>
+          <ul class="divide-y divide-slate-800 text-sm">${m.filas.map(s => `<li class="px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+            <div><p class="text-slate-100">${esc(fechaC(s.dia))} · ${esc(s.origen || '-')} → ${esc(s.destino || '-')}</p>
+              <p class="text-xs text-slate-400">${esc(s.aceptada_chofer || '')}${s.aceptada_placa ? ' (' + esc(s.aceptada_placa) + ')' : ''}${s.num_pasajeros != null ? ' · ' + esc(s.num_pasajeros) + ' pasajeros' : ''} · de ${esc(horaLocal(s.servicio_iniciado_en))} a ${esc(horaLocal(s.servicio_finalizado_en))}</p></div>
+            <div class="text-right">${s.viaje_id
+              ? `<p class="text-emerald-300">${usd(cobro(s))}</p><p class="text-xs text-slate-400">chofer ${usd(pago(s))}</p>`
+              : '<p class="text-xs text-amber-300">Sin precio</p>'}</div></li>`).join('')}</ul></div>`;
+      }).join('')}
+    </details>`;
+  }).join('');
 }
 
 /* ---------- Pestaña Extras: servicios extra pedidos por las empresas ---------- */
