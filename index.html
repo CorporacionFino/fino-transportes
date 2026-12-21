@@ -2136,6 +2136,7 @@ function encuadrarEnVivo() {
    ===================================================================== */
 const TABS_CLIENTE = [['c-inicio', 'Inicio'], ['c-viajes', 'Rutas y viajes'], ['c-cobros', 'Cobros'], ['c-extra', 'Servicio extra'], ['c-avisos', 'Avisos'], ['c-cuenta', 'Mi cuenta']];
 const SOL_TIPO = { servicio_extra: 'Servicio extra', aviso_pasajero: 'Pasajero no viaja', reporte: 'Problema o reclamo' };
+let relojExtraC = null;
 let clienteCtx = null, mapaC = null, relojC = null, trazosC = {}, marcasC = {}, rutasC = [], empresaC = null, kpiC = {}, primeraC = true;
 
 const fechaC = (f) => f ? String(f).split('-').reverse().join('/') : '-';
@@ -2146,6 +2147,7 @@ function mensajeForm(id, texto, bien) { const e = $(id); e.textContent = texto; 
 
 function salirCliente() {
   clearInterval(relojC); relojC = null;
+  clearInterval(relojExtraC); relojExtraC = null;
   if (mapaC) { Object.values(trazosC).forEach(c => mapaC.mapa.removeLayer(c)); Object.values(marcasC).forEach(m => mapaC.mapa.removeLayer(m)); }
   trazosC = {}; marcasC = {}; primeraC = true; clienteCtx = null;
 }
@@ -2168,10 +2170,15 @@ async function mostrarC(tab) {
   });
   TABS_CLIENTE.forEach(([k]) => $(k).classList.toggle('hidden', k !== tab));
   if (tab !== 'c-inicio') { clearInterval(relojC); relojC = null; }
+  clearInterval(relojExtraC); relojExtraC = null;
   if (tab === 'c-inicio') return cargarInicioC();
   if (tab === 'c-viajes') return cargarViajesC();
   if (tab === 'c-cobros') return cargarCobrosC();
-  if (tab === 'c-extra') return cargarSolicitudesC(['servicio_extra'], 'c-extra-lista');
+  if (tab === 'c-extra') {
+    // refresca solo para ver cuándo un chofer acepta (solo con la pestaña del navegador visible)
+    relojExtraC = setInterval(() => { if (document.visibilityState === 'visible') cargarSolicitudesC(['servicio_extra'], 'c-extra-lista'); }, 60000);
+    return cargarSolicitudesC(['servicio_extra'], 'c-extra-lista');
+  }
   if (tab === 'c-avisos') return cargarSolicitudesC(['aviso_pasajero', 'reporte'], 'c-avisos-lista');
 }
 
@@ -2327,7 +2334,25 @@ function itemSolicitud(s, conEmpresa = false) {
     <div class="flex flex-wrap items-center gap-2"><span class="font-semibold text-slate-100">${conEmpresa ? esc(s.empresas?.nombre || '') + ' · ' : ''}${esc(SOL_TIPO[s.tipo] || s.tipo)}</span>${insigniaSol(s.estado)}<span class="text-xs text-slate-400">${esc(fechaHoraC(s.creado_en))}</span></div>
     ${det ? `<p class="text-sm text-slate-300">${det}</p>` : ''}
     ${s.mensaje ? `<p class="text-sm text-slate-300">${esc(s.mensaje)}</p>` : ''}
-    ${s.respuesta ? `<p class="text-sm"><span class="text-slate-400">Respuesta:</span> ${esc(s.respuesta)}</p>` : ''}</li>`;
+    ${s.respuesta ? `<p class="text-sm"><span class="text-slate-400">Respuesta:</span> ${esc(s.respuesta)}</p>` : ''}${aceptacionExtraHtml(s, conEmpresa)}</li>`;
+}
+
+function aceptacionExtraHtml(s, conEmpresa) {
+  if (s.tipo !== 'servicio_extra') return '';
+  if (conEmpresa) {
+    return s.aceptada_chofer
+      ? `<p class="text-sm text-emerald-300">Aceptado por ${esc(s.aceptada_chofer)}${s.aceptada_placa ? ' (' + esc(s.aceptada_placa) + ')' : ''} · ${esc(horaLocal(s.aceptada_en))}</p>`
+      : '<p class="text-sm text-slate-400">Sin aceptar</p>';
+  }
+  if (s.aceptada_chofer) {
+    const tel = String(s.aceptada_telefono || '').replace(/[^\d+]/g, '');
+    return `<div class="rounded-lg border ${OK} px-3 py-2 text-sm">Chofer asignado: <span class="font-semibold">${esc(s.aceptada_chofer)}</span>`
+      + `${s.aceptada_placa ? ' · Placa ' + esc(s.aceptada_placa) : ''}`
+      + `${s.aceptada_telefono ? ' · <a href="tel:' + esc(tel) + '" class="underline">' + esc(s.aceptada_telefono) + '</a>' : ''}`
+      + ` · aceptado ${esc(horaLocal(s.aceptada_en))}</div>`;
+  }
+  return (s.estado === 'Pendiente' || s.estado === 'Aprobada')
+    ? '<p class="text-sm text-slate-400">Esperando que un chofer lo acepte</p>' : '';
 }
 
 async function cargarSolicitudesC(tipos, ulId) {
@@ -3272,7 +3297,7 @@ function pintarMiRuta(filasRuta, ejecs) {
 }
 
 /* ---------- Chofer: servicios extra pedidos por las empresas (aviso en panel + notificación del navegador) ---------- */
-let extraUid = null, extraTimer = null, extraCargando = false, extraPrimera = true, extraListener = false;
+let extraUid = null, extraTimer = null, extraCargando = false, extraPrimera = true, extraListener = false, extraClickListener = false;
 let extraNuevos = new Set(), extraVistosMem = new Set();
 
 const extraClave = (uid) => 'fino_extra_vistos_' + uid;
@@ -3304,7 +3329,35 @@ function iniciarExtras(uid) {
     extraListener = true;
     document.addEventListener('visibilitychange', () => { if (extraVisible()) cargarExtras(); });
   }
+  if (!extraClickListener) {
+    extraClickListener = true;
+    $('extra-lista').addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-aceptar-extra]');
+      if (b) aceptarExtra(b);
+    });
+  }
   cargarExtras();
+}
+
+async function aceptarExtra(btn) {
+  const id = btn.dataset.aceptarExtra;
+  if (!id || btn.disabled) return;
+  if (!confirm('¿Aceptas este servicio extra? La empresa verá tu nombre, placa y teléfono.')) return;
+  btn.disabled = true;
+  let msg = '';
+  try {
+    const { error } = await db.rpc('aceptar_servicio_extra', { p_id: id });
+    if (error) msg = error.message || 'No se pudo aceptar el servicio.';
+  } catch (e) { msg = 'No se pudo aceptar el servicio.'; }
+  // si una carga estaba en curso, espera a que termine para no perder la recarga
+  for (let i = 0; i < 20 && extraCargando; i++) await new Promise(r => setTimeout(r, 150));
+  await cargarExtras();
+  if (msg) {
+    const err = $('extra-error');
+    err.textContent = msg;
+    err.classList.remove('hidden');
+    $('bloque-extras').classList.remove('hidden');
+  }
 }
 
 function activarAvisosExtra() {
@@ -3365,19 +3418,26 @@ async function cargarExtras() {
     extraVistosMem.forEach(i => vistos.add(i));
     const nuevos = filas.filter(s => !vistos.has(s.id));
     nuevos.forEach(s => extraNuevos.add(s.id));
-    if (!extraPrimera) nuevos.forEach(s => avisarExtraNavegador(s));
+    if (!extraPrimera) nuevos.filter(s => !s.aceptada_chofer).forEach(s => avisarExtraNavegador(s));
     extraPrimera = false;
     filas.forEach(s => { vistos.add(s.id); extraVistosMem.add(s.id); });
     extraGuardarVistos(uid, vistos);
 
     const n = filas.length;
-    $('extra-aviso').innerHTML = n ? `<div class="bg-slate-900 border border-slate-800 rounded-xl p-4" style="border-left:4px solid var(--ambar)">
-        <p class="font-semibold text-amber-300">${n} servicio${n > 1 ? 's' : ''} extra solicitado${n > 1 ? 's' : ''}</p></div>` : '';
+    const porAceptar = filas.filter(s => !s.aceptada_chofer).length;
+    $('extra-aviso').innerHTML = porAceptar ? `<div class="bg-slate-900 border border-slate-800 rounded-xl p-4" style="border-left:4px solid var(--ambar)">
+        <p class="font-semibold text-amber-300">${porAceptar} servicio${porAceptar > 1 ? 's' : ''} extra por aceptar</p></div>` : '';
     const hayPermiso = pintarPermisoExtra(!n);
     $('extra-lista').innerHTML = filas.map(s => {
       const ruta = (s.origen || s.destino) ? `${esc(s.origen || '-')} → ${esc(s.destino || '-')}` : '';
       const ok = s.estado === 'Aprobada';
-      return `<li class="bg-slate-900 border border-slate-800 rounded-xl p-3 space-y-1">
+      const otro = !!s.aceptada_chofer && !s.aceptada_por_mi;
+      const estadoAcept = !s.aceptada_chofer
+        ? `<button type="button" data-aceptar-extra="${esc(s.id)}" class="text-sm bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-1.5 rounded-lg transition">Aceptar servicio</button>`
+        : s.aceptada_por_mi
+          ? `<p class="text-sm"><span class="text-xs px-2 py-0.5 rounded-full border ${OK}">Lo aceptaste tú</span> <span class="text-xs text-slate-400">a las ${esc(horaLocal(s.aceptada_en))}</span></p>`
+          : `<p class="text-sm text-slate-400">Aceptado por ${esc(s.aceptada_chofer)}</p>`;
+      return `<li class="bg-slate-900 border border-slate-800 rounded-xl p-3 space-y-1${otro ? ' opacity-60' : ''}">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <p class="font-semibold text-white">${esc(s.empresa)}${extraNuevos.has(s.id) ? ' <span class="text-xs px-2 py-0.5 rounded-full border ' + WARN + '">Nuevo</span>' : ''}</p>
           <span class="text-xs px-2 py-0.5 rounded-full border ${ok ? OK : WARN}">${esc(s.estado)}</span>
@@ -3385,7 +3445,8 @@ async function cargarExtras() {
         <p class="text-sm text-slate-200">${esc(extraFecha(s.fecha))}${s.hora ? ' · ' + esc(hora(s.hora)) : ''}${s.num_pasajeros != null ? ' · ' + esc(s.num_pasajeros) + ' pasajero' + (Number(s.num_pasajeros) === 1 ? '' : 's') : ''}</p>
         ${ruta ? `<p class="text-sm text-slate-300">${ruta}</p>` : ''}
         ${s.mensaje ? `<p class="text-sm text-slate-400">${esc(s.mensaje)}</p>` : ''}
-        <p class="text-xs text-slate-500">Pedido ${esc(horaLocal(s.creado_en))}</p></li>`;
+        <p class="text-xs text-slate-500">Pedido ${esc(horaLocal(s.creado_en))}</p>
+        <div class="pt-1">${estadoAcept}</div></li>`;
     }).join('');
     bloque.classList.toggle('hidden', !n && !hayPermiso);
   } catch (e) {
