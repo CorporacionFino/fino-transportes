@@ -248,6 +248,7 @@
       </div>
       <div class="flex items-center gap-2">
         <span id="status-badge" class="text-xs px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">Conectando...</span>
+        <button id="btn-avisos" type="button" onclick="activarPush()" class="hidden text-xs bg-amber-600 hover:bg-amber-500 text-white px-3 py-1.5 rounded-lg transition" title="Recibir notificaciones aunque la app esté cerrada">Activar avisos</button>
         <button id="btn-salir" onclick="salir()" class="hidden text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition">Salir</button>
       </div>
     </div>
@@ -843,6 +844,7 @@ async function entrar() {
   $('clave').value = '';
 }
 async function salir() {
+  await quitarPushDispositivo();   // este dispositivo deja de recibir avisos de esta cuenta
   chatCerrar();
   detenerExtras();
   await detenerGPS(true);
@@ -857,7 +859,7 @@ async function iniciar() {
   try {
     const { data: { session } } = await db.auth.getSession();
     if (!session) {
-      usuarioActual = null; detenerExtras(); vista('login'); estado('Sin sesión', WARN);
+      usuarioActual = null; detenerExtras(); vista('login'); estado('Sin sesión', WARN); $('btn-avisos').classList.add('hidden');
       if (ENLACE.error) errorLogin('El enlace del correo no es válido o ya caducó. Usa "¿Olvidaste tu contraseña?" o pide una invitación nueva al administrador.');
       return;
     }
@@ -878,6 +880,7 @@ async function iniciar() {
     }
 
     usuarioActual = session.user.id;
+    revisarPush();   // sin await: muestra "Activar avisos" si este dispositivo aún no los recibe
     if (p.rol === 'admin' || p.rol === 'cliente') detenerExtras();
     errorLogin('');
     vista('app');
@@ -3520,6 +3523,7 @@ async function aceptarExtra(btn) {
 
 function activarAvisosExtra() {
   if (!('Notification' in window)) return;
+  if (pushSoportado()) return activarPush().then(() => pintarPermisoExtra(), () => pintarPermisoExtra());
   try {
     const r = Notification.requestPermission();
     if (r && r.then) r.then(() => pintarPermisoExtra(), () => pintarPermisoExtra());
@@ -3542,6 +3546,7 @@ function pintarPermisoExtra(vacia) {
 }
 
 async function avisarExtraNavegador(s) {
+  if (pushActivo) return;   // con push activo el aviso llega del servidor; así no sale repetido
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   const cuando = [extraFecha(s.fecha), s.hora ? hora(s.hora) : ''].filter(Boolean).join(' ');
   const ruta = [s.origen, s.destino].filter(Boolean).join(' → ');
@@ -3557,6 +3562,7 @@ async function avisarExtraNavegador(s) {
 }
 
 async function avisarChatNavegador(m) {
+  if (pushActivo) return;   // con push activo el aviso llega del servidor; así no sale repetido
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   const titulo = 'Mensaje de ' + (m.autor_nombre || 'la empresa');
   const t = String(m.texto || '');
@@ -3781,11 +3787,77 @@ db.auth.onAuthStateChange((evento) => {
 });
 iniciar();
 
-// App instalable (PWA): el service worker permite instalarla y mostrar avisos en Android
+// App instalable (PWA): el service worker permite instalarla y recibir avisos push
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('sw.js').catch((e) => console.warn('No se pudo activar la app:', e));
   });
+}
+
+/* ---------- Notificaciones push: llegan aunque la app esté cerrada ---------- */
+var pushActivo = false;   // var: se consulta desde funciones que pueden correr antes de llegar aquí
+function pushSoportado() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
+  && location.protocol === 'https:'; }
+function claveB64(b64) {
+  const pad = '='.repeat((4 - b64.length % 4) % 4);
+  const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(raw, c => c.charCodeAt(0));
+}
+async function suscripcionActual() {
+  if (!pushSoportado()) return null;
+  const reg = await navigator.serviceWorker.ready;
+  return reg.pushManager.getSubscription();
+}
+async function registrarSuscripcion(sub) {
+  const j = sub.toJSON();
+  const { error } = await db.rpc('push_registrar', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
+  if (error) throw error;
+}
+// Botón "Activar avisos": visible si el dispositivo admite push y aún no está suscrito para esta cuenta
+async function revisarPush() {
+  const b = $('btn-avisos');
+  pushActivo = false;
+  if (!usuarioActual || !pushSoportado()) { b.classList.add('hidden'); return; }
+  try {
+    const sub = Notification.permission === 'granted' ? await suscripcionActual() : null;
+    if (sub) { await registrarSuscripcion(sub); pushActivo = true; }
+  } catch (e) { console.warn('Avisos:', e); }
+  b.classList.toggle('hidden', pushActivo || Notification.permission === 'denied');
+}
+async function activarPush() {
+  const b = $('btn-avisos');
+  if (!pushSoportado()) {
+    alert(/iPhone|iPad/.test(navigator.userAgent)
+      ? 'En iPhone, primero instala la app: Compartir → "Añadir a pantalla de inicio", ábrela desde ese icono y pulsa "Activar avisos".'
+      : 'Este navegador no admite avisos con la app cerrada.');
+    return;
+  }
+  b.disabled = true;
+  try {
+    const permiso = await Notification.requestPermission();
+    if (permiso !== 'granted') { alert('Sin permiso no podemos enviarte avisos. Puedes activarlo en los ajustes del navegador.'); return; }
+    const { data: clave, error } = await db.rpc('push_clave_publica');
+    if (error || !clave) throw error || new Error('Sin clave pública');
+    const reg = await navigator.serviceWorker.ready;
+    const sub = (await reg.pushManager.getSubscription())
+      || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: claveB64(clave) });
+    await registrarSuscripcion(sub);
+    pushActivo = true;
+    b.classList.add('hidden');
+    reg.showNotification('Avisos activados', { body: 'Te avisaremos aunque la app esté cerrada.', icon: 'app/icono-192.png', tag: 'avisos-ok' });
+  } catch (e) {
+    console.error(e);
+    alert('No se pudieron activar los avisos: ' + (e?.message || e));
+  } finally {
+    b.disabled = false;
+  }
+}
+async function quitarPushDispositivo() {
+  try {
+    const sub = await suscripcionActual();
+    if (sub) { await db.rpc('push_quitar', { p_endpoint: sub.endpoint }); await sub.unsubscribe(); }
+  } catch (e) { /* sin conexión: se limpiará cuando el servidor vea que ya no existe */ }
+  pushActivo = false;
 }
 </script>
 </body>
