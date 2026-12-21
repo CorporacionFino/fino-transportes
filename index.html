@@ -1766,11 +1766,12 @@ async function cargarExtrasSemana() {
     const precio = s.viaje_id
       ? '<p class="text-emerald-300">' + usd(s.viajes?.monto_cobro_usd) + '</p><p class="text-xs text-slate-400">chofer ' + usd(s.viajes?.monto_pago_conductor_usd) + '</p>'
       : (s.servicio_finalizado_en ? '<p class="text-xs text-amber-300">Sin precio</p>' : '');
+    const editar = s.servicio_finalizado_en ? precioInlineHtml(s.id, s.viaje_id ? s.viajes?.monto_cobro_usd : null) : '';
     return '<li class="py-2 flex flex-wrap items-center justify-between gap-2"><div>'
       + '<p class="text-slate-100">' + esc(s.empresas?.nombre || '') + ' · ' + esc(s.fecha ? fechaC(s.fecha) : 'sin fecha') + (s.hora ? ' ' + esc(String(s.hora).slice(0, 5)) : '') + ' · ' + esc(s.origen || '-') + ' → ' + esc(s.destino || '-') + '</p>'
       + '<p class="text-xs text-slate-400">' + (s.aceptada_chofer ? esc(s.aceptada_chofer) + (s.aceptada_placa ? ' (' + esc(s.aceptada_placa) + ')' : '') : 'Nadie lo ha aceptado')
       + (s.num_pasajeros != null ? ' · ' + esc(s.num_pasajeros) + ' pasajeros' : '') + (Number(s.km_recorridos) > 0 ? ' · ' + esc(Number(s.km_recorridos).toFixed(1)) + ' km' : '') + '</p></div>'
-      + '<div class="flex items-center gap-3">' + est + '<div class="text-right">' + precio + '</div></div></li>';
+      + '<div class="flex items-center gap-3">' + est + '<div class="text-right">' + precio + editar + '</div></div></li>';
   }).join('');
 }
 
@@ -2680,6 +2681,24 @@ async function guardarPrecioExtra(ev, id) {
   cargarHistorialExtrasAdmin();   // el precio nuevo se refleja en el historial
 }
 
+// Cambiar el precio de un servicio extra finalizado desde cualquier lista del admin (vacío = ya registrado o sin precio)
+function precioInlineHtml(id, actual) {
+  return '<form onsubmit="guardarPrecioInline(event, \'' + esc(id) + '\')" class="flex items-center gap-1 justify-end mt-1">'
+    + '<label class="sr-only" for="pi-' + esc(id) + '">Precio a cobrar a la empresa (USD)</label>'
+    + '<input id="pi-' + esc(id) + '" name="precio" type="number" min="0" step="0.01" required value="' + (actual != null ? esc(Number(actual).toFixed(2)) : '') + '" placeholder="Precio $" class="w-24 bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs">'
+    + '<button class="text-xs bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white px-2 py-1 rounded">' + (actual != null ? 'Cambiar' : 'Poner') + '</button></form>';
+}
+async function guardarPrecioInline(ev, id) {
+  ev.preventDefault();
+  const f = ev.target, btn = f.querySelector('button'), v = Number(f.precio.value);
+  if (!(v >= 0)) return;
+  btn.disabled = true;
+  const { error } = await db.rpc('precio_servicio_extra', { p_id: id, p_precio: Math.round(v * 100) / 100 });
+  btn.disabled = false;
+  if (error) { alert('No se pudo guardar el precio: ' + error.message); return; }
+  cargarPreciosExtra(); cargarHistorialExtrasAdmin(); cargarExtrasSemana();
+}
+
 /* ---------- Pestaña Extras: historial de servicios extra por empresa y mes ---------- */
 async function cargarHistorialExtrasAdmin() {
   const sel = $('sh-empresa'), elegida = sel.value;
@@ -2726,7 +2745,7 @@ async function cargarHistorialExtrasAdmin() {
               <p class="text-xs text-slate-400">${esc(s.aceptada_chofer || '')}${s.aceptada_placa ? ' (' + esc(s.aceptada_placa) + ')' : ''}${s.num_pasajeros != null ? ' · ' + esc(s.num_pasajeros) + ' pasajeros' : ''}${Number(s.km_recorridos) > 0 ? ' · ' + esc(Number(s.km_recorridos).toFixed(1)) + ' km' : ''} · de ${esc(horaLocal(s.servicio_iniciado_en))} a ${esc(horaLocal(s.servicio_finalizado_en))}</p></div>
             <div class="text-right">${s.viaje_id
               ? `<p class="text-emerald-300">${usd(cobro(s))}</p><p class="text-xs text-slate-400">chofer ${usd(pago(s))}</p>`
-              : '<p class="text-xs text-amber-300">Sin precio</p>'}</div></li>`).join('')}</ul></div>`;
+              : '<p class="text-xs text-amber-300">Sin precio</p>'}${precioInlineHtml(s.id, s.viaje_id ? cobro(s) : null)}</div></li>`).join('')}</ul></div>`;
       }).join('')}
     </details>`;
   }).join('');
