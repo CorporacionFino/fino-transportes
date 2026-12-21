@@ -730,6 +730,13 @@
             <h3 class="font-semibold text-white mb-2">Tus solicitudes</h3>
             <ul id="c-extra-lista" class="divide-y divide-slate-800 text-sm"></ul>
           </div>
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+            <div>
+              <h3 class="font-semibold text-white">Historial de servicios extra</h3>
+              <p class="text-xs text-slate-400">Servicios ya realizados, por mes. El precio aparece cuando Fino lo registra en tus Cobros.</p>
+            </div>
+            <div id="c-extra-historial" class="space-y-2"></div>
+          </div>
         </div>
 
         <div id="c-avisos" class="hidden space-y-6">
@@ -2211,9 +2218,45 @@ async function mostrarC(tab) {
   if (tab === 'c-extra') {
     // refresca solo para ver cuándo un chofer acepta (solo con la pestaña del navegador visible)
     relojExtraC = setInterval(() => { if (document.visibilityState === 'visible') cargarSolicitudesC(['servicio_extra'], 'c-extra-lista'); }, 60000);
+    cargarHistorialExtrasC();   // sin await: carga a la vez que la lista
     return cargarSolicitudesC(['servicio_extra'], 'c-extra-lista');
   }
   if (tab === 'c-avisos') return cargarSolicitudesC(['aviso_pasajero', 'reporte'], 'c-avisos-lista');
+}
+
+// Historial de servicios extra realizados, agrupado por mes (el más reciente abierto)
+const MESES_C = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+async function cargarHistorialExtrasC() {
+  const el = $('c-extra-historial');
+  const { data, error } = await db.rpc('cliente_servicios_extra_historial');
+  if (error) { el.innerHTML = `<p class="text-sm text-rose-400">No se pudo cargar el historial: ${esc(error.message)}</p>`; return; }
+  const filas = data || [];
+  if (!filas.length) { el.innerHTML = '<p class="text-sm text-slate-400">Todavía no hay servicios extra realizados.</p>'; return; }
+  const grupos = [];
+  filas.forEach(s => {
+    const k = String(s.fecha).slice(0, 7);
+    let g = grupos.find(x => x.k === k);
+    if (!g) grupos.push(g = { k, filas: [] });
+    g.filas.push(s);
+  });
+  el.innerHTML = grupos.map((g, i) => {
+    const [a, m] = g.k.split('-');
+    const total = g.filas.reduce((t, s) => t + Number(s.precio_usd || 0), 0);
+    const sinPrecio = g.filas.filter(s => s.precio_usd == null).length;
+    return `<details class="rounded-lg border border-slate-800" ${i === 0 ? 'open' : ''}>
+      <summary class="cursor-pointer px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+        <span class="text-slate-100">${MESES_C[Number(m) - 1]} ${esc(a)}</span>
+        <span class="text-sm"><span class="text-slate-400">${g.filas.length} servicio${g.filas.length > 1 ? 's' : ''} ·</span> <span class="font-semibold text-emerald-300">${usd(total)}</span></span>
+      </summary>
+      <ul class="divide-y divide-slate-800 text-sm border-t border-slate-800">
+        ${g.filas.map(s => `<li class="px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+          <div><p class="text-slate-100">${esc(fechaC(s.fecha))} · ${esc(s.origen || '-')} → ${esc(s.destino || '-')}</p>
+            <p class="text-xs text-slate-400">${esc(s.chofer || '')}${s.placa ? ' (' + esc(s.placa) + ')' : ''}${s.num_pasajeros != null ? ' · ' + esc(s.num_pasajeros) + ' pasajeros' : ''} · de ${esc(horaLocal(s.servicio_iniciado_en))} a ${esc(horaLocal(s.servicio_finalizado_en))}</p></div>
+          <p class="${s.precio_usd == null ? 'text-xs text-amber-300' : 'text-emerald-300'}">${s.precio_usd == null ? 'Precio por confirmar' : usd(s.precio_usd)}</p></li>`).join('')}
+      </ul>
+      ${sinPrecio ? `<p class="px-3 py-2 text-xs text-amber-300 border-t border-slate-800">${sinPrecio} con precio por confirmar: no está${sinPrecio > 1 ? 'n' : ''} incluido${sinPrecio > 1 ? 's' : ''} en el total.</p>` : ''}
+    </details>`;
+  }).join('');
 }
 
 async function cargarBaseC() {
