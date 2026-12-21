@@ -1212,7 +1212,7 @@ async function cargarInicio() {
   const [v, g, a, veh, emps, chs, vAnt, gAnt, sinPrecioQ] = await Promise.all([
     db.from('viajes').select('monto_cobro_usd, monto_pago_conductor_usd, estado, es_viaje_extra, empresas(nombre)').gte('fecha', desde),
     db.from('gastos_flota').select('monto_usd').gte('fecha', desde),
-    db.from('facturas_conductores').select('neto_usd').eq('pagada', false),
+    db.from('facturas_conductores').select('neto_usd, extras_usd, desde').eq('pagada', false),
     db.from('vehiculos').select('placa, marca_modelo, kilometraje_actual, proximo_cambio_aceite_km').eq('activo', true),
     db.from('empresas').select('nombre, tarifa_base_mensual_usd').eq('activa', true),
     db.from('conductores').select('base_botinfy_usd').eq('activo', true),
@@ -1243,7 +1243,11 @@ async function cargarInicio() {
   const baseFijaNota = conBase.length ? 'Monto fijo: ' + conBase.map(e => e.nombre + ' ' + usd(Number(e.tarifa_base_mensual_usd) / 2)).join(' · ') : 'Ninguna empresa tiene monto fijo';
   const extras = extQ || [];
   const extCobro = suma(extras, 'monto_cobro_usd'), extPago = suma(extras, 'monto_pago_conductor_usd'), extN = extras.length, extSin = sinPrecioQ.count || 0;
-  const margenQ = baseFijaQ + extCobro - extPago;   // margen de la quincena: base fija + extras por cobrar - extras por pagar
+  // Margen de la quincena: base fija + extras por cobrar - extras por pagar - facturas por liquidar.
+  // Las facturas sin liquidar ya traen los extras del chofer de esta quincena: se descuentan de "por pagar" para no restarlos dos veces.
+  const extEnFacturas = (a.data || []).filter(f => f.desde === qDesde).reduce((t, f) => t + Number(f.extras_usd || 0), 0);
+  const extPagarAparte = Math.max(0, extPago - extEnFacturas);
+  const margenQ = baseFijaQ + extCobro - extPagarAparte - adel;
 
   // Misma cuenta para la semana anterior (las bases prorrateadas son iguales: dependen de los mismos días)
   const viajesAnt = (vAnt.data || []).filter(x => x.estado !== 'Cancelado');
@@ -1262,7 +1266,7 @@ async function cargarInicio() {
 
   // El margen va primero y más grande (CSS: #kpis > :first-child): es lo que el dueño quiere ver antes que nada
   $('kpis').innerHTML =
-    tarjeta('Margen (quincena)', usd(margenQ), 'Base fija ' + usd(baseFijaQ) + ' + extras por cobrar ' + usd(extCobro) + ' − extras por pagar ' + usd(extPago), margenQ >= 0 ? 'text-emerald-300' : 'text-rose-300') +
+    tarjeta('Margen (quincena)', usd(margenQ), 'Base fija ' + usd(baseFijaQ) + ' + extras por cobrar ' + usd(extCobro) + ' − extras por pagar ' + usd(extPagarAparte) + ' − facturas por liquidar ' + usd(adel), margenQ >= 0 ? 'text-emerald-300' : 'text-rose-300') +
     tarjeta('Viajes esta semana', viajes.length, vs(viajes.length, viajesAnt.length, n => String(n)), 'text-white', 'viajes') +
     tarjeta('Facturas sin liquidar', usd(adel), '', 'text-amber-300', 'adelantos') +
     tarjeta('Extras por cobrar (quincena)', usd(extCobro), nota('Lo que pagan las empresas por servicios extra', extSin ? extSin + ' finalizado' + (extSin > 1 ? 's' : '') + ' sin precio' : ''), 'text-emerald-300', 'gastos') +
