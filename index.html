@@ -136,7 +136,7 @@
     body .bg-rose-500\/20, body .bg-rose-500\/10 { background: #F8D9D6 !important; border-color: #E2A29C !important; }
     body .bg-sky-500\/10 { background: #D9E8F6 !important; border-color: #9CC0E2 !important; }
 
-    .tarjeta-link { cursor: pointer; transition: border-color .18s ease-out, box-shadow .18s ease-out; }
+    .tarjeta-link { display: flex; flex-direction: column; justify-content: flex-start; align-items: flex-start; width: 100%; font: inherit; cursor: pointer; transition: border-color .18s ease-out, box-shadow .18s ease-out; }
     .tarjeta-link:hover { border-color: var(--verde-marca) !important; box-shadow: 0 1px 0 var(--verde-marca); }
     .tarjeta-link:active { transform: scale(.985); }
     /* Transiciones sobrias */
@@ -178,7 +178,7 @@
     @media (max-width: 640px) {
       main { padding-left: .75rem !important; padding-right: .75rem !important; }
       /* Tarjetas de resumen más compactas para ver todo de un vistazo */
-      #kpis > div, #crud-resumen > div, #tarjetas-chofer > div { padding: .55rem .75rem !important; }
+      #kpis > div, #kpis > button, #crud-resumen > div, #tarjetas-chofer > div { padding: .55rem .75rem !important; }
       #kpis .text-2xl, #crud-resumen .text-2xl, #tarjetas-chofer .text-2xl { font-size: 1.55rem !important; margin-top: 0 !important; }
       #kpis, #crud-resumen { gap: .5rem !important; }
       body #p-crud > .overflow-x-auto { background: transparent !important; border: 0 !important; }
@@ -192,6 +192,7 @@
       #tabla-cuerpo td::before { content:attr(data-label); color:var(--tinta-mute); font-size:.72rem; text-align:left; text-transform:uppercase; letter-spacing:.04em; }
       #tabla-cuerpo td[data-label]:first-child { grid-column:1 / -1; font-family:var(--f-display); font-size:1.3rem; font-weight:600; line-height:1.15; border-bottom:1px solid var(--linea); padding-bottom:.35rem !important; margin-bottom:.15rem; }
       #tabla-cuerpo td[data-label]:first-child::before { content:none; }
+      #tabla-cuerpo td[data-label]:empty { display:none; }   /* campos sin dato (RIF, teléfono...) no ocupan espacio */
       #tabla-cuerpo td.acciones { grid-column:1 / -1; flex-direction:row; justify-content:flex-end; border-top:1px solid var(--linea); margin-top:.25rem; padding-top:.4rem !important; }
       #tabla-cuerpo td.acciones::before { content:none; }
       #tabla-cuerpo td[colspan] { display:block; text-align:left; }
