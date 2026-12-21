@@ -387,6 +387,15 @@
             <button type="submit" id="btn-guardar-viaje" class="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg text-sm transition disabled:opacity-50">Guardar viaje</button>
           </form>
 
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div><h3 class="font-semibold text-white">Servicios extra pedidos esta semana</h3>
+                <p id="vx-resumen" class="text-xs text-slate-400"></p></div>
+              <button onclick="cargarExtrasSemana()" class="text-xs bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-lg transition">Actualizar</button>
+            </div>
+            <ul id="vx-lista" class="divide-y divide-slate-800 text-sm"></ul>
+          </div>
+
           <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
             <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
               <h3 class="font-semibold text-white">Últimos viajes / servicios</h3>
@@ -1485,6 +1494,7 @@ async function entrarViajes() {
   if (!editPuntos) { pintarPasajerosForm(); refrescarPuntos(); }
   actualizarForm();
   setTimeout(() => { mapaV.mapa.invalidateSize(); encuadrar(mapaV, puntos); }, 80);
+  cargarExtrasSemana();   // sin await: carga a la vez que la tabla
   await cargarViajes();
 }
 
@@ -1729,6 +1739,39 @@ function cancelarEdicionPuntos() {
   $('btn-guardar-viaje').textContent = 'Guardar viaje';
   puntos = [];
   cambioEmpresa();
+}
+
+/* --- servicios extra pedidos en la semana (cualquier estado) --- */
+async function cargarExtrasSemana() {
+  const desde = inicioSemana();
+  const { data, error } = await db.from('solicitudes')
+    .select('id, fecha, hora, origen, destino, num_pasajeros, estado, creado_en, aceptada_chofer, aceptada_placa, servicio_iniciado_en, servicio_finalizado_en, km_recorridos, viaje_id, empresas(nombre), viajes(monto_cobro_usd, monto_pago_conductor_usd)')
+    .eq('tipo', 'servicio_extra').or('fecha.gte.' + desde + ',creado_en.gte.' + desde + 'T00:00:00')
+    .order('fecha', { ascending: false, nullsFirst: false }).order('creado_en', { ascending: false }).limit(200);
+  const ul = $('vx-lista');
+  if (error) { ul.innerHTML = '<li class="py-2 text-rose-400">No se pudo cargar: ' + esc(error.message) + '</li>'; return; }
+  const filas = (data || []).filter(s => s.estado !== 'Rechazada');
+  const nFin = filas.filter(s => s.servicio_finalizado_en).length, nCurso = filas.filter(s => s.servicio_iniciado_en && !s.servicio_finalizado_en).length;
+  const nPend = filas.filter(s => !s.aceptada_chofer).length;
+  $('vx-resumen').textContent = filas.length
+    ? filas.length + ' pedido' + (filas.length > 1 ? 's' : '') + ' · ' + nPend + ' sin chofer · ' + nCurso + ' en curso · ' + nFin + ' finalizado' + (nFin === 1 ? '' : 's')
+    : '';
+  if (!filas.length) { ul.innerHTML = '<li class="py-2 text-slate-400">No hay servicios extra pedidos esta semana.</li>'; return; }
+  const chip = (t, c) => '<span class="text-xs px-2 py-0.5 rounded-full border ' + c + '">' + t + '</span>';
+  ul.innerHTML = filas.map(s => {
+    const est = s.servicio_finalizado_en ? chip('Finalizado', 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30')
+      : s.servicio_iniciado_en ? chip('En curso', 'bg-sky-500/20 text-sky-300 border-sky-500/30')
+      : s.aceptada_chofer ? chip('Aceptado', 'bg-sky-500/20 text-sky-300 border-sky-500/30')
+      : chip('Sin chofer', WARN);
+    const precio = s.viaje_id
+      ? '<p class="text-emerald-300">' + usd(s.viajes?.monto_cobro_usd) + '</p><p class="text-xs text-slate-400">chofer ' + usd(s.viajes?.monto_pago_conductor_usd) + '</p>'
+      : (s.servicio_finalizado_en ? '<p class="text-xs text-amber-300">Sin precio</p>' : '');
+    return '<li class="py-2 flex flex-wrap items-center justify-between gap-2"><div>'
+      + '<p class="text-slate-100">' + esc(s.empresas?.nombre || '') + ' · ' + esc(s.fecha ? fechaC(s.fecha) : 'sin fecha') + (s.hora ? ' ' + esc(String(s.hora).slice(0, 5)) : '') + ' · ' + esc(s.origen || '-') + ' → ' + esc(s.destino || '-') + '</p>'
+      + '<p class="text-xs text-slate-400">' + (s.aceptada_chofer ? esc(s.aceptada_chofer) + (s.aceptada_placa ? ' (' + esc(s.aceptada_placa) + ')' : '') : 'Nadie lo ha aceptado')
+      + (s.num_pasajeros != null ? ' · ' + esc(s.num_pasajeros) + ' pasajeros' : '') + (Number(s.km_recorridos) > 0 ? ' · ' + esc(Number(s.km_recorridos).toFixed(1)) + ' km' : '') + '</p></div>'
+      + '<div class="flex items-center gap-3">' + est + '<div class="text-right">' + precio + '</div></div></li>';
+  }).join('');
 }
 
 /* --- tabla de últimos viajes --- */
