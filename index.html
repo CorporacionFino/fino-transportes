@@ -381,7 +381,7 @@
             </div>
             <button type="button" onclick="rutaSelEV ? encuadrarRI() : encuadrarEnVivo()" class="text-xs bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-lg transition">Centrar mapa</button>
           </div>
-          <div id="leyenda-envivo" class="px-4 py-2 flex flex-wrap gap-x-2 gap-y-2 border-b border-slate-800"></div>
+          <div id="leyenda-envivo" class="px-4 py-2 border-b border-slate-800"></div>
 
           <!-- Vista general: todas las rutas y todos los carros -->
           <div id="ev-todas">
@@ -1799,16 +1799,20 @@ const COLORES_RUTA = ['#1a73e8', '#e8710a', '#9334e6', '#0b8043', '#d93025', '#0
 let rutasEV = [];
 
 async function cargarRutasEV() {
-  const { data } = await db.from('rutas')
-    .select('id, nombre, destino, conductor_id, conductores(nombre), ruta_paradas(orden, pasajeros(nombre, lat, lng))')
-    .eq('activa', true).order('nombre');
+  const [{ data }, emp] = await Promise.all([
+    db.from('rutas')
+      .select('id, nombre, destino, empresa_id, conductor_id, conductores(nombre), ruta_paradas(orden, pasajeros(nombre, lat, lng))')
+      .eq('activa', true).order('nombre'),
+    db.from('empresas').select('id, nombre'),
+  ]);
+  const nombreEmp = Object.fromEntries((emp.data || []).map(e => [e.id, e.nombre]));
   Object.values(trazosEV).forEach(t => mapaEV.mapa.removeLayer(t.capa)); trazosEV = {};
   rutasEV = (data || []).map((r, i) => {
     const lista = (r.ruta_paradas || []).slice().sort((a, b) => a.orden - b.orden)
       .map(x => ({ nombre: x.pasajeros?.nombre, lat: x.pasajeros?.lat, lng: x.pasajeros?.lng }))
       .filter(p => p.lat != null && p.lng != null);
     if (esHesperia(r.destino)) lista.push({ lat: HESPERIA.lat, lng: HESPERIA.lng, nombre: HESPERIA.nombre });
-    return { ...r, color: COLORES_RUTA[i % COLORES_RUTA.length], puntos: lista };
+    return { ...r, empresaNombre: nombreEmp[r.empresa_id] || 'Sin empresa', color: COLORES_RUTA[i % COLORES_RUTA.length], puntos: lista };
   });
   if (rutaSelEV && !rutasEV.some(r => r.id === rutaSelEV)) rutaSelEV = null;
   pintarLeyendaEV();
@@ -1831,8 +1835,14 @@ function pintarLeyendaEV() {
       class="chip-ruta inline-flex items-center gap-2 text-sm px-3 py-1 rounded-full border ${on ? 'chip-on' : ''}">
       ${color ? `<span style="background:${color}" class="inline-block w-4 h-1.5 rounded"></span>` : ''}${esc(texto)}</button>`;
   };
-  $('leyenda-envivo').innerHTML = btn(null, 'Todas las rutas') +
-    rutasEV.map(r => btn(r.id, r.nombre + (r.conductores?.nombre ? ' · ' + r.conductores.nombre : ''), r.color)).join('');
+  // Las rutas se agrupan por empresa (orden alfabético; "Sin empresa" al final). El color de cada ruta no cambia.
+  const grupos = {};
+  rutasEV.forEach(r => (grupos[r.empresaNombre] = grupos[r.empresaNombre] || []).push(r));
+  const nombres = Object.keys(grupos).sort((a, b) => (a === 'Sin empresa') - (b === 'Sin empresa') || a.localeCompare(b, 'es'));
+  $('leyenda-envivo').innerHTML = `<div class="mb-2">${btn(null, 'Todas las rutas')}</div>` +
+    nombres.map(n => `<div role="group" aria-label="Rutas de ${esc(n)}" class="mt-2 flex flex-wrap items-center gap-2">
+      <span class="text-xs font-semibold uppercase tracking-wide text-slate-400 min-w-[4.5rem]">${esc(n)}</span>
+      ${grupos[n].map(r => btn(r.id, r.nombre + (r.conductores?.nombre ? ' · ' + r.conductores.nombre : ''), r.color)).join('')}</div>`).join('');
 }
 
 function elegirRutaEV(id) {
