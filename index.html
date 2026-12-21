@@ -2157,6 +2157,7 @@ function encuadrarEnVivo() {
 const TABS_CLIENTE = [['c-inicio', 'Inicio'], ['c-viajes', 'Rutas y viajes'], ['c-cobros', 'Cobros'], ['c-extra', 'Servicio extra'], ['c-avisos', 'Avisos'], ['c-cuenta', 'Mi cuenta']];
 const SOL_TIPO = { servicio_extra: 'Servicio extra', aviso_pasajero: 'Pasajero no viaja', reporte: 'Problema o reclamo' };
 let relojExtraC = null;
+let verCarroC = null;   // carro a centrar en el mapa al abrir Inicio
 let clienteCtx = null, mapaC = null, relojC = null, trazosC = {}, marcasC = {}, rutasC = [], empresaC = null, kpiC = {}, primeraC = true;
 
 const fechaC = (f) => f ? String(f).split('-').reverse().join('/') : '-';
@@ -2214,7 +2215,7 @@ const baseC = () => Number(empresaC?.tarifa_base_mensual_usd || 0);
 
 function pintarKpisC(nVivo) {
   $('c-kpis').innerHTML =
-    tarjeta('Carros en vivo', `${nVivo} de ${rutasC.length}`, 'rutas en curso ahora', nVivo ? 'text-emerald-300' : 'text-white') +
+    tarjeta('Carros en vivo', String(nVivo), 'rutas y servicios extra en curso', nVivo ? 'text-emerald-300' : 'text-white') +
     tarjeta('Viajes esta semana', kpiC.viajes ?? '-', '', 'text-white', 'c-viajes') +
     tarjeta('Cobro estimado (semana)', usd(kpiC.cobro), 'Viajes + base prorrateada', 'text-emerald-300', 'c-cobros') +
     tarjeta('Solicitudes pendientes', kpiC.pend ?? '-', 'esperan respuesta de Fino', (kpiC.pend ? 'text-amber-300' : 'text-white'), 'c-extra');
@@ -2257,6 +2258,17 @@ function pintarRutasMapaC() {
     || '<span class="text-sm text-slate-400">Tu empresa todavía no tiene rutas fijas.</span>';
 }
 
+// Centra el mapa del cliente en un carro (ruta o servicio extra)
+function centrarCarroC(id) {
+  const m = marcasC[id];
+  if (!m) return;
+  mapaC.mapa.setView(m.getLatLng(), 16);
+  m.openTooltip();
+  $('mapa-cliente').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+// Desde la pestaña Servicio extra: abre Inicio y centra el carro del servicio
+function verServicioEnMapaC(id) { verCarroC = id; mostrarC('c-inicio'); }
+
 async function cargarVivoC() {
   const { data, error } = await db.rpc('cliente_en_vivo');
   if (error) { $('c-vivo-estado').textContent = 'No se pudo leer la ubicación.'; return; }
@@ -2265,17 +2277,20 @@ async function cargarVivoC() {
   filas.forEach(u => {
     vistos.add(u.ruta_id);
     const i = Math.max(0, rutasC.findIndex(r => r.id === u.ruta_id));
+    const color = u.tipo === 'servicio_extra' ? '#f59e0b' : COLORES_RUTA[i % COLORES_RUTA.length];   // servicio extra en ámbar
     marcasC[u.ruta_id] = actualizarCarro(mapaC.mapa, marcasC[u.ruta_id], [u.lat, u.lng], true, u.rumbo,
-      esc(u.chofer) + ' · ' + esc(u.ruta) + ' · ' + hace(u.actualizado_en), COLORES_RUTA[i % COLORES_RUTA.length]);
+      esc(u.chofer) + ' · ' + esc(u.ruta) + ' · ' + hace(u.actualizado_en), color);
   });
   Object.keys(marcasC).forEach(id => { if (!vistos.has(id)) { mapaC.mapa.removeLayer(marcasC[id]); delete marcasC[id]; } });
   $('c-lista-vivo').innerHTML = filas.length
     ? filas.map(u => `<li class="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
         <div><p class="text-slate-100">${esc(u.ruta)} <span class="text-xs text-slate-400">${esc(u.chofer)} · ${esc(u.placa || '')}</span></p>
-          <p class="text-xs text-emerald-300">En ruta · ${esc(hace(u.actualizado_en))}${u.velocidad_kmh != null ? ' · ' + Math.round(u.velocidad_kmh) + ' km/h' : ''}</p></div>
-        <a href="https://www.google.com/maps/search/?api=1&query=${Number(u.lat)},${Number(u.lng)}" target="_blank" rel="noopener" class="text-xs text-blue-400 hover:text-blue-300">Abrir en Google Maps</a></li>`).join('')
-    : '<li class="px-4 py-6 text-center text-slate-400">Ningún carro de tu empresa está en ruta ahora mismo. Aparecen aquí cuando el chofer inicia la ruta.</li>';
-  $('c-vivo-estado').textContent = filas.length ? `${filas.length} en ruta · se actualiza solo` : 'Sin rutas en curso';
+          <p class="text-xs ${u.tipo === 'servicio_extra' ? 'text-amber-300' : 'text-emerald-300'}">${u.tipo === 'servicio_extra' ? 'En servicio extra' : 'En ruta'} · ${esc(hace(u.actualizado_en))}${u.velocidad_kmh != null ? ' · ' + Math.round(u.velocidad_kmh) + ' km/h' : ''}</p></div>
+        <div class="flex gap-3"><button type="button" onclick="centrarCarroC('${esc(u.ruta_id)}')" class="text-xs text-blue-400 hover:text-blue-300">Ver en el mapa</button>
+        <a href="https://www.google.com/maps/search/?api=1&query=${Number(u.lat)},${Number(u.lng)}" target="_blank" rel="noopener" class="text-xs text-blue-400 hover:text-blue-300">Abrir en Google Maps</a></div></li>`).join('')
+    : '<li class="px-4 py-6 text-center text-slate-400">Ningún carro de tu empresa está en ruta ni en un servicio extra ahora mismo. Aparecen aquí cuando el chofer inicia la ruta o el servicio.</li>';
+  $('c-vivo-estado').textContent = filas.length ? `${filas.length} en vivo · se actualiza solo` : 'Sin carros en vivo';
+  if (verCarroC) { const id = verCarroC; verCarroC = null; primeraC = false; centrarCarroC(id); }
   pintarKpisC(filas.length);
   if (primeraC) {
     primeraC = false;
@@ -2377,6 +2392,8 @@ function aceptacionExtraHtml(s, conEmpresa) {
       + `${s.aceptada_placa ? ' · Placa ' + esc(s.aceptada_placa) : ''}`
       + `${s.aceptada_telefono ? ' · <a href="tel:' + esc(tel) + '" class="underline">' + esc(s.aceptada_telefono) + '</a>' : ''}`
       + ` · aceptado ${esc(horaLocal(s.aceptada_en))}</div>` + progresoServicioHtml(s)
+      + (s.servicio_iniciado_en && !s.servicio_finalizado_en
+        ? `<div class="pt-1"><button type="button" onclick="verServicioEnMapaC('${esc(s.id)}')" class="text-sm bg-amber-600 hover:bg-amber-500 text-white px-3 py-1.5 rounded-lg transition">Ver ubicación en vivo</button></div>` : '')
       + `<div class="pt-1">${chatBotonHtml(s.id, 'Chat con el chofer', 'Servicio extra · ' + (s.aceptada_chofer || '') + ' · ' + fechaC(s.fecha))}</div>`;
   }
   return (s.estado === 'Pendiente' || s.estado === 'Aprobada')
