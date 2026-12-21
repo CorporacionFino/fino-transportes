@@ -727,7 +727,8 @@
               <div><label for="cx-hora" class="text-xs text-slate-400">Hora (opcional)</label><input id="cx-hora" type="time" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
               <div><label for="cx-origen" class="text-xs text-slate-400">Origen</label><input id="cx-origen" type="text" required maxlength="200" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
               <div><label for="cx-destino" class="text-xs text-slate-400">Destino</label><input id="cx-destino" type="text" required maxlength="200" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
-              <div><label for="cx-pas" class="text-xs text-slate-400">Número de pasajeros</label><input id="cx-pas" type="number" min="1" max="60" step="1" required class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
+              <div><label for="cx-pas" class="text-xs text-slate-400">Número de pasajeros</label><input id="cx-pas" type="number" min="1" max="60" step="1" required oninput="pistaPrecioExtraC()" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
+              <p id="cx-precio-pista" class="hidden sm:col-span-2 text-sm text-emerald-300" role="status"></p>
               <div class="sm:col-span-2"><label for="cx-notas" class="text-xs text-slate-400">Notas (opcional)</label><input id="cx-notas" type="text" maxlength="1000" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
             </div>
             <div class="flex flex-wrap items-center gap-3">
@@ -2226,6 +2227,7 @@ async function mostrarC(tab) {
   if (tab === 'c-viajes') return cargarViajesC();
   if (tab === 'c-cobros') return cargarCobrosC();
   if (tab === 'c-extra') {
+    pistaPrecioExtraC();
     // refresca solo para ver cuándo un chofer acepta (solo con la pestaña del navegador visible)
     relojExtraC = setInterval(() => { if (document.visibilityState === 'visible') cargarSolicitudesC(['servicio_extra'], 'c-extra-lista'); }, 60000);
     cargarHistorialExtrasC();   // sin await: carga a la vez que la lista
@@ -2473,6 +2475,14 @@ async function cargarSolicitudesC(tipos, ulId) {
   if (!error) chatInsignias((data || []).filter(s => s.tipo === 'servicio_extra' && s.aceptada_chofer).map(s => s.id));
 }
 
+// Si la empresa paga por pasajero (Evolve), muestra el costo estimado mientras escribe los pasajeros
+function pistaPrecioExtraC() {
+  const t = Number(empresaC?.tarifa_por_pasajero_usd), n = Number($('cx-pas').value), el = $('cx-precio-pista');
+  if (!t) { el.classList.add('hidden'); return; }
+  el.classList.remove('hidden');
+  el.textContent = n > 0 ? `Costo: ${usd(t * n)} (${usd(t)} por pasajero × ${n})` : `Tarifa: ${usd(t)} por pasajero.`;
+}
+
 async function enviarExtraC(ev) {
   ev.preventDefault();
   const n = Number($('cx-pas').value);
@@ -2615,7 +2625,7 @@ async function cargarHistorialExtrasAdmin() {
   const sel = $('sh-empresa'), elegida = sel.value;
   const [{ data, error }, emps] = await Promise.all([
     db.from('solicitudes')
-      .select('id, fecha, origen, destino, num_pasajeros, aceptada_chofer, aceptada_placa, servicio_iniciado_en, servicio_finalizado_en, empresa_id, viaje_id, empresas(nombre), viajes(fecha, monto_cobro_usd, monto_pago_conductor_usd)')
+      .select('id, fecha, origen, destino, num_pasajeros, aceptada_chofer, aceptada_placa, servicio_iniciado_en, servicio_finalizado_en, empresa_id, viaje_id, km_recorridos, empresas(nombre), viajes(fecha, distancia_km, monto_cobro_usd, monto_pago_conductor_usd)')
       .eq('tipo', 'servicio_extra').not('servicio_finalizado_en', 'is', null)
       .order('servicio_finalizado_en', { ascending: false }).limit(500),
     db.from('empresas').select('id, nombre').order('nombre'),
@@ -2653,7 +2663,7 @@ async function cargarHistorialExtrasAdmin() {
           <p class="px-3 py-1.5 text-xs text-slate-400 bg-slate-950/40 flex justify-between"><span>${MESES_C[Number(mm) - 1]} ${esc(a)} · ${m.filas.length} servicio${m.filas.length > 1 ? 's' : ''}</span><span>cobrado ${usd(m.filas.reduce((t, s) => t + cobro(s), 0))}</span></p>
           <ul class="divide-y divide-slate-800 text-sm">${m.filas.map(s => `<li class="px-3 py-2 flex flex-wrap items-center justify-between gap-2">
             <div><p class="text-slate-100">${esc(fechaC(s.dia))} · ${esc(s.origen || '-')} → ${esc(s.destino || '-')}</p>
-              <p class="text-xs text-slate-400">${esc(s.aceptada_chofer || '')}${s.aceptada_placa ? ' (' + esc(s.aceptada_placa) + ')' : ''}${s.num_pasajeros != null ? ' · ' + esc(s.num_pasajeros) + ' pasajeros' : ''} · de ${esc(horaLocal(s.servicio_iniciado_en))} a ${esc(horaLocal(s.servicio_finalizado_en))}</p></div>
+              <p class="text-xs text-slate-400">${esc(s.aceptada_chofer || '')}${s.aceptada_placa ? ' (' + esc(s.aceptada_placa) + ')' : ''}${s.num_pasajeros != null ? ' · ' + esc(s.num_pasajeros) + ' pasajeros' : ''}${Number(s.km_recorridos) > 0 ? ' · ' + esc(Number(s.km_recorridos).toFixed(1)) + ' km' : ''} · de ${esc(horaLocal(s.servicio_iniciado_en))} a ${esc(horaLocal(s.servicio_finalizado_en))}</p></div>
             <div class="text-right">${s.viaje_id
               ? `<p class="text-emerald-300">${usd(cobro(s))}</p><p class="text-xs text-slate-400">chofer ${usd(pago(s))}</p>`
               : '<p class="text-xs text-amber-300">Sin precio</p>'}</div></li>`).join('')}</ul></div>`;
@@ -3864,8 +3874,12 @@ async function cargarExtras() {
           ? `<span class="text-sm text-emerald-300">En curso desde las ${esc(horaLocal(s.servicio_iniciado_en))}</span>
              <button type="button" data-finalizar-extra="${esc(s.id)}" class="text-sm bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white px-4 py-1.5 rounded-lg transition">Finalizar servicio</button>`
           : `<span class="text-sm text-slate-300">Finalizado: salió a las ${esc(horaLocal(s.servicio_iniciado_en))} y terminó a las ${esc(horaLocal(s.servicio_finalizado_en))}</span>`;
+      const kmTxt = s.km_recorridos != null ? Number(s.km_recorridos).toFixed(1) + ' km' : '';
       const miPago = s.aceptada_por_mi && s.mi_pago_usd != null
-        ? `<p class="text-sm text-emerald-300">Por este servicio cobras ${usd(s.mi_pago_usd)}${s.registrado ? ' · ya está en tu quincena' : s.servicio_finalizado_en ? ' · se suma a tu quincena cuando la oficina lo registre' : ''}</p>` : '';
+        ? (s.por_km
+          ? `<p class="text-sm text-emerald-300">${s.servicio_finalizado_en ? 'Recorriste' : 'Llevas'} ${esc(kmTxt)} · cobras ${usd(s.mi_pago_usd)} (se paga por km recorrido)${s.registrado ? ' · ya está en tu quincena' : ''}</p>`
+          : `<p class="text-sm text-emerald-300">Por este servicio cobras ${usd(s.mi_pago_usd)}${s.registrado ? ' · ya está en tu quincena' : s.servicio_finalizado_en ? ' · se suma a tu quincena cuando la oficina lo registre' : ''}</p>`)
+        : (s.por_km && !s.aceptada_chofer ? '<p class="text-sm text-slate-300">Este servicio se paga por km recorrido.</p>' : '');
       return `<li class="bg-slate-900 border border-slate-800 rounded-xl p-3 space-y-1${otro ? ' opacity-60' : ''}">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <p class="font-semibold text-white">${esc(s.empresa)}${extraNuevos.has(s.id) ? ' <span class="text-xs px-2 py-0.5 rounded-full border ' + WARN + '">Nuevo</span>' : ''}</p>
@@ -3949,7 +3963,7 @@ async function pintarHistorialExtras() {
       <ul class="divide-y divide-slate-800 text-sm border-t border-slate-800">
         ${g.filas.map(s => `<li class="px-3 py-2 flex flex-wrap items-center justify-between gap-2">
           <div><p class="text-slate-100">${esc(fechaC(s.fecha))} · ${esc(s.empresa)}</p>
-            <p class="text-xs text-slate-400">${esc(s.origen || '-')} → ${esc(s.destino || '-')}${s.num_pasajeros != null ? ' · ' + esc(s.num_pasajeros) + ' pasajeros' : ''} · de ${esc(horaLocal(s.servicio_iniciado_en))} a ${esc(horaLocal(s.servicio_finalizado_en))}</p></div>
+            <p class="text-xs text-slate-400">${esc(s.origen || '-')} → ${esc(s.destino || '-')}${s.num_pasajeros != null ? ' · ' + esc(s.num_pasajeros) + ' pasajeros' : ''}${s.por_km ? ' · ' + esc(Number(s.km_recorridos).toFixed(1)) + ' km' : ''} · de ${esc(horaLocal(s.servicio_iniciado_en))} a ${esc(horaLocal(s.servicio_finalizado_en))}</p></div>
           <div class="text-right"><p class="text-emerald-300">${usd(s.mi_pago_usd)}</p>
             <p class="text-xs ${s.registrado ? 'text-slate-400' : 'text-amber-300'}">${s.registrado ? 'En tu quincena' : 'Por registrar'}</p></div></li>`).join('')}
       </ul>
