@@ -2357,11 +2357,18 @@ function itemSolicitud(s, conEmpresa = false) {
     ${s.respuesta ? `<p class="text-sm"><span class="text-slate-400">Respuesta:</span> ${esc(s.respuesta)}</p>` : ''}${aceptacionExtraHtml(s, conEmpresa)}</li>`;
 }
 
+// Estado del servicio extra según el chofer: sin iniciar, en curso o finalizado
+function progresoServicioHtml(s) {
+  if (s.servicio_finalizado_en) return `<p class="text-sm text-slate-300">Servicio finalizado: salió a las ${esc(horaLocal(s.servicio_iniciado_en))} y terminó a las ${esc(horaLocal(s.servicio_finalizado_en))}</p>`;
+  if (s.servicio_iniciado_en) return `<p class="text-sm text-emerald-300">Servicio en curso desde las ${esc(horaLocal(s.servicio_iniciado_en))}</p>`;
+  return '';
+}
+
 function aceptacionExtraHtml(s, conEmpresa) {
   if (s.tipo !== 'servicio_extra') return '';
   if (conEmpresa) {
     return s.aceptada_chofer
-      ? `<div class="flex flex-wrap items-center gap-2"><p class="text-sm text-emerald-300">Aceptado por ${esc(s.aceptada_chofer)}${s.aceptada_placa ? ' (' + esc(s.aceptada_placa) + ')' : ''} · ${esc(horaLocal(s.aceptada_en))}</p>${chatBotonHtml(s.id, 'Ver chat', 'Servicio extra · ' + (s.empresas?.nombre || '') + ' · ' + fechaC(s.fecha))}</div>`
+      ? progresoServicioHtml(s) + `<div class="flex flex-wrap items-center gap-2"><p class="text-sm text-emerald-300">Aceptado por ${esc(s.aceptada_chofer)}${s.aceptada_placa ? ' (' + esc(s.aceptada_placa) + ')' : ''} · ${esc(horaLocal(s.aceptada_en))}</p>${chatBotonHtml(s.id, 'Ver chat', 'Servicio extra · ' + (s.empresas?.nombre || '') + ' · ' + fechaC(s.fecha))}</div>`
       : '<p class="text-sm text-slate-400">Sin aceptar</p>';
   }
   if (s.aceptada_chofer) {
@@ -2369,7 +2376,7 @@ function aceptacionExtraHtml(s, conEmpresa) {
     return `<div class="rounded-lg border ${OK} px-3 py-2 text-sm">Chofer asignado: <span class="font-semibold">${esc(s.aceptada_chofer)}</span>`
       + `${s.aceptada_placa ? ' · Placa ' + esc(s.aceptada_placa) : ''}`
       + `${s.aceptada_telefono ? ' · <a href="tel:' + esc(tel) + '" class="underline">' + esc(s.aceptada_telefono) + '</a>' : ''}`
-      + ` · aceptado ${esc(horaLocal(s.aceptada_en))}</div>`
+      + ` · aceptado ${esc(horaLocal(s.aceptada_en))}</div>` + progresoServicioHtml(s)
       + `<div class="pt-1">${chatBotonHtml(s.id, 'Chat con el chofer', 'Servicio extra · ' + (s.aceptada_chofer || '') + ' · ' + fechaC(s.fecha))}</div>`;
   }
   return (s.estado === 'Pendiente' || s.estado === 'Aprobada')
@@ -3137,12 +3144,15 @@ async function idConductor() {
 }
 
 let gpsPos = null, gpsRutaId = null;
+let gpsEjecs = [];          // rutas de hoy del chofer (la última lectura)
+let extraEnCurso = null;    // id del servicio extra que el chofer tiene en curso
 
 async function gestionarGPS(ejecs) {
-  const activa = ejecs.find(e => !e.finalizada_en);
+  if (ejecs) gpsEjecs = ejecs;
+  const activa = gpsEjecs.find(e => !e.finalizada_en);
   gpsRutaId = activa ? activa.ruta_id : null;
-  // La ubicación solo se usa con una ruta en curso: se enciende al iniciarla y se apaga al finalizarla
-  if (!activa) { await detenerGPS(true); return; }
+  // La ubicación solo se usa con una ruta o un servicio extra en curso: se enciende al iniciarlo y se apaga al finalizarlo
+  if (!activa && !extraEnCurso) { await detenerGPS(true); return; }
   await iniciarGPS();
   moverCarroPropio();
 }
@@ -3506,6 +3516,7 @@ function extraVisible() {
 function detenerExtras() {
   if (extraTimer) { clearInterval(extraTimer); extraTimer = null; }
   extraUid = null; extraPrimera = true; extraNuevos = new Set(); extraVistosMem = new Set();
+  extraEnCurso = null; gpsEjecs = [];
   chatNotifInit = false; chatNotifUltimo = 0;
   const b = $('bloque-extras');
   if (b) { b.classList.add('hidden'); $('extra-lista').innerHTML = ''; $('extra-aviso').innerHTML = ''; $('extra-permiso').innerHTML = ''; }
@@ -3523,9 +3534,28 @@ function iniciarExtras(uid) {
     $('extra-lista').addEventListener('click', (ev) => {
       const b = ev.target.closest('[data-aceptar-extra]');
       if (b) aceptarExtra(b);
+      const i = ev.target.closest('[data-iniciar-extra]');
+      if (i) servicioExtraIniciarFinalizar(i, true);
+      const f = ev.target.closest('[data-finalizar-extra]');
+      if (f) servicioExtraIniciarFinalizar(f, false);
     });
   }
   cargarExtras();
+}
+
+// Iniciar / finalizar un servicio extra aceptado: enciende y apaga la ubicación, igual que las rutas
+async function servicioExtraIniciarFinalizar(btn, iniciar) {
+  const id = btn.dataset.iniciarExtra || btn.dataset.finalizarExtra;
+  if (!confirm(iniciar
+    ? '¿Iniciar el servicio? Se encenderá tu ubicación en vivo hasta que lo finalices.'
+    : '¿Finalizar el servicio? Se guardará la hora de llegada y se apagará tu ubicación.')) return;
+  btn.disabled = true;
+  const { error } = await db.rpc(iniciar ? 'iniciar_servicio_extra' : 'finalizar_servicio_extra', { p_id: id });
+  if (error) { alert(error.message); btn.disabled = false; return; }
+  extraEnCurso = iniciar ? id : null;
+  await gestionarGPS();
+  extraCargando = false;
+  await cargarExtras();
 }
 
 async function aceptarExtra(btn) {
@@ -3629,6 +3659,10 @@ async function cargarExtras() {
     filas.forEach(s => { vistos.add(s.id); extraVistosMem.add(s.id); });
     extraGuardarVistos(uid, vistos);
 
+    // Servicio extra en curso: mantiene la ubicación encendida (o la apaga si ya terminó)
+    const enCurso = filas.find(s => s.aceptada_por_mi && s.servicio_iniciado_en && !s.servicio_finalizado_en);
+    if ((enCurso?.id || null) !== extraEnCurso) { extraEnCurso = enCurso?.id || null; gestionarGPS(); }
+
     const n = filas.length;
     const porAceptar = filas.filter(s => !s.aceptada_chofer).length;
     $('extra-aviso').innerHTML = porAceptar ? `<div class="bg-slate-900 border border-slate-800 rounded-xl p-4" style="border-left:4px solid var(--ambar)">
@@ -3643,6 +3677,13 @@ async function cargarExtras() {
         : s.aceptada_por_mi
           ? `<p class="text-sm"><span class="text-xs px-2 py-0.5 rounded-full border ${OK}">Lo aceptaste tú</span> <span class="text-xs text-slate-400">a las ${esc(horaLocal(s.aceptada_en))}</span></p>`
           : `<p class="text-sm text-slate-400">Aceptado por ${esc(s.aceptada_chofer)}</p>`;
+      const servicio = !s.aceptada_por_mi ? ''
+        : !s.servicio_iniciado_en
+          ? `<button type="button" data-iniciar-extra="${esc(s.id)}" class="text-sm bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white px-4 py-1.5 rounded-lg transition">Iniciar servicio</button>`
+        : !s.servicio_finalizado_en
+          ? `<span class="text-sm text-emerald-300">En curso desde las ${esc(horaLocal(s.servicio_iniciado_en))}</span>
+             <button type="button" data-finalizar-extra="${esc(s.id)}" class="text-sm bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white px-4 py-1.5 rounded-lg transition">Finalizar servicio</button>`
+          : `<span class="text-sm text-slate-300">Finalizado: salió a las ${esc(horaLocal(s.servicio_iniciado_en))} y terminó a las ${esc(horaLocal(s.servicio_finalizado_en))}</span>`;
       return `<li class="bg-slate-900 border border-slate-800 rounded-xl p-3 space-y-1${otro ? ' opacity-60' : ''}">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <p class="font-semibold text-white">${esc(s.empresa)}${extraNuevos.has(s.id) ? ' <span class="text-xs px-2 py-0.5 rounded-full border ' + WARN + '">Nuevo</span>' : ''}</p>
@@ -3652,6 +3693,7 @@ async function cargarExtras() {
         ${ruta ? `<p class="text-sm text-slate-300">${ruta}</p>` : ''}
         ${s.mensaje ? `<p class="text-sm text-slate-400">${esc(s.mensaje)}</p>` : ''}
         <p class="text-xs text-slate-500">Pedido ${esc(horaLocal(s.creado_en))}</p>
+        ${servicio ? `<div class="pt-1 flex flex-wrap items-center gap-2">${servicio}</div>` : ''}
         <div class="pt-1 flex flex-wrap items-center gap-2">${estadoAcept}${s.aceptada_por_mi ? chatBotonHtml(s.id, 'Chat con la empresa', 'Servicio extra · ' + (s.empresa || '') + ' · ' + extraFecha(s.fecha)) : ''}</div></li>`;
     }).join('');
     bloque.classList.toggle('hidden', !n && !hayPermiso);
