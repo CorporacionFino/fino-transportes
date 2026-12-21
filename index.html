@@ -192,7 +192,7 @@
     .empresa-ev { min-width: 4.5rem; text-align: left; color: var(--tinta-3); border: 1px solid transparent; background: transparent; cursor: pointer; }
     .empresa-ev:hover { background: #E3E8EC; color: var(--tinta); }
     .empresa-ev.on { background: var(--verde-osc); color: #fff; }
-    .carro { width:38px; height:38px; transition: transform .5s linear; filter: drop-shadow(0 2px 3px rgba(0,0,0,.55)); }
+    .carro { width:38px; height:38px; transition: transform .8s ease-out; filter: drop-shadow(0 2px 3px rgba(0,0,0,.55)); }
     .pin-g.inicio::before { background:#34a853; border-color:#137333; }
     .pin-num { background:#ea4335; color:#fff; border:2px solid #fff; border-radius:9999px; width:28px; height:28px;
                display:flex; align-items:center; justify-content:center; font:600 12px sans-serif; box-shadow:0 1px 4px rgba(0,0,0,.6); }
@@ -1494,19 +1494,54 @@ function agregarPantallaCompleta(mapa) {
   new Ctl().addTo(mapa);
 }
 
+function agregarBotonSeguir(mapa) {
+  const Ctl = L.Control.extend({
+    options: { position: 'topleft' },
+    onAdd() {
+      const b = L.DomUtil.create('button', 'leaflet-bar mapa-btn-completa');
+      b.type = 'button'; b.textContent = '◎';
+      const pintar = () => {
+        const on = !!mapa._seguir;
+        b.title = on ? 'Dejar de seguir al carro' : 'Seguir al carro';
+        b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', String(on));
+        b.style.background = on ? '#1a73e8' : '#fff'; b.style.color = on ? '#fff' : '#1f2937';
+      };
+      L.DomEvent.disableClickPropagation(b);
+      b.addEventListener('click', () => {
+        if (mapa._seguir) { mapa._soltado = true; seguirCarro(mapa, null); return; }
+        const mk = mapa._carros && [...mapa._carros][0];
+        if (!mk) { b.title = 'No hay carros en vivo ahora'; return; }
+        mapa._soltado = false; seguirCarro(mapa, mk);
+      });
+      mapa.on('seguirCambio', pintar); pintar();
+      return b;
+    },
+  });
+  new Ctl().addTo(mapa);
+}
+
 function crearMapa(idDiv) {
   const mapa = L.map(idDiv).setView(CENTRO_MAPA, 11);
+  const claro = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+    maxZoom: 20, subdomains: 'abcd', attribution: '&copy; OpenStreetMap &copy; CARTO',
+  }).addTo(mapa);
   const calles = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
     maxZoom: 19, attribution: 'Esri, HERE, Garmin, OpenStreetMap',
-  }).addTo(mapa);
+  });
   const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19, attribution: '&copy; OpenStreetMap',
   });
   const satelite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
     maxZoom: 19, attribution: 'Esri, Maxar, Earthstar Geographics',
   });
-  L.control.layers({ 'Calles': calles, 'OpenStreetMap': osm, 'Satélite': satelite }).addTo(mapa);
+  const etiquetas = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 });
+  const lugares = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 });
+  const hibrido = L.layerGroup([L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Esri, Maxar, Earthstar Geographics' }), etiquetas, lugares]);
+  L.control.layers({ 'Mapa claro': claro, 'Calles (Esri)': calles, 'OpenStreetMap': osm, 'Satélite': satelite, 'Satélite con calles': hibrido }).addTo(mapa);
   agregarPantallaCompleta(mapa);
+  agregarBotonSeguir(mapa);
+  L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(mapa);
+  mapa.on('dragstart', () => { if (mapa._seguir) { mapa._soltado = true; seguirCarro(mapa, null); } });   // el usuario manda: arrastrar suelta el seguimiento
   return { mapa, rutaCapa: L.layerGroup().addTo(mapa), capa: L.layerGroup().addTo(mapa), turno: 0 };
 }
 
@@ -2095,17 +2130,40 @@ function metrosEntre(a, b) {
   return 12742000 * Math.asin(Math.sqrt(h));
 }
 
-// Desliza el marcador hasta la nueva posición en vez de saltar
-function moverSuave(mk, destino, ms = 2500) {
-  const ini = mk.getLatLng(), fin = L.latLng(destino);
+// Desliza el marcador hasta la nueva posición en vez de saltar. La duración es el tiempo real entre dos lecturas,
+// así el carro avanza sin parar (no se mueve 2 s y se queda quieto). Si el salto es enorme, se coloca directo.
+function moverSuave(mk, destino) {
+  const ini = mk.getLatLng(), fin = L.latLng(destino), ahora = performance.now();
   if (mk._anim) cancelAnimationFrame(mk._anim);
-  const t0 = performance.now();
+  const intervalo = mk._tPos ? ahora - mk._tPos : 2500;
+  mk._tPos = ahora;
+  const ms = Math.min(12000, Math.max(800, intervalo));
+  const mapa = mk._mapa;
+  const seguir = () => { if (mapa && mapa._seguir === mk) mapa.setView(mk.getLatLng(), mapa.getZoom(), { animate: false }); };
+  if (metrosEntre([ini.lat, ini.lng], [fin.lat, fin.lng]) > 2000) { mk.setLatLng(fin); seguir(); return; }
   const paso = (t) => {
-    const k = Math.min(1, (t - t0) / ms);
+    const k = Math.min(1, (t - ahora) / ms);
     mk.setLatLng([ini.lat + (fin.lat - ini.lat) * k, ini.lng + (fin.lng - ini.lng) * k]);
+    seguir();
     mk._anim = k < 1 ? requestAnimationFrame(paso) : null;
   };
   mk._anim = requestAnimationFrame(paso);
+}
+
+// Gira el carro por el camino corto (350° → 10° gira 20°, no 340°) y con transición
+function girarCarro(mk, r) {
+  const el = mk.getElement()?.querySelector('.carro');
+  const prev = mk._ang ?? r;
+  mk._ang = prev + ((((r - prev) % 360) + 540) % 360 - 180);
+  if (el) { el.style.transition = 'transform .8s ease-out'; el.style.transform = 'rotate(' + mk._ang.toFixed(1) + 'deg)'; }
+}
+
+// Seguir a un carro: el mapa se mantiene centrado en él mientras se mueve. Arrastrar el mapa deja de seguir.
+function seguirCarro(mapa, mk, auto) {
+  mapa._seguir = mk || null;
+  mapa._seguirAuto = !!auto;
+  if (mk) mapa.setView(mk.getLatLng(), Math.max(mapa.getZoom(), 16), { animate: true });
+  mapa.fire('seguirCambio');
 }
 
 // Pone o actualiza un carro en un mapa; devuelve el marcador
@@ -2113,15 +2171,20 @@ function actualizarCarro(mapa, mk, pos, activo, rumbo, nombre, colorRuta = '#1a7
   const nuevo = [pos[0], pos[1]];
   if (!mk) {
     mk = L.marker(nuevo, { icon: iconoCarro(activo, rumbo, colorRuta), zIndexOffset: 1000 }).addTo(mapa);
-    mk._rumbo = rumbo || 0; mk._activo = activo; mk._color = colorRuta;
+    mk._rumbo = rumbo || 0; mk._ang = mk._rumbo; mk._activo = activo; mk._color = colorRuta; mk._mapa = mapa; mk._tPos = performance.now();
+    (mapa._carros ||= new Set()).add(mk);
+    mk.on('click', () => seguirCarro(mapa, mapa._seguir === mk ? null : mk));
+    mk.on('remove', () => { mapa._carros.delete(mk); if (mapa._seguir === mk) seguirCarro(mapa, null); });
+    if (mapa._autoSeguir && mapa._carros.size === 1 && !mapa._soltado) seguirCarro(mapa, mk, true);
   } else {
     const antes = mk.getLatLng();
     let r = rumbo;
     if (r == null && metrosEntre([antes.lat, antes.lng], nuevo) > 5) r = rumboEntre([antes.lat, antes.lng], nuevo);
     if (r == null) r = mk._rumbo;
-    if (r !== mk._rumbo || activo !== mk._activo || colorRuta !== mk._color) {
-      mk.setIcon(iconoCarro(activo, r, colorRuta)); mk._rumbo = r; mk._activo = activo; mk._color = colorRuta;
+    if (activo !== mk._activo || colorRuta !== mk._color) {
+      mk.setIcon(iconoCarro(activo, mk._ang, colorRuta)); mk._activo = activo; mk._color = colorRuta;
     }
+    if (r !== mk._rumbo) { girarCarro(mk, r); mk._rumbo = r; }
     moverSuave(mk, nuevo);
   }
   if (nombre) mk.bindTooltip(nombre, { direction: 'top' });
@@ -2450,7 +2513,7 @@ async function cargarInicioC() {
     pintarRutasMapaC();
     await cargarVivoC();
     clearInterval(relojC);
-    relojC = setInterval(cargarVivoC, 15000);       // se actualiza solo mientras estás en Inicio
+    relojC = setInterval(cargarVivoC, 8000);       // se actualiza solo mientras estás en Inicio
   } catch (e) {
     $('c-vivo-estado').textContent = 'No se pudo cargar: ' + e.message;
   }
@@ -2476,7 +2539,7 @@ function pintarRutasMapaC() {
 function centrarCarroC(id) {
   const m = marcasC[id];
   if (!m) return;
-  mapaC.mapa.setView(m.getLatLng(), 16);
+  mapaC.mapa._soltado = false; seguirCarro(mapaC.mapa, m);
   m.openTooltip();
   $('mapa-cliente').scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
@@ -3710,6 +3773,7 @@ function pintarMiRuta(filasRuta, ejecs) {
     if (!pts.length) return;
     if (esHesperia(paradas[0].destino)) pts.push({ lat: HESPERIA.lat, lng: HESPERIA.lng, nombre: HESPERIA.nombre });
     const m = crearMapa('mapa-ruta-' + n);
+    m.mapa._autoSeguir = true;   // el conductor ve su mapa siguiéndolo mientras maneja (arrastrar lo suelta)
     m.rutaId = paradas[0].ruta_id;
     mapasRuta.push(m);
     dibujarPuntos(m, pts, null).then(info => {
