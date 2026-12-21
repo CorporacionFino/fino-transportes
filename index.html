@@ -933,13 +933,19 @@ async function mostrar(tab) {
 /* ---------- Inicio ---------- */
 async function cargarInicio() {
   const desde = inicioSemana();
-  const [v, g, a, veh, emps, chs] = await Promise.all([
+  // Semana anterior, hasta el mismo día de la semana, para comparar lo mismo con lo mismo
+  const diasT = ((new Date(hoy() + 'T00:00:00Z').getUTCDay() + 6) % 7);
+  const mover = (f, n) => { const d = new Date(f + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const desdeAnt = mover(desde, -7), hastaAnt = mover(desde, -7 + diasT);
+  const [v, g, a, veh, emps, chs, vAnt, gAnt] = await Promise.all([
     db.from('viajes').select('monto_cobro_usd, monto_pago_conductor_usd, estado, es_viaje_extra, empresas(nombre)').gte('fecha', desde),
     db.from('gastos_flota').select('monto_usd').gte('fecha', desde),
     db.from('facturas_conductores').select('neto_usd').eq('pagada', false),
     db.from('vehiculos').select('placa, marca_modelo, kilometraje_actual, proximo_cambio_aceite_km').eq('activo', true),
     db.from('empresas').select('tarifa_base_mensual_usd').eq('activa', true),
     db.from('conductores').select('base_botinfy_usd').eq('activo', true),
+    db.from('viajes').select('monto_cobro_usd, monto_pago_conductor_usd, estado, es_viaje_extra, empresas(nombre)').gte('fecha', desdeAnt).lte('fecha', hastaAnt),
+    db.from('gastos_flota').select('monto_usd').gte('fecha', desdeAnt).lte('fecha', hastaAnt),
   ]);
   const viajes = (v.data || []).filter(x => x.estado !== 'Cancelado');
   // Las bases son mensuales: se prorratean por los días de la semana transcurridos (sobre 30), igual que las facturas.
@@ -955,11 +961,26 @@ async function cargarInicio() {
   const adel = (a.data || []).reduce((s, x) => s + Number(x.neto_usd), 0);   // facturas guardadas sin pagar
   const margen = cobro - pago - gastos;
 
+  // Misma cuenta para la semana anterior (las bases prorrateadas son iguales: dependen de los mismos días)
+  const viajesAnt = (vAnt.data || []).filter(x => x.estado !== 'Cancelado');
+  const cobroAnt = suma(viajesAnt, 'monto_cobro_usd') + baseCobro;
+  const pagoAnt = suma(viajesAnt.filter(esExtra), 'monto_pago_conductor_usd') + baseChof;
+  const gastosAnt = (gAnt.data || []).reduce((s, x) => s + Number(x.monto_usd), 0);
+  const margenAnt = cobroAnt - pagoAnt - gastosAnt;
+  // Diferencia contra la semana anterior (solo el número y la flecha, sin juzgar si es bueno o malo)
+  const vs = (act, ant, fmt = usd) => {
+    if (vAnt.error || gAnt.error) return '';
+    const d = act - ant;
+    if (Math.abs(d) < 0.005) return 'igual que la semana anterior';
+    return `${d > 0 ? '▲ +' : '▼ −'}${fmt(Math.abs(d))} vs. semana anterior`;
+  };
+  const nota = (base, cmp) => [base, cmp].filter(Boolean).join(' · ');
+
   $('kpis').innerHTML =
-    tarjeta('Viajes esta semana', viajes.length, '', 'text-white', 'viajes') +
-    tarjeta('Cobrado (semana)', usd(cobro), 'Incluye la base mensual de empresas, prorrateada', 'text-emerald-300') +
-    tarjeta('Pagos + extras (semana)', usd(pago + gastos), 'Base de choferes prorrateada + extras + gastos', 'text-rose-300') +
-    tarjeta('Margen (semana)', usd(margen), '', margen >= 0 ? 'text-emerald-300' : 'text-rose-300') +
+    tarjeta('Viajes esta semana', viajes.length, vs(viajes.length, viajesAnt.length, n => String(n)), 'text-white', 'viajes') +
+    tarjeta('Cobrado (semana)', usd(cobro), nota('Incluye la base mensual de empresas, prorrateada', vs(cobro, cobroAnt)), 'text-emerald-300') +
+    tarjeta('Pagos + extras (semana)', usd(pago + gastos), nota('Base de choferes prorrateada + extras + gastos', vs(pago + gastos, pagoAnt + gastosAnt)), 'text-rose-300') +
+    tarjeta('Margen (semana)', usd(margen), vs(margen, margenAnt), margen >= 0 ? 'text-emerald-300' : 'text-rose-300') +
     tarjeta('Facturas sin liquidar', usd(adel), '', 'text-amber-300', 'adelantos');
 
   const alertas = (veh.data || [])
