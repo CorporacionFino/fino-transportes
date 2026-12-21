@@ -465,6 +465,13 @@
           </div>
         </div>
 
+        <div id="p-extras-empresas" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h3 class="font-semibold text-white">Servicios extra pedidos por las empresas</h3>
+            <div class="flex gap-2" id="sx-filtros"></div>
+          </div>
+          <ul id="sx-lista" class="divide-y divide-slate-800 text-sm"></ul>
+        </div>
         <div id="p-crud" class="hidden space-y-4">
           <div id="crud-resumen" class="grid grid-cols-2 md:grid-cols-5 gap-3"></div>
           <!-- Garaje: visor 3D del vehículo y control de cambios de aceite (solo en Vehículos) -->
@@ -1146,6 +1153,8 @@ async function mostrar(tab) {
   $('p-envivo').classList.toggle('hidden', tab !== 'envivo');
   $('p-solicitudes').classList.toggle('hidden', tab !== 'solicitudes');
   $('p-crud').classList.toggle('hidden', !esCrud);
+  $('p-extras-empresas').classList.toggle('hidden', tab !== 'gastos');
+  if (tab === 'gastos') cargarExtrasEmpresas();   // sin await: la tabla de gastos carga a la vez
   $('garage').classList.toggle('hidden', tab !== 'vehiculos');
   $('factura-chofer').classList.toggle('hidden', tab !== 'adelantos');
   $('facturas-guardadas').classList.toggle('hidden', tab !== 'adelantos');
@@ -2439,16 +2448,7 @@ async function cargarSolicitudes() {
     db.from('perfiles').select('nombre_completo, empresas(nombre)').eq('rol', 'cliente'),
   ]);
   $('sol-lista').innerHTML = error ? `<li class="py-3 text-rose-400">No se pudo cargar: ${esc(error.message)}</li>`
-    : (data || []).length ? data.map(s => {
-        const acciones = s.estado !== 'Pendiente' ? '' : `<div class="flex flex-wrap items-center gap-2 pt-1">
-          <label class="sr-only" for="sol-r-${esc(s.id)}">Respuesta para la empresa</label>
-          <input id="sol-r-${esc(s.id)}" type="text" maxlength="1000" placeholder="Respuesta para la empresa (opcional)" class="flex-1 min-w-[12rem] bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm" />
-          ${s.tipo === 'servicio_extra'
-            ? `<button type="button" onclick="resolverSolicitud('${esc(s.id)}','Aprobada')" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg transition">Aprobar</button>
-               <button type="button" onclick="resolverSolicitud('${esc(s.id)}','Rechazada')" class="text-xs bg-rose-600 hover:bg-rose-500 text-white px-3 py-1.5 rounded-lg transition">Rechazar</button>`
-            : `<button type="button" onclick="resolverSolicitud('${esc(s.id)}','Atendida')" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg transition">Marcar atendida</button>`}</div>`;
-        return itemSolicitud(s, true).replace(/<\/li>$/, acciones + '</li>');
-      }).join('')
+    : (data || []).length ? data.map(solicitudConAcciones).join('')
     : `<li class="py-4 text-slate-400">${solFiltro === 'Pendiente' ? 'No hay solicitudes pendientes.' : 'Todavía no hay solicitudes.'}</li>`;
   if (!error) chatInsignias((data || []).filter(s => s.tipo === 'servicio_extra' && s.aceptada_chofer).map(s => s.id));
   $('vc-empresa').innerHTML = (emps.data || []).map(e => `<option value="${esc(e.id)}">${esc(e.nombre)}</option>`).join('');
@@ -2461,7 +2461,35 @@ async function resolverSolicitud(id, estado) {
   const r = ($('sol-r-' + id)?.value || '').trim();
   const { error } = await db.from('solicitudes').update({ estado, respuesta: r || null }).eq('id', id);
   if (error) { alert('No se pudo guardar: ' + error.message); return; }
-  cargarSolicitudes();
+  if (actual === 'gastos') cargarExtrasEmpresas(); else cargarSolicitudes();
+}
+
+// Una solicitud con sus botones de respuesta (si sigue pendiente)
+function solicitudConAcciones(s) {
+  const acciones = s.estado !== 'Pendiente' ? '' : `<div class="flex flex-wrap items-center gap-2 pt-1">
+    <label class="sr-only" for="sol-r-${esc(s.id)}">Respuesta para la empresa</label>
+    <input id="sol-r-${esc(s.id)}" type="text" maxlength="1000" placeholder="Respuesta para la empresa (opcional)" class="flex-1 min-w-[12rem] bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm" />
+    ${s.tipo === 'servicio_extra'
+      ? `<button type="button" onclick="resolverSolicitud('${esc(s.id)}','Aprobada')" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg transition">Aprobar</button>
+         <button type="button" onclick="resolverSolicitud('${esc(s.id)}','Rechazada')" class="text-xs bg-rose-600 hover:bg-rose-500 text-white px-3 py-1.5 rounded-lg transition">Rechazar</button>`
+      : `<button type="button" onclick="resolverSolicitud('${esc(s.id)}','Atendida')" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg transition">Marcar atendida</button>`}</div>`;
+  return itemSolicitud(s, true).replace(/<\/li>$/, acciones + '</li>');
+}
+
+/* ---------- Pestaña Extras: servicios extra pedidos por las empresas ---------- */
+let sxFiltro = 'proximos';
+async function cargarExtrasEmpresas() {
+  $('sx-filtros').innerHTML = [['proximos', 'Pendientes y próximos'], ['todos', 'Todos']].map(([k, t]) =>
+    `<button type="button" aria-pressed="${sxFiltro === k}" onclick="sxFiltro='${k}'; cargarExtrasEmpresas()" class="chip-ruta text-sm px-3 py-1 rounded-full border ${sxFiltro === k ? 'chip-on' : ''}">${t}</button>`).join('');
+  let q = db.from('solicitudes').select('*, empresas(nombre)').eq('tipo', 'servicio_extra')
+    .order('fecha', { ascending: sxFiltro === 'proximos', nullsFirst: false }).order('creado_en', { ascending: false }).limit(100);
+  if (sxFiltro === 'proximos') q = q.or(`estado.eq.Pendiente,fecha.gte.${hoy()}`).neq('estado', 'Rechazada');
+  const { data, error } = await q;
+  if (actual !== 'gastos') return;                 // cambió de pestaña mientras cargaba
+  $('sx-lista').innerHTML = error ? `<li class="py-3 text-rose-400">No se pudo cargar: ${esc(error.message)}</li>`
+    : (data || []).length ? data.map(solicitudConAcciones).join('')
+    : `<li class="py-4 text-slate-400">${sxFiltro === 'proximos' ? 'No hay servicios extra pendientes ni próximos.' : 'Las empresas todavía no han pedido servicios extra.'}</li>`;
+  if (!error) chatInsignias((data || []).filter(s => s.aceptada_chofer).map(s => s.id));
 }
 
 async function vincularClienteA(ev) {
