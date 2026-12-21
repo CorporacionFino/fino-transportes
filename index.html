@@ -1259,8 +1259,6 @@ async function cargarInicio() {
   // El margen va primero y más grande (CSS: #kpis > :first-child): es lo que el dueño quiere ver antes que nada
   $('kpis').innerHTML =
     tarjeta('Margen (semana)', usd(margen), nota('Cobrado menos pagos y extras', vs(margen, margenAnt)), margen >= 0 ? 'text-emerald-300' : 'text-rose-300') +
-    tarjeta('Cobrado (semana)', usd(cobro), nota('Incluye la base mensual de empresas, prorrateada', vs(cobro, cobroAnt)), 'text-emerald-300') +
-    tarjeta('Pagos + extras (semana)', usd(pago + gastos), nota('Base de choferes prorrateada + extras + gastos', vs(pago + gastos, pagoAnt + gastosAnt)), 'text-rose-300') +
     tarjeta('Viajes esta semana', viajes.length, vs(viajes.length, viajesAnt.length, n => String(n)), 'text-white', 'viajes') +
     tarjeta('Facturas sin liquidar', usd(adel), '', 'text-amber-300', 'adelantos') +
     tarjeta('Extras por cobrar (quincena)', usd(extCobro), nota('Lo que pagan las empresas por servicios extra', extSin ? extSin + ' finalizado' + (extSin > 1 ? 's' : '') + ' sin precio' : ''), 'text-emerald-300', 'gastos') +
