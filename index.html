@@ -2680,7 +2680,7 @@ function pintarRutasHoyC() {
   const orden = [...rutasC].sort((a, b) => String(a.hora_inicio).localeCompare(String(b.hora_inicio)));
   $('c-rutas-hoy').innerHTML = orden.length ? orden.map(r => `<li class="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
       <div><p class="text-slate-100">${esc(r.nombre)} <span class="text-xs text-slate-400">${esc(r.turno)} · sale a las ${esc(hora(r.hora_inicio))}</span></p>
-        <p class="text-xs text-slate-400">${r.chofer ? esc(r.chofer) : 'Sin chofer asignado'}${r.placa ? ' · ' + esc(r.placa) : ''}</p></div>
+        <p class="text-xs text-slate-400">${r.chofer ? esc(r.chofer) : 'Sin chofer asignado'}${r.placa ? ' · ' + esc(r.placa) : ''} · ${(r.paradas || []).length} pasajero${(r.paradas || []).length === 1 ? '' : 's'}</p></div>
       ${insigniaEstadoRutaC(r)}</li>`).join('')
     : '<li class="px-4 py-6 text-center text-slate-400">Tu empresa todavía no tiene rutas fijas.</li>';
 }
@@ -2810,7 +2810,7 @@ async function cargarViajesC() {
         <p class="text-sm text-slate-300">Chofer: ${r.chofer ? esc(r.chofer) : '<span class="text-amber-300">Sin asignar</span>'}${r.placa ? ' · ' + esc(r.placa) : ''}${r.vehiculo ? ' (' + esc(r.vehiculo) + ')' : ''}</p>
         <p class="text-sm text-slate-300">Sale a las ${esc(hora(r.hora_inicio))} · destino ${esc(r.destino || '-')}</p>
         <p>${insigniaEstadoRutaC(r)}</p>
-        <p class="text-xs text-slate-400">${(r.paradas || []).map(p => esc(p.nombre)).join(' → ') || 'Sin paradas cargadas'}</p></div>`).join('')
+        <p class="text-xs text-slate-400">${(r.paradas || []).length ? 'Pasajeros de hoy (' + r.paradas.length + '): ' + r.paradas.map(p => esc(p.nombre)).join(' → ') : 'Sin pasajeros cargados para hoy'}</p></div>`).join('')
       : '<p class="text-sm text-slate-400">Tu empresa todavía no tiene rutas fijas. Sus servicios se registran como viajes.</p>';
     const d = $('c-v-desde').value || null, h = $('c-v-hasta').value || null;
     const { data, error } = await db.rpc('cliente_viajes', { p_desde: d, p_hasta: h });
