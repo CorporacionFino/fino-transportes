@@ -3729,6 +3729,7 @@ function barraEstado(rutaId, ejecs) {
 
 /* ---------- Mi ruta (conductor): UN solo mapa y un solo botón, que se activa a la hora de cada ruta ---------- */
 let rutasChofer = [], rutaSelChofer = null, ejecsChofer = [], mapaChoferRuta = null, relojRutaChofer = null;
+const LIMITE_RUTA_MIN = 60;      // y se desactiva 1 hora después; el servidor aplica la misma regla
 const ANTICIPO_RUTA_MIN = 30;   // el botón de iniciar se activa 30 min antes de la hora de salida
 
 function ahoraCaracas() {
@@ -3745,6 +3746,7 @@ function ventanaRuta(r) {
   if (/lunes a viernes/i.test(r.dias || '') && a.finDeSemana) return { ok: false, texto: 'Esta ruta no sale los fines de semana' };
   const desde = minDeHora(r.hora_inicio) - ANTICIPO_RUTA_MIN;
   if (a.min < desde) return { ok: false, texto: 'Se activa a las ' + horaDeMin(desde) };
+  if (a.min > minDeHora(r.hora_inicio) + LIMITE_RUTA_MIN) return { ok: false, vencida: true, texto: 'Se pasó la hora de inicio (límite 1 h después de la salida): no se registra ni se paga' };
   return { ok: true, texto: '' };
 }
 
@@ -3755,7 +3757,7 @@ function rutaDeTurno() {
   const ahora = ahoraCaracas().min;
   const sinTerminar = rutasChofer.filter(g => !ejecsChofer.some(e => e.ruta_id === g[0].ruta_id && e.finalizada_en));
   // la que viene: la primera sin terminar que todavía no pasó hace más de 3 h (si no, la última del día)
-  const vigente = sinTerminar.find(g => minDeHora(g[0].hora_inicio) + 180 >= ahora);
+  const vigente = sinTerminar.find(g => minDeHora(g[0].hora_inicio) + LIMITE_RUTA_MIN >= ahora);
   return (vigente || sinTerminar[sinTerminar.length - 1] || rutasChofer[rutasChofer.length - 1])[0].ruta_id;
 }
 
