@@ -443,6 +443,7 @@
             <div id="tabs-empresa" class="mt-3 flex flex-wrap gap-1" role="tablist"></div>
           </div>
           <div id="empresa-contenido" class="p-4 space-y-5"></div>
+          <div id="rutas-gestion" class="p-4 pt-0 space-y-5"></div>
         </div>
 
         <!-- En vivo: ubicación de los choferes con ruta en curso -->
@@ -1359,7 +1360,7 @@ let empSel = null;
 async function cargarRutas() {
   $('empresa-contenido').innerHTML = '<p class="text-sm text-slate-400">Cargando...</p>';
   const [rt, ej, em, pa] = await Promise.all([
-    db.from('rutas').select('id, empresa_id, nombre, turno, hora_inicio, destino, conductores(nombre), ruta_paradas(orden, pasajero_id, pasajeros(nombre))')
+    db.from('rutas').select('id, empresa_id, nombre, turno, hora_inicio, destino, dias, conductor_id, conductores(nombre), ruta_paradas(orden, pasajero_id, pasajeros(nombre))')
       .eq('activa', true).order('nombre'),
     db.from('ruta_ejecuciones').select('ruta_id, iniciada_en, finalizada_en').eq('fecha', hoy()),
     db.from('empresas').select('id, nombre, tarifa_base_mensual_usd, periodo_facturacion, rutas_incluidas_manana, rutas_incluidas_tarde, rutas_incluidas_noche, tarifa_por_pasajero_usd, origen_predeterminado, hora_salida_predeterminada')
@@ -1372,6 +1373,150 @@ async function cargarRutas() {
   };
   if (!adminEmp.empresas.some(e => e.id === empSel)) empSel = adminEmp.empresas[0]?.id ?? null;
   renderEmpresa();
+  renderGestionRutas();
+}
+
+
+/* ---------- Gestionar rutas: crear, asignar chofer y cargar los pasajeros (fijos o de un día) ---------- */
+const gr = { rutaId: null, modo: 'dia', fecha: null, sel: [], conductores: [], conLista: false };
+
+async function renderGestionRutas() {
+  const cont = $('rutas-gestion');
+  if (!adminEmp || !cont) return;
+  if (!gr.conductores.length) {
+    const { data } = await db.from('conductores').select('id, nombre').eq('activo', true).order('nombre');
+    gr.conductores = data || [];
+  }
+  const { rutas, empresas } = adminEmp;
+  if (!gr.fecha) gr.fecha = hoy();
+  if (!rutas.some(r => r.id === gr.rutaId)) gr.rutaId = rutas[0]?.id || null;
+  const nomEmp = id => empresas.find(e => e.id === id)?.nombre || '';
+  const optChofer = (sel) => '<option value="">Sin chofer</option>' + gr.conductores.map(c => `<option value="${esc(c.id)}" ${c.id === sel ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('');
+  const cls = 'bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white';
+  cont.innerHTML = `
+    <div class="border border-slate-800 rounded-xl p-4 space-y-3">
+      <h3 class="font-semibold text-white">Pasajeros de una ruta</h3>
+      <p class="text-xs text-slate-400">Elige la ruta y el día. Si hoy van pasajeros de otros carros, carga la lista solo para ese día y la ruta fija no se toca.</p>
+      <div class="flex flex-wrap gap-2 items-end">
+        <label class="text-xs text-slate-400">Ruta<select id="gr-ruta" onchange="grElegir(this.value)" class="${cls} block mt-1">${rutas.map(r => `<option value="${esc(r.id)}" ${r.id === gr.rutaId ? 'selected' : ''}>${esc(nomEmp(r.empresa_id))} · ${esc(r.nombre)} · ${esc(r.turno)} ${esc(hora(r.hora_inicio))} · ${esc(r.conductores?.nombre || 'sin chofer')}</option>`).join('')}</select></label>
+        <label class="text-xs text-slate-400">Aplicar a<select id="gr-modo" onchange="gr.modo=this.value;grCargar()" class="${cls} block mt-1"><option value="dia" ${gr.modo === 'dia' ? 'selected' : ''}>Solo un día</option><option value="fija" ${gr.modo === 'fija' ? 'selected' : ''}>Lista fija (todos los días)</option></select></label>
+        <label class="text-xs text-slate-400 ${gr.modo === 'dia' ? '' : 'hidden'}">Día<input type="date" id="gr-fecha" value="${esc(gr.fecha)}" min="${hoy()}" onchange="gr.fecha=this.value;grCargar()" class="${cls} block mt-1"></label>
+      </div>
+      <div id="gr-estado" class="text-xs"></div>
+      <div class="grid md:grid-cols-2 gap-3">
+        <div><p class="text-xs text-slate-400 mb-1">Van en la ruta (en orden de recogida)</p><ol id="gr-sel" class="border border-slate-800 rounded-lg divide-y divide-slate-800 min-h-[3rem]"></ol></div>
+        <div><p class="text-xs text-slate-400 mb-1">Pasajeros de la empresa (toca para agregar)</p><ul id="gr-disp" class="border border-slate-800 rounded-lg divide-y divide-slate-800 max-h-72 overflow-y-auto"></ul></div>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" onclick="grGuardar(this)" class="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-sm px-4 py-2 rounded-lg transition">Guardar pasajeros</button>
+        <button type="button" id="gr-volver" onclick="grVolverFija(this)" class="hidden bg-slate-700 hover:bg-slate-600 text-white text-sm px-4 py-2 rounded-lg transition">Volver a la lista fija ese día</button>
+      </div>
+      <div class="pt-3 border-t border-slate-800 flex flex-wrap gap-2 items-end">
+        <label class="text-xs text-slate-400">Chofer de esta ruta<select id="gr-chofer" class="${cls} block mt-1">${optChofer(rutas.find(r => r.id === gr.rutaId)?.conductor_id)}</select></label>
+        <button type="button" onclick="grGuardarChofer(this)" class="bg-sky-700 hover:bg-sky-600 disabled:opacity-50 text-white text-sm px-4 py-2 rounded-lg transition">Cambiar chofer</button>
+      </div>
+    </div>
+    <form onsubmit="grCrearRuta(event)" class="border border-slate-800 rounded-xl p-4 space-y-3">
+      <h3 class="font-semibold text-white">Nueva ruta</h3>
+      <div class="grid sm:grid-cols-3 gap-2">
+        <label class="text-xs text-slate-400">Empresa<select name="empresa" required class="${cls} block mt-1 w-full">${empresas.map(e => `<option value="${esc(e.id)}">${esc(e.nombre)}</option>`).join('')}</select></label>
+        <label class="text-xs text-slate-400">Nombre<input name="nombre" required maxlength="60" placeholder="Ruta 6" class="${cls} block mt-1 w-full"></label>
+        <label class="text-xs text-slate-400">Turno<select name="turno" class="${cls} block mt-1 w-full"><option>Mañana</option><option>Tarde</option><option>Noche</option></select></label>
+        <label class="text-xs text-slate-400">Hora de salida<input type="time" name="hora" required value="07:50" class="${cls} block mt-1 w-full"></label>
+        <label class="text-xs text-slate-400">Destino<input name="destino" maxlength="80" value="Hesperia" class="${cls} block mt-1 w-full"></label>
+        <label class="text-xs text-slate-400">Días<select name="dias" class="${cls} block mt-1 w-full"><option>Lunes a viernes</option><option>Lunes a sábado</option><option>Lunes a domingo</option></select></label>
+        <label class="text-xs text-slate-400">Chofer<select name="chofer" class="${cls} block mt-1 w-full">${optChofer('')}</select></label>
+      </div>
+      <button class="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-sm px-4 py-2 rounded-lg transition">Crear ruta</button>
+      <p class="text-xs text-slate-500">Después elige la ruta arriba y carga sus pasajeros. Las rutas de la tarde salen de Hesperia.</p>
+    </form>`;
+  grCargar();
+}
+
+function grElegir(id) { gr.rutaId = id; renderGestionRutas(); }
+
+async function grCargar() {
+  const r = adminEmp.rutas.find(x => x.id === gr.rutaId);
+  if (!r) return;
+  $('gr-estado').textContent = 'Cargando...';
+  const fija = (r.ruta_paradas || []).slice().sort((a, b) => a.orden - b.orden).map(x => x.pasajero_id);
+  gr.conLista = false;
+  if (gr.modo === 'dia') {
+    const { data } = await db.from('ruta_paradas_dia').select('pasajero_id, orden').eq('ruta_id', r.id).eq('fecha', gr.fecha).order('orden');
+    if (data && data.length) { gr.sel = data.map(x => x.pasajero_id); gr.conLista = true; } else gr.sel = fija;
+  } else gr.sel = fija;
+  const f = $('gr-fecha'); if (f) f.parentElement.classList.toggle('hidden', gr.modo !== 'dia');
+  $('gr-estado').innerHTML = gr.modo === 'dia'
+    ? (gr.conLista ? '<span class="text-amber-300">Ese día tiene su propia lista de pasajeros.</span>' : '<span class="text-slate-400">Ese día usa la lista fija. Cámbiala y guarda para armar una lista solo para ese día.</span>')
+    : '<span class="text-slate-400">Estás editando la lista fija: aplica todos los días que no tengan lista propia.</span>';
+  $('gr-volver').classList.toggle('hidden', !(gr.modo === 'dia' && gr.conLista));
+  grPintar();
+}
+
+function grPintar() {
+  const r = adminEmp.rutas.find(x => x.id === gr.rutaId);
+  const todos = adminEmp.pasajeros.filter(p => p.empresa_id === r.empresa_id);
+  const por = id => todos.find(p => p.id === id);
+  $('gr-sel').innerHTML = gr.sel.length ? gr.sel.map((id, i) => {
+    const p = por(id);
+    return `<li class="px-3 py-2 flex items-center gap-2 text-sm"><span class="w-6 h-6 rounded-full bg-slate-700 text-xs flex items-center justify-center">${i + 1}</span>
+      <span class="flex-1 text-slate-100">${esc(p?.nombre || 'Pasajero')}<span class="block text-xs text-slate-500">${esc(p?.zona || '')}</span></span>
+      <button type="button" aria-label="Subir" onclick="grMover(${i}, -1)" class="px-2 py-1 bg-slate-800 rounded" ${i === 0 ? 'disabled' : ''}>↑</button>
+      <button type="button" aria-label="Bajar" onclick="grMover(${i}, 1)" class="px-2 py-1 bg-slate-800 rounded" ${i === gr.sel.length - 1 ? 'disabled' : ''}>↓</button>
+      <button type="button" aria-label="Quitar" onclick="grQuitar(${i})" class="px-2 py-1 bg-rose-700 rounded">✕</button></li>`;
+  }).join('') : '<li class="px-3 py-3 text-sm text-slate-500">Sin pasajeros.</li>';
+  const libres = todos.filter(p => !gr.sel.includes(p.id));
+  $('gr-disp').innerHTML = libres.length ? libres.map(p => `<li><button type="button" onclick="grAgregar('${esc(p.id)}')" class="w-full text-left px-3 py-2 text-sm hover:bg-slate-800/60 flex justify-between gap-2"><span class="text-slate-100">${esc(p.nombre)}</span><span class="text-xs text-slate-500">${esc(p.zona || '')} +</span></button></li>`).join('') : '<li class="px-3 py-3 text-sm text-slate-500">No quedan pasajeros por agregar.</li>';
+}
+function grMover(i, d) { const j = i + d; if (j < 0 || j >= gr.sel.length) return; [gr.sel[i], gr.sel[j]] = [gr.sel[j], gr.sel[i]]; grPintar(); }
+function grQuitar(i) { gr.sel.splice(i, 1); grPintar(); }
+function grAgregar(id) { gr.sel.push(id); grPintar(); }
+
+async function grGuardar(btn) {
+  if (gr.modo === 'dia' && (!gr.fecha || gr.fecha < hoy())) { alert('Elige un día de hoy en adelante.'); return; }
+  if (gr.modo === 'fija' && !gr.sel.length && !confirm('La lista fija quedaría vacía y la ruta no tendría pasajeros. ¿Continuar?')) return;
+  if (gr.modo === 'dia' && !gr.sel.length) { alert('Agrega al menos un pasajero, o usa "Volver a la lista fija ese día".'); return; }
+  btn.disabled = true;
+  const { error } = gr.modo === 'dia'
+    ? await db.rpc('admin_guardar_paradas_dia', { p_ruta_id: gr.rutaId, p_fecha: gr.fecha, p_ids: gr.sel })
+    : await db.rpc('admin_guardar_paradas_fijas', { p_ruta_id: gr.rutaId, p_ids: gr.sel });
+  btn.disabled = false;
+  if (error) { alert('No se pudo guardar: ' + error.message); return; }
+  alert('Pasajeros guardados.');
+  await cargarRutas();
+}
+
+async function grVolverFija(btn) {
+  if (!confirm('¿Borrar la lista de ese día y volver a la lista fija?')) return;
+  btn.disabled = true;
+  const { error } = await db.rpc('admin_guardar_paradas_dia', { p_ruta_id: gr.rutaId, p_fecha: gr.fecha, p_ids: [] });
+  btn.disabled = false;
+  if (error) { alert('No se pudo: ' + error.message); return; }
+  await cargarRutas();
+}
+
+async function grGuardarChofer(btn) {
+  const v = $('gr-chofer').value || null;
+  btn.disabled = true;
+  const { error } = await db.from('rutas').update({ conductor_id: v }).eq('id', gr.rutaId);
+  btn.disabled = false;
+  if (error) { alert('No se pudo cambiar el chofer: ' + error.message); return; }
+  await cargarRutas();
+}
+
+async function grCrearRuta(ev) {
+  ev.preventDefault();
+  const f = ev.target, b = f.querySelector('button');
+  b.disabled = true;
+  const { data, error } = await db.from('rutas').insert({
+    empresa_id: f.empresa.value, nombre: f.nombre.value.trim(), turno: f.turno.value, hora_inicio: f.hora.value,
+    destino: f.destino.value.trim() || null, dias: f.dias.value, conductor_id: f.chofer.value || null, activa: true,
+  }).select('id').single();
+  b.disabled = false;
+  if (error) { alert('No se pudo crear la ruta: ' + error.message); return; }
+  gr.rutaId = data.id; gr.modo = 'fija';
+  await cargarRutas();
+  alert('Ruta creada. Ahora carga sus pasajeros en el bloque de arriba.');
 }
 
 async function registrarRutaAdmin(rutaId, btn) {
