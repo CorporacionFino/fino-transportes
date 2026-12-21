@@ -192,7 +192,20 @@
       #tabla-cuerpo td::before { content:attr(data-label); color:var(--tinta-mute); font-size:.72rem; text-align:left; text-transform:uppercase; letter-spacing:.04em; }
       #tabla-cuerpo td[data-label]:first-child { grid-column:1 / -1; font-family:var(--f-display); font-size:1.3rem; font-weight:600; line-height:1.15; border-bottom:1px solid var(--linea); padding-bottom:.35rem !important; margin-bottom:.15rem; }
       #tabla-cuerpo td[data-label]:first-child::before { content:none; }
-      #tabla-cuerpo td[data-label]:empty { display:none; }   /* campos sin dato (RIF, teléfono...) no ocupan espacio */
+      #tabla-cuerpo td[data-label]:empty { display:none; }
+      /* Rutas por empresa: las dos tablas (rutas y pasajeros) pasan a fichas */
+      #empresa-contenido .overflow-x-auto { background: transparent !important; border: 0 !important; overflow: visible; }
+      .fichas-emp, .fichas-emp tbody { display:block; width:100%; }
+      .fichas-emp thead { display:none; }
+      .fichas-emp tbody { border: 0 !important; }
+      .fichas-emp tr:has(td[data-label]) { display:grid; grid-template-columns:1fr 1fr; gap:.1rem .5rem; padding:.5rem .35rem; border:1px solid var(--linea) !important; border-radius:10px; margin:.5rem 0; background:#fff; }
+      .fichas-emp td { display:flex; flex-direction:column; padding:.2rem .6rem !important; white-space:normal !important; text-align:left; overflow-wrap:anywhere; font-size:.92rem; }
+      .fichas-emp td[data-label]::before { content:attr(data-label); color:var(--tinta-mute); font-size:.72rem; text-transform:uppercase; letter-spacing:.04em; }
+      .fichas-emp td[data-label]:first-child { grid-column:1 / -1; font-family:var(--f-display); font-size:1.3rem; font-weight:600; line-height:1.15; border-bottom:1px solid var(--linea); padding-bottom:.35rem !important; margin-bottom:.15rem; }
+      .fichas-emp td[data-label]:first-child::before { content:none; }
+      .fichas-emp td.ancho { grid-column:1 / -1; }
+      .fichas-emp td[data-label]:empty { display:none; }
+      .fichas-emp td[colspan] { display:block; }   /* campos sin dato (RIF, teléfono...) no ocupan espacio */
       #tabla-cuerpo td.acciones { grid-column:1 / -1; flex-direction:row; justify-content:flex-end; border-top:1px solid var(--linea); margin-top:.25rem; padding-top:.4rem !important; }
       #tabla-cuerpo td.acciones::before { content:none; }
       #tabla-cuerpo td[colspan] { display:block; text-align:left; }
@@ -1060,21 +1073,21 @@ function renderEmpresa() {
             : !e.finalizada_en ? `<span class="text-emerald-300">En curso desde ${esc(horaLocal(e.iniciada_en))}</span>`
             : `<span class="text-slate-300">Finalizada ${esc(horaLocal(e.iniciada_en))} a ${esc(horaLocal(e.finalizada_en))}</span>`;
           return `<tr class="hover:bg-slate-800/40">
-            <td class="px-4 py-3 text-slate-200">${esc(r.nombre)}<div class="text-xs text-slate-500">${esc(r.turno)}</div></td>
-            <td class="px-4 py-3 text-slate-200">${chofer}</td>
-            <td class="px-4 py-3 text-slate-200">${hora(r.hora_inicio)}</td>
-            <td class="px-4 py-3 text-slate-200">${escd(r.destino)}</td>
-            <td class="px-4 py-3 text-slate-300">${recorrido || '-'}</td>
-            <td class="px-4 py-3">${hoyTxt}</td></tr>`;
+            <td data-label="Ruta" class="px-4 py-3 text-slate-200">${esc(r.nombre)}<div class="text-xs text-slate-500">${esc(r.turno)}</div></td>
+            <td data-label="Chofer" class="px-4 py-3 text-slate-200">${chofer}</td>
+            <td data-label="Salida" class="px-4 py-3 text-slate-200">${hora(r.hora_inicio)}</td>
+            <td data-label="Destino" class="px-4 py-3 text-slate-200">${escd(r.destino)}</td>
+            <td data-label="Recorrido" class="ancho px-4 py-3 text-slate-300">${recorrido || '-'}</td>
+            <td data-label="Hoy" class="px-4 py-3">${hoyTxt}</td></tr>`;
         }).join('');
 
   const filasPas = misPas.length
     ? misPas.map(p => `<tr class="hover:bg-slate-800/40">
-        <td class="px-4 py-3 text-slate-200">${esc(p.nombre)}</td>
-        <td class="px-4 py-3 text-slate-300">${escd(p.zona)}</td>
-        <td class="px-4 py-3 text-slate-300">${escd(p.direccion)}</td>
-        <td class="px-4 py-3 text-slate-300">${rutaDe[p.id] ? esc(rutaDe[p.id]) : '<span class="text-slate-500">Sin ruta fija</span>'}</td>
-        <td class="px-4 py-3">${p.lat != null && p.lng != null
+        <td data-label="Nombre" class="px-4 py-3 text-slate-200">${esc(p.nombre)}</td>
+        <td data-label="Zona" class="px-4 py-3 text-slate-300">${escd(p.zona)}</td>
+        <td data-label="Lugar de recogida" class="px-4 py-3 text-slate-300">${escd(p.direccion)}</td>
+        <td data-label="Ruta" class="px-4 py-3 text-slate-300">${rutaDe[p.id] ? esc(rutaDe[p.id]) : '<span class="text-slate-500">Sin ruta fija</span>'}</td>
+        <td data-label="Mapa" class="px-4 py-3">${p.lat != null && p.lng != null
           ? `<a href="https://www.google.com/maps/search/?api=1&query=${Number(p.lat)},${Number(p.lng)}" target="_blank" rel="noopener" class="text-blue-400 hover:text-blue-300">Ver punto</a>`
           : '<span class="text-amber-300">Sin punto</span>'}</td></tr>`).join('')
     : '<tr><td colspan="5" class="px-4 py-6 text-center text-slate-400">Todavía no hay pasajeros cargados.</td></tr>';
@@ -1084,7 +1097,7 @@ function renderEmpresa() {
     <div>
       <h4 class="text-sm font-semibold text-white mb-2">Rutas</h4>
       <div class="overflow-x-auto border border-slate-800 rounded-lg">
-        <table class="w-full text-sm text-left">
+        <table class="fichas-emp w-full text-sm text-left">
           <thead class="bg-slate-800/60 text-slate-300 text-xs"><tr>
             <th class="px-4 py-3">Ruta</th><th class="px-4 py-3">Chofer</th><th class="px-4 py-3">Salida</th>
             <th class="px-4 py-3">Destino</th><th class="px-4 py-3">Recorrido</th><th class="px-4 py-3">Hoy</th>
@@ -1096,7 +1109,7 @@ function renderEmpresa() {
     <div>
       <h4 class="text-sm font-semibold text-white mb-2">Pasajeros (${misPas.length})</h4>
       <div class="overflow-x-auto border border-slate-800 rounded-lg">
-        <table class="w-full text-sm text-left">
+        <table class="fichas-emp w-full text-sm text-left">
           <thead class="bg-slate-800/60 text-slate-300 text-xs"><tr>
             <th class="px-4 py-3">Nombre</th><th class="px-4 py-3">Zona</th><th class="px-4 py-3">Lugar de recogida</th>
             <th class="px-4 py-3">Ruta</th><th class="px-4 py-3">Mapa</th>
