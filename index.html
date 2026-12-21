@@ -3704,16 +3704,19 @@ function extraVisible() {
 }
 function detenerExtras() {
   if (extraTimer) { clearInterval(extraTimer); extraTimer = null; }
+  if (kmTimer) { clearInterval(kmTimer); kmTimer = null; }
   extraUid = null; extraPrimera = true; extraNuevos = new Set(); extraVistosMem = new Set();
   extraEnCurso = null; gpsEjecs = [];
   chatNotifInit = false; chatNotifUltimo = 0;
   const b = $('bloque-extras');
   if (b) { b.classList.add('hidden'); $('extra-lista').innerHTML = ''; $('extra-aviso').innerHTML = ''; $('extra-permiso').innerHTML = ''; }
 }
+var kmTimer = null;
 function iniciarExtras(uid) {
   if (extraUid !== uid) detenerExtras();
   extraUid = uid;
   if (!extraTimer) extraTimer = setInterval(() => { if (extraVisible()) cargarExtras(); }, 60000);
+  if (!kmTimer) kmTimer = setInterval(() => { if (extraEnCurso && extraVisible()) cargarExtras(); }, 15000);   // km al día mientras hay un servicio en curso
   if (!extraListener) {
     extraListener = true;
     document.addEventListener('visibilitychange', () => { if (extraVisible()) cargarExtras(); });
@@ -3878,7 +3881,7 @@ async function cargarExtras() {
       const miPago = s.aceptada_por_mi && s.mi_pago_usd != null
         ? (s.por_km
           ? `<p class="text-sm text-emerald-300">${s.servicio_finalizado_en ? 'Recorriste' : 'Llevas'} ${esc(kmTxt)} · cobras ${usd(s.mi_pago_usd)} (se paga por km recorrido)${s.registrado ? ' · ya está en tu quincena' : ''}</p>`
-          : `<p class="text-sm text-emerald-300">Por este servicio cobras ${usd(s.mi_pago_usd)}${s.registrado ? ' · ya está en tu quincena' : s.servicio_finalizado_en ? ' · se suma a tu quincena cuando la oficina lo registre' : ''}</p>`)
+          : `<p class="text-sm text-emerald-300">${s.servicio_iniciado_en ? (s.servicio_finalizado_en ? 'Recorriste ' : 'Llevas ') + esc(kmTxt) + ' · ' : ''}Por este servicio cobras ${usd(s.mi_pago_usd)}${s.registrado ? ' · ya está en tu quincena' : s.servicio_finalizado_en ? ' · se suma a tu quincena cuando la oficina lo registre' : ''}</p>`)
         : (s.por_km && !s.aceptada_chofer ? '<p class="text-sm text-slate-300">Este servicio se paga por km recorrido.</p>' : '');
       return `<li class="bg-slate-900 border border-slate-800 rounded-xl p-3 space-y-1${otro ? ' opacity-60' : ''}">
         <div class="flex flex-wrap items-center justify-between gap-2">
