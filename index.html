@@ -102,9 +102,9 @@
 
     /* Pestañas: placas de señal */
     /* Barra de pestañas tipo SaaS: una sola línea que se desliza en el celular */
-    #pestanas, #pestanas-cliente { flex-wrap: nowrap !important; overflow-x: auto; gap: .25rem !important; padding: .25rem; background: var(--superficie); border: 1px solid var(--linea);
+    #pestanas, #pestanas-cliente, #pestanas-chofer { flex-wrap: nowrap !important; overflow-x: auto; gap: .25rem !important; padding: .25rem; background: var(--superficie); border: 1px solid var(--linea);
       border-radius: 10px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
-    #pestanas::-webkit-scrollbar, #pestanas-cliente::-webkit-scrollbar { display: none; }
+    #pestanas::-webkit-scrollbar, #pestanas-cliente::-webkit-scrollbar, #pestanas-chofer::-webkit-scrollbar { display: none; }
 
     /* Barra lateral (administrador): fija a la izquierda en PC, y como menú deslizable en el celular */
     #vista-admin { display: grid; grid-template-columns: 13.5rem minmax(0, 1fr); column-gap: 1.5rem; align-items: start; }
@@ -130,6 +130,7 @@
     /* Mapa a pantalla completa */
     .mapa-btn-completa { width: 34px; height: 34px; background: #fff; color: #1f2937; border: 2px solid rgba(0,0,0,.2) !important; border-radius: 4px; font-size: 18px; line-height: 1; cursor: pointer; }
     .mapa-btn-completa:hover { background: #f4f4f4; }
+    .mapa-boton-ruta { margin: 0 12px 28px 0 !important; }
     .mapa-completa { position: fixed !important; inset: 0; z-index: 2000 !important; height: 100vh !important; max-height: none !important; width: 100vw !important; border-radius: 0 !important; }
     body.mapa-completa-abierto { overflow: hidden; }
     /* Barra lateral del conductor: la misma que la del administrador */
@@ -3714,6 +3715,24 @@ function barraEstado(rutaId, ejecs) {
   return `<div class="px-4 py-3 border-b border-slate-800 bg-slate-950/40 flex flex-wrap items-center justify-between gap-2">${contenido}</div>`;
 }
 
+// Iniciar / finalizar ruta también sobre el mapa grande, para tenerlo siempre a la vista (también en pantalla completa)
+function botonRutaEnMapa(mapa, rutaId, ejecs) {
+  const e = (ejecs || []).find(x => x.ruta_id === rutaId);
+  if (e && e.finalizada_en) return;
+  const Ctl = L.Control.extend({
+    options: { position: 'bottomright' },
+    onAdd() {
+      const d = L.DomUtil.create('div', 'mapa-boton-ruta');
+      d.innerHTML = !e
+        ? `<button type="button" onclick="iniciarRuta('${esc(rutaId)}', this)" class="text-base font-semibold bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white px-5 py-3 rounded-xl shadow-lg">Iniciar ruta</button>`
+        : `<button type="button" onclick="finalizarRuta('${esc(e.id)}', this)" class="text-base font-semibold bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white px-5 py-3 rounded-xl shadow-lg">Finalizar ruta</button>`;
+      L.DomEvent.disableClickPropagation(d);
+      return d;
+    },
+  });
+  new Ctl().addTo(mapa);
+}
+
 function pintarMiRuta(filasRuta, ejecs) {
   mapasRuta.forEach(m => m.mapa.remove());
   mapasRuta = [];
@@ -3770,6 +3789,7 @@ function pintarMiRuta(filasRuta, ejecs) {
     if (!pts.length) return;
     if (esHesperia(paradas[0].destino)) pts.push({ lat: HESPERIA.lat, lng: HESPERIA.lng, nombre: HESPERIA.nombre });
     const m = crearMapa('mapa-ruta-' + n);
+    botonRutaEnMapa(m.mapa, paradas[0].ruta_id, ejecs);
     m.mapa._autoSeguir = true;   // el conductor ve su mapa siguiéndolo mientras maneja (arrastrar lo suelta)
     m.rutaId = paradas[0].ruta_id;
     mapasRuta.push(m);
