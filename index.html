@@ -3601,7 +3601,6 @@ async function gestionarGPS(ejecs) {
 function moverCarroPropio() {
   if (!gpsPos) return;
   mapasRuta.forEach(m => {
-    if (gpsRutaId && m.rutaId !== gpsRutaId) return;   // con ruta en curso, solo en esa; si no, en todas
     m.carro = actualizarCarro(m.mapa, m.carro, [gpsPos.lat, gpsPos.lng], true, gpsPos.rumbo, 'Tú');
   });
 }
@@ -3728,94 +3727,146 @@ function barraEstado(rutaId, ejecs) {
   return `<div class="px-4 py-3 border-b border-slate-800 bg-slate-950/40 flex flex-wrap items-center justify-between gap-2">${contenido}</div>`;
 }
 
-// Iniciar / finalizar ruta también sobre el mapa grande, para tenerlo siempre a la vista (también en pantalla completa)
-function botonRutaEnMapa(mapa, rutaId, ejecs) {
-  const e = (ejecs || []).find(x => x.ruta_id === rutaId);
-  if (e && e.finalizada_en) return;
-  const Ctl = L.Control.extend({
-    options: { position: 'bottomright' },
-    onAdd() {
-      const d = L.DomUtil.create('div', 'mapa-boton-ruta');
-      d.innerHTML = !e
-        ? `<button type="button" onclick="iniciarRuta('${esc(rutaId)}', this)" class="text-base font-semibold bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white px-5 py-3 rounded-xl shadow-lg">Iniciar ruta</button>`
-        : `<button type="button" onclick="finalizarRuta('${esc(e.id)}', this)" class="text-base font-semibold bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white px-5 py-3 rounded-xl shadow-lg">Finalizar ruta</button>`;
-      L.DomEvent.disableClickPropagation(d);
-      return d;
-    },
-  });
-  new Ctl().addTo(mapa);
+/* ---------- Mi ruta (conductor): UN solo mapa y un solo botón, que se activa a la hora de cada ruta ---------- */
+let rutasChofer = [], rutaSelChofer = null, ejecsChofer = [], mapaChoferRuta = null, relojRutaChofer = null;
+const ANTICIPO_RUTA_MIN = 30;   // el botón de iniciar se activa 30 min antes de la hora de salida
+
+function ahoraCaracas() {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Caracas', hour: '2-digit', minute: '2-digit', hour12: false, weekday: 'short' })
+    .formatToParts(new Date()).map(x => [x.type, x.value]));
+  return { min: (Number(p.hour) % 24) * 60 + Number(p.minute), finDeSemana: p.weekday === 'Sat' || p.weekday === 'Sun' };
+}
+const minDeHora = (h) => { const [a, b] = String(h || '0:0').split(':'); return Number(a) * 60 + Number(b); };
+const horaDeMin = (m) => hora(String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0') + ':00');
+
+// ¿Ya se puede iniciar esta ruta? Desde 30 min antes de su hora de salida, y solo los días que sale
+function ventanaRuta(r) {
+  const a = ahoraCaracas();
+  if (/lunes a viernes/i.test(r.dias || '') && a.finDeSemana) return { ok: false, texto: 'Esta ruta no sale los fines de semana' };
+  const desde = minDeHora(r.hora_inicio) - ANTICIPO_RUTA_MIN;
+  if (a.min < desde) return { ok: false, texto: 'Se activa a las ' + horaDeMin(desde) };
+  return { ok: true, texto: '' };
+}
+
+// Ruta que toca ahora: la que está en curso; si no, la primera sin terminar; si todas terminaron, la última
+function rutaDeTurno() {
+  const enCurso = rutasChofer.find(g => ejecsChofer.some(e => e.ruta_id === g[0].ruta_id && !e.finalizada_en));
+  if (enCurso) return enCurso[0].ruta_id;
+  const ahora = ahoraCaracas().min;
+  const sinTerminar = rutasChofer.filter(g => !ejecsChofer.some(e => e.ruta_id === g[0].ruta_id && e.finalizada_en));
+  // la que viene: la primera sin terminar que todavía no pasó hace más de 3 h (si no, la última del día)
+  const vigente = sinTerminar.find(g => minDeHora(g[0].hora_inicio) + 180 >= ahora);
+  return (vigente || sinTerminar[sinTerminar.length - 1] || rutasChofer[rutasChofer.length - 1])[0].ruta_id;
+}
+
+function estadoRutaHtml(r, grande) {
+  const e = ejecsChofer.find(x => x.ruta_id === r.ruta_id);
+  const cls = grande ? 'text-base font-semibold px-5 py-3 rounded-xl shadow-lg' : 'text-sm px-4 py-2 rounded-lg';
+  if (e && e.finalizada_en) return grande ? '' : `<span class="text-sm text-slate-300">Finalizada hoy: salió a las ${esc(horaLocal(e.iniciada_en))} y llegó a las ${esc(horaLocal(e.finalizada_en))}</span>`;
+  if (e) return `<span class="text-sm text-emerald-300">${grande ? '' : 'En curso desde las ' + esc(horaLocal(e.iniciada_en))}</span>
+    <button type="button" onclick="finalizarRuta('${esc(e.id)}', this)" class="${cls} bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white transition">Finalizar ruta</button>`;
+  const v = ventanaRuta(r);
+  return v.ok
+    ? `<span class="text-sm text-slate-300">${grande ? '' : 'Ruta de las ' + esc(hora(r.hora_inicio)) + ' lista para iniciar'}</span>
+       <button type="button" onclick="iniciarRuta('${esc(r.ruta_id)}', this)" class="${cls} bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white transition">Iniciar ruta</button>`
+    : `<span class="text-sm text-amber-300">${esc(v.texto)}</span>
+       <button type="button" disabled aria-disabled="true" title="${esc(v.texto)}" class="${cls} bg-slate-600 text-slate-200 opacity-60 cursor-not-allowed">Iniciar ruta</button>`;
+}
+
+function pintarEstadoRutaChofer() {
+  const g = rutasChofer.find(x => x[0].ruta_id === rutaSelChofer);
+  if (!g || !$('mr-estado')) return;
+  $('mr-estado').innerHTML = estadoRutaHtml(g[0], false);
+  if (mapaChoferRuta?.botonDiv) {
+    const h = estadoRutaHtml(g[0], true);
+    mapaChoferRuta.botonDiv.innerHTML = h ? '<div class="flex flex-col items-end gap-1 bg-white/90 rounded-xl p-2 shadow-lg">' + h + '</div>' : '';
+  }
 }
 
 function pintarMiRuta(filasRuta, ejecs) {
   mapasRuta.forEach(m => m.mapa.remove());
-  mapasRuta = [];
+  mapasRuta = []; mapaChoferRuta = null;
+  clearInterval(relojRutaChofer);
   const cont = $('bloque-mi-ruta');
+  ejecsChofer = ejecs || [];
   if (!filasRuta.length) {
+    rutasChofer = [];
     cont.innerHTML = `<div class="bg-slate-900 border border-slate-800 rounded-xl p-5 text-slate-300">
       Todavía no tienes una ruta asignada. Cuando el administrador te asigne una, aparecerá aquí.</div>`;
     return;
   }
   const grupos = {};
   filasRuta.forEach(f => { (grupos[f.ruta_id] ||= []).push(f); });
-  const lista = Object.values(grupos);
-  cont.innerHTML = lista.map((paradas, n) => {
-    paradas.sort((a, b) => a.orden - b.orden);
-    const r = paradas[0];
-    const completa = enlaceRutaCompleta(paradas, r.destino, r.turno);
-    const conPunto = paradas.some(p => p.lat != null && p.lng != null);
-    return `<div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
-      <div class="px-4 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h3 class="font-semibold text-white">${esc(r.ruta)} · ${esc(r.turno)}</h3>
-          <p class="text-xs text-slate-400">Salida ${hora(r.hora_inicio)} · Destino: ${escd(r.destino)} · ${esc(r.dias)}</p>
-        </div>
-        ${completa ? `<a href="${completa}" target="_blank" rel="noopener" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg transition">Abrir ruta completa en Maps</a>` : ''}
-      </div>
-      ${barraEstado(r.ruta_id, ejecs)}
-      ${conPunto ? `<div class="relative">
-        <div id="mapa-ruta-${n}" class="h-[68vh] min-h-[380px] border-b border-slate-800"></div>
-        <div id="info-ruta-${n}" class="hidden absolute left-3 bottom-3 z-[500] bg-white text-slate-900 rounded-lg shadow-lg px-4 py-2">
-          <p class="text-lg font-semibold text-[#188038]" data-t></p><p class="text-xs text-slate-500">hasta el Hesperia</p></div></div>` : ''}
-      <ol class="divide-y divide-slate-800">
-        ${saleDeHesperia(r.turno) ? `<li class="px-4 py-3 flex items-center gap-3 bg-slate-950/40"><span class="mt-0.5 w-6 h-6 shrink-0 rounded-full bg-emerald-600 text-white text-xs flex items-center justify-center">H</span><div><p class="text-slate-100">Hesperia</p><p class="text-xs text-slate-400">Punto de salida</p></div></li>` : ''}
-        ${paradas.map(p => `<li class="px-4 py-3 flex items-center justify-between gap-3">
-          <div class="flex items-start gap-3">
-            <span class="mt-0.5 w-6 h-6 shrink-0 rounded-full bg-slate-700 text-xs flex items-center justify-center">${esc(p.orden)}</span>
-            <div><p class="text-slate-100">${esc(p.pasajero)}</p><p class="text-xs text-slate-400">${esc(p.direccion)} · ${esc(p.zona)}</p></div>
-          </div>
-          ${p.lat != null && p.lng != null
-            ? `<a href="${enlaceLlegar(p.lat, p.lng)}" target="_blank" rel="noopener" class="text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition whitespace-nowrap">Cómo llegar</a>`
-            : '<span class="text-xs text-amber-300 whitespace-nowrap">Sin punto</span>'}
-        </li>`).join('')}
-        ${esHesperia(r.destino) ? `<li class="px-4 py-3 flex items-center justify-between gap-3 bg-slate-950/40">
-          <div class="flex items-start gap-3">
-            <span class="mt-0.5 w-6 h-6 shrink-0 rounded-full bg-emerald-600 text-white text-xs flex items-center justify-center">${paradas.length + 1}</span>
-            <div><p class="text-slate-100">Hesperia</p><p class="text-xs text-slate-400">Parada final · Av. Salvador Feo La Cruz, Mañongo</p></div>
-          </div>
-          <a href="${enlaceLlegar(HESPERIA.lat, HESPERIA.lng)}" target="_blank" rel="noopener" class="text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition whitespace-nowrap">Cómo llegar</a>
-        </li>` : ''}
-      </ol></div>`;
-  }).join('');
+  rutasChofer = Object.values(grupos).map(g => g.sort((a, b) => a.orden - b.orden)).sort((a, b) => minDeHora(a[0].hora_inicio) - minDeHora(b[0].hora_inicio));
+  // se mantiene la ruta elegida mientras siga siendo válida y no haya otra en curso
+  const hayEnCurso = ejecsChofer.some(e => !e.finalizada_en);
+  rutaSelChofer = (!hayEnCurso && rutasChofer.some(g => g[0].ruta_id === rutaSelChofer)) ? rutaSelChofer : rutaDeTurno();
 
-  lista.forEach((paradas, n) => {
-    const pts = paradas.filter(p => p.lat != null && p.lng != null)
-      .map(p => ({ lat: p.lat, lng: p.lng, nombre: p.pasajero }));
-    if (!pts.length) return;
-    if (saleDeHesperia(paradas[0].turno)) pts.unshift(HESPERIA_SALIDA);
-    else if (esHesperia(paradas[0].destino)) pts.push({ lat: HESPERIA.lat, lng: HESPERIA.lng, nombre: HESPERIA.nombre });
-    const m = crearMapa('mapa-ruta-' + n);
-    botonRutaEnMapa(m.mapa, paradas[0].ruta_id, ejecs);
-    m.mapa._autoSeguir = true;   // el conductor ve su mapa siguiéndolo mientras maneja (arrastrar lo suelta)
-    m.rutaId = paradas[0].ruta_id;
-    mapasRuta.push(m);
-    dibujarPuntos(m, pts, null).then(info => {
-      if (!info) return;
-      const caja = $('info-ruta-' + n);
-      caja.querySelector('[data-t]').textContent = textoRuta(info);
-      caja.classList.remove('hidden');
-    });
-    encuadrar(m, pts);
-  });
+  cont.innerHTML = `<div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+      <div id="mr-chips" class="px-4 pt-3 flex flex-wrap gap-2" role="tablist" aria-label="Mis rutas de hoy"></div>
+      <div class="px-4 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+        <div id="mr-cabecera"></div><div id="mr-maps"></div>
+      </div>
+      <div id="mr-estado" class="px-4 py-3 border-b border-slate-800 bg-slate-950/40 flex flex-wrap items-center justify-between gap-2"></div>
+      <div class="relative">
+        <div id="mapa-ruta-unico" class="h-[68vh] min-h-[380px] border-b border-slate-800"></div>
+        <div id="info-ruta-unico" class="hidden absolute left-3 bottom-3 z-[500] bg-white text-slate-900 rounded-lg shadow-lg px-4 py-2">
+          <p class="text-lg font-semibold text-[#188038]" data-t></p><p class="text-xs text-slate-500" id="info-ruta-sub"></p></div>
+      </div>
+      <ol id="mr-lista" class="divide-y divide-slate-800"></ol></div>`;
+
+  const m = crearMapa('mapa-ruta-unico');
+  m.mapa._autoSeguir = true;   // el conductor ve su mapa siguiéndolo mientras maneja (arrastrar lo suelta)
+  const Ctl = L.Control.extend({ options: { position: 'bottomright' }, onAdd() {
+    const d = L.DomUtil.create('div', 'mapa-boton-ruta'); L.DomEvent.disableClickPropagation(d); m.botonDiv = d; return d; } });
+  new Ctl().addTo(m.mapa);
+  mapaChoferRuta = m; mapasRuta.push(m);
+  elegirRutaChofer(rutaSelChofer, true);
+  relojRutaChofer = setInterval(pintarEstadoRutaChofer, 30000);   // el botón se activa solo a la hora
+}
+
+function elegirRutaChofer(id, primera) {
+  rutaSelChofer = id;
+  const g = rutasChofer.find(x => x[0].ruta_id === id) || rutasChofer[0];
+  const r = g[0], m = mapaChoferRuta;
+  m.rutaId = r.ruta_id;
+  $('mr-chips').innerHTML = rutasChofer.length > 1 ? rutasChofer.map(x => {
+    const e = ejecsChofer.find(y => y.ruta_id === x[0].ruta_id);
+    const marca = e ? (e.finalizada_en ? ' ✓' : ' ●') : '';
+    const on = x[0].ruta_id === r.ruta_id;
+    return `<button type="button" role="tab" aria-selected="${on}" onclick="elegirRutaChofer('${esc(x[0].ruta_id)}')" class="chip-ruta text-sm px-3 py-1.5 rounded-full border ${on ? 'chip-on' : ''}">${esc(x[0].ruta)} · ${esc(x[0].turno)} ${esc(hora(x[0].hora_inicio))}${marca}</button>`;
+  }).join('') : '';
+  $('mr-cabecera').innerHTML = `<h3 class="font-semibold text-white">${esc(r.ruta)} · ${esc(r.turno)}</h3>
+    <p class="text-xs text-slate-400">Salida ${hora(r.hora_inicio)} · ${saleDeHesperia(r.turno) ? 'Sale de Hesperia' : 'Destino: ' + escd(r.destino)} · ${esc(r.dias)}</p>`;
+  const completa = enlaceRutaCompleta(g, r.destino, r.turno);
+  $('mr-maps').innerHTML = completa ? `<a href="${completa}" target="_blank" rel="noopener" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg transition">Abrir ruta completa en Maps</a>` : '';
+  $('mr-lista').innerHTML =
+    (saleDeHesperia(r.turno) ? `<li class="px-4 py-3 flex items-center gap-3 bg-slate-950/40"><span class="mt-0.5 w-6 h-6 shrink-0 rounded-full bg-emerald-600 text-white text-xs flex items-center justify-center">H</span><div><p class="text-slate-100">Hesperia</p><p class="text-xs text-slate-400">Punto de salida</p></div></li>` : '')
+    + g.map(p => `<li class="px-4 py-3 flex items-center justify-between gap-3">
+        <div class="flex items-start gap-3">
+          <span class="mt-0.5 w-6 h-6 shrink-0 rounded-full bg-slate-700 text-xs flex items-center justify-center">${esc(p.orden)}</span>
+          <div><p class="text-slate-100">${esc(p.pasajero)}</p><p class="text-xs text-slate-400">${esc(p.direccion)} · ${esc(p.zona)}</p></div>
+        </div>
+        ${p.lat != null && p.lng != null
+          ? `<a href="${enlaceLlegar(p.lat, p.lng)}" target="_blank" rel="noopener" class="text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition whitespace-nowrap">Cómo llegar</a>`
+          : '<span class="text-xs text-amber-300 whitespace-nowrap">Sin punto</span>'}
+      </li>`).join('')
+    + (!saleDeHesperia(r.turno) && esHesperia(r.destino) ? `<li class="px-4 py-3 flex items-center justify-between gap-3 bg-slate-950/40">
+        <div class="flex items-start gap-3">
+          <span class="mt-0.5 w-6 h-6 shrink-0 rounded-full bg-emerald-600 text-white text-xs flex items-center justify-center">${g.length + 1}</span>
+          <div><p class="text-slate-100">Hesperia</p><p class="text-xs text-slate-400">Parada final · Av. Salvador Feo La Cruz, Mañongo</p></div>
+        </div>
+        <a href="${enlaceLlegar(HESPERIA.lat, HESPERIA.lng)}" target="_blank" rel="noopener" class="text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition whitespace-nowrap">Cómo llegar</a>
+      </li>` : '');
+  pintarEstadoRutaChofer();
+  // mapa: los puntos de la ruta elegida (la de la tarde sale de Hesperia)
+  const pts = g.filter(p => p.lat != null && p.lng != null).map(p => ({ lat: p.lat, lng: p.lng, nombre: p.pasajero }));
+  if (saleDeHesperia(r.turno)) pts.unshift(HESPERIA_SALIDA);
+  else if (esHesperia(r.destino)) pts.push({ lat: HESPERIA.lat, lng: HESPERIA.lng, nombre: HESPERIA.nombre });
+  const caja = $('info-ruta-unico'); caja.classList.add('hidden');
+  $('info-ruta-sub').textContent = saleDeHesperia(r.turno) ? 'desde Hesperia' : 'hasta el Hesperia';
+  dibujarPuntos(m, pts, null).then(info => { if (!info || m.rutaId !== r.ruta_id) return; caja.querySelector('[data-t]').textContent = textoRuta(info); caja.classList.remove('hidden'); });
+  if (!primera || !m.mapa._seguir) encuadrar(m, pts);
 }
 
 /* ---------- Chat de un servicio extra aceptado (chofer, empresa y administrador) ---------- */
