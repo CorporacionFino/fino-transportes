@@ -465,6 +465,13 @@
           </div>
         </div>
 
+        <div id="p-extras-precio" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h3 class="font-semibold text-white">Servicios extra finalizados · precio</h3>
+            <div class="flex gap-2" id="sp-filtros"></div>
+          </div>
+          <ul id="sp-lista" class="divide-y divide-slate-800 text-sm"></ul>
+        </div>
         <div id="p-extras-empresas" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <h3 class="font-semibold text-white">Servicios extra pedidos por las empresas</h3>
@@ -1154,7 +1161,8 @@ async function mostrar(tab) {
   $('p-solicitudes').classList.toggle('hidden', tab !== 'solicitudes');
   $('p-crud').classList.toggle('hidden', !esCrud);
   $('p-extras-empresas').classList.toggle('hidden', tab !== 'gastos');
-  if (tab === 'gastos') cargarExtrasEmpresas();   // sin await: la tabla de gastos carga a la vez
+  $('p-extras-precio').classList.toggle('hidden', tab !== 'gastos');
+  if (tab === 'gastos') { cargarExtrasEmpresas(); cargarPreciosExtra(); }   // sin await: la tabla de gastos carga a la vez
   $('garage').classList.toggle('hidden', tab !== 'vehiculos');
   $('factura-chofer').classList.toggle('hidden', tab !== 'adelantos');
   $('facturas-guardadas').classList.toggle('hidden', tab !== 'adelantos');
@@ -2498,6 +2506,48 @@ function solicitudConAcciones(s) {
          <button type="button" onclick="resolverSolicitud('${esc(s.id)}','Rechazada')" class="text-xs bg-rose-600 hover:bg-rose-500 text-white px-3 py-1.5 rounded-lg transition">Rechazar</button>`
       : `<button type="button" onclick="resolverSolicitud('${esc(s.id)}','Atendida')" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg transition">Marcar atendida</button>`}</div>`;
   return itemSolicitud(s, true).replace(/<\/li>$/, acciones + '</li>');
+}
+
+/* ---------- Pestaña Extras: servicios extra finalizados, para ponerles el precio ---------- */
+let spFiltro = 'sin';
+async function cargarPreciosExtra() {
+  $('sp-filtros').innerHTML = [['sin', 'Sin precio'], ['todos', 'Todos']].map(([k, t]) =>
+    `<button type="button" aria-pressed="${spFiltro === k}" onclick="spFiltro='${k}'; cargarPreciosExtra()" class="chip-ruta text-sm px-3 py-1 rounded-full border ${spFiltro === k ? 'chip-on' : ''}">${t}</button>`).join('');
+  let q = db.from('solicitudes')
+    .select('id, fecha, origen, destino, num_pasajeros, aceptada_chofer, aceptada_placa, servicio_iniciado_en, servicio_finalizado_en, precio_usd, empresas(nombre)')
+    .eq('tipo', 'servicio_extra').not('servicio_finalizado_en', 'is', null)
+    .order('servicio_finalizado_en', { ascending: false }).limit(200);
+  if (spFiltro === 'sin') q = q.is('precio_usd', null);
+  const { data, error } = await q;
+  if (actual !== 'gastos') return;
+  const filas = data || [];
+  const total = filas.reduce((s, x) => s + Number(x.precio_usd || 0), 0);
+  $('sp-lista').innerHTML = error ? `<li class="py-3 text-rose-400">No se pudo cargar: ${esc(error.message)}</li>`
+    : filas.length ? filas.map(s => `<li class="py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="min-w-[14rem] flex-1">
+          <p class="font-semibold text-slate-100">${esc(s.empresas?.nombre || '')} · ${esc(fechaC(s.fecha))}</p>
+          <p class="text-sm text-slate-300">${esc(s.origen || '-')} → ${esc(s.destino || '-')}${s.num_pasajeros != null ? ' · ' + esc(s.num_pasajeros) + ' pasajeros' : ''}</p>
+          <p class="text-xs text-slate-400">${esc(s.aceptada_chofer || '')}${s.aceptada_placa ? ' (' + esc(s.aceptada_placa) + ')' : ''} · de ${esc(horaLocal(s.servicio_iniciado_en))} a ${esc(horaLocal(s.servicio_finalizado_en))}</p>
+        </div>
+        <form class="flex items-center gap-2" onsubmit="guardarPrecioExtra(event, '${esc(s.id)}')">
+          <label class="sr-only" for="sp-${esc(s.id)}">Precio en USD</label>
+          <span class="text-slate-400 text-sm">$</span>
+          <input id="sp-${esc(s.id)}" type="number" min="0" step="0.01" required value="${s.precio_usd ?? ''}" placeholder="Precio" class="w-28 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm" />
+          <button type="submit" class="text-xs ${s.precio_usd == null ? 'bg-emerald-600 hover:bg-emerald-500' : 'bg-slate-700 hover:bg-slate-600'} text-white px-3 py-1.5 rounded-lg transition">${s.precio_usd == null ? 'Guardar' : 'Cambiar'}</button>
+        </form></li>`).join('')
+      + (spFiltro === 'todos' ? `<li class="py-3 text-right text-sm text-slate-300">Total: <span class="font-semibold text-emerald-300">${usd(total)}</span></li>` : '')
+    : `<li class="py-4 text-slate-400">${spFiltro === 'sin' ? 'No hay servicios finalizados sin precio.' : 'Todavía no hay servicios extra finalizados.'}</li>`;
+}
+async function guardarPrecioExtra(ev, id) {
+  ev.preventDefault();
+  const inp = $('sp-' + id), btn = ev.target.querySelector('button');
+  const v = Number(inp.value);
+  if (!(v >= 0)) return;
+  btn.disabled = true;
+  const { error } = await db.from('solicitudes').update({ precio_usd: Math.round(v * 100) / 100 }).eq('id', id);
+  btn.disabled = false;
+  if (error) { alert('No se pudo guardar el precio: ' + error.message); return; }
+  cargarPreciosExtra();
 }
 
 /* ---------- Pestaña Extras: servicios extra pedidos por las empresas ---------- */
