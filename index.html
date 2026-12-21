@@ -4087,13 +4087,19 @@ function elegirRutaChofer(id, primera) {
   }).join('') : '';
   $('mr-cabecera').innerHTML = `<h3 class="font-semibold text-white">${esc(r.ruta)} · ${esc(r.turno)}</h3>
     <p class="text-xs text-slate-400">Salida ${hora(r.hora_inicio)} · ${saleDeHesperia(r.turno) ? 'Sale de Hesperia' : 'Destino: ' + escd(r.destino)} · ${esc(r.dias)}</p>`;
-  const completa = enlaceRutaCompleta(g, r.destino, r.turno);
+  const viajan = g.filter(p => !p.ausente);   // quienes avisaron que hoy no viajan se saltan
+  const completa = enlaceRutaCompleta(viajan, r.destino, r.turno);
   $('mr-maps').innerHTML = completa ? `<a href="${completa}" target="_blank" rel="noopener" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg transition">Abrir ruta completa en Maps</a>` : '';
   $('mr-lista').innerHTML =
     (saleDeHesperia(r.turno) ? `<li class="px-4 py-3 flex items-center gap-3 bg-slate-950/40"><span class="mt-0.5 w-6 h-6 shrink-0 rounded-full bg-emerald-600 text-white text-xs flex items-center justify-center">H</span><div><p class="text-slate-100">Hesperia</p><p class="text-xs text-slate-400">Punto de salida</p></div></li>` : '')
-    + g.map(p => `<li class="px-4 py-3 flex items-center justify-between gap-3">
+    + g.map(p => p.ausente ? `<li class="px-4 py-3 flex items-center justify-between gap-3 bg-slate-950/40">
         <div class="flex items-start gap-3">
-          <span class="mt-0.5 w-6 h-6 shrink-0 rounded-full bg-slate-700 text-xs flex items-center justify-center">${esc(p.orden)}</span>
+          <span class="mt-0.5 w-6 h-6 shrink-0 rounded-full bg-slate-800 text-slate-500 text-xs flex items-center justify-center">–</span>
+          <div><p class="text-slate-500 line-through">${esc(p.pasajero)}</p><p class="text-xs text-amber-300">No viaja hoy (avisó la empresa)</p></div>
+        </div></li>`
+      : `<li class="px-4 py-3 flex items-center justify-between gap-3">
+        <div class="flex items-start gap-3">
+          <span class="mt-0.5 w-6 h-6 shrink-0 rounded-full bg-slate-700 text-xs flex items-center justify-center">${viajan.indexOf(p) + 1}</span>
           <div><p class="text-slate-100">${esc(p.pasajero)}</p><p class="text-xs text-slate-400">${esc(p.direccion)} · ${esc(p.zona)}</p></div>
         </div>
         ${p.lat != null && p.lng != null
@@ -4102,14 +4108,14 @@ function elegirRutaChofer(id, primera) {
       </li>`).join('')
     + (!saleDeHesperia(r.turno) && esHesperia(r.destino) ? `<li class="px-4 py-3 flex items-center justify-between gap-3 bg-slate-950/40">
         <div class="flex items-start gap-3">
-          <span class="mt-0.5 w-6 h-6 shrink-0 rounded-full bg-emerald-600 text-white text-xs flex items-center justify-center">${g.length + 1}</span>
+          <span class="mt-0.5 w-6 h-6 shrink-0 rounded-full bg-emerald-600 text-white text-xs flex items-center justify-center">${viajan.length + 1}</span>
           <div><p class="text-slate-100">Hesperia</p><p class="text-xs text-slate-400">Parada final · Av. Salvador Feo La Cruz, Mañongo</p></div>
         </div>
         <a href="${enlaceLlegar(HESPERIA.lat, HESPERIA.lng)}" target="_blank" rel="noopener" class="text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition whitespace-nowrap">Cómo llegar</a>
       </li>` : '');
   pintarEstadoRutaChofer();
   // mapa: los puntos de la ruta elegida (la de la tarde sale de Hesperia)
-  const pts = g.filter(p => p.lat != null && p.lng != null).map(p => ({ lat: p.lat, lng: p.lng, nombre: p.pasajero }));
+  const pts = viajan.filter(p => p.lat != null && p.lng != null).map(p => ({ lat: p.lat, lng: p.lng, nombre: p.pasajero }));
   if (saleDeHesperia(r.turno)) pts.unshift(HESPERIA_SALIDA);
   else if (esHesperia(r.destino)) pts.push({ lat: HESPERIA.lat, lng: HESPERIA.lng, nombre: HESPERIA.nombre });
   const caja = $('info-ruta-unico'); caja.classList.add('hidden');
