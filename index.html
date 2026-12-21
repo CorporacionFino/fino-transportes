@@ -2056,6 +2056,12 @@ async function marcarFactura(id, pagada) {
 }
 
 async function borrarFacturaGuardada(id) {
+  // Una factura liquidada dejó sus descuentos como "ya descontados": si se borrara así, quedarían sin factura que los respalde.
+  const { data: fac } = await db.from('facturas_conductores').select('pagada').eq('id', id).maybeSingle();
+  if (fac?.pagada) {
+    $('fc-msg').textContent = 'Esa factura ya está liquidada. Toca "Deshacer" (reabre sus descuentos) y luego bórrala.';
+    return;
+  }
   if (!confirm('¿Borrar esta factura guardada? Esta acción no se puede deshacer.')) return;
   const { error } = await db.from('facturas_conductores').delete().eq('id', id);
   if (error) { $('fc-msg').textContent = 'No se pudo borrar: ' + error.message; return; }
