@@ -467,7 +467,7 @@
 
         <div id="p-extras-precio" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <h3 class="font-semibold text-white">Servicios extra finalizados · precio</h3>
+            <div><h3 class="font-semibold text-white">Servicios extra finalizados · precio</h3><p class="text-xs text-slate-400">Al guardar el precio se suma a los Cobros de la empresa como viaje extra.</p></div>
             <div class="flex gap-2" id="sp-filtros"></div>
           </div>
           <ul id="sp-lista" class="divide-y divide-slate-800 text-sm"></ul>
@@ -2514,13 +2514,14 @@ async function cargarPreciosExtra() {
   $('sp-filtros').innerHTML = [['sin', 'Sin precio'], ['todos', 'Todos']].map(([k, t]) =>
     `<button type="button" aria-pressed="${spFiltro === k}" onclick="spFiltro='${k}'; cargarPreciosExtra()" class="chip-ruta text-sm px-3 py-1 rounded-full border ${spFiltro === k ? 'chip-on' : ''}">${t}</button>`).join('');
   let q = db.from('solicitudes')
-    .select('id, fecha, origen, destino, num_pasajeros, aceptada_chofer, aceptada_placa, servicio_iniciado_en, servicio_finalizado_en, precio_usd, empresas(nombre)')
+    .select('id, fecha, origen, destino, num_pasajeros, aceptada_chofer, aceptada_placa, servicio_iniciado_en, servicio_finalizado_en, viaje_id, empresas(nombre), viajes(monto_cobro_usd)')
     .eq('tipo', 'servicio_extra').not('servicio_finalizado_en', 'is', null)
     .order('servicio_finalizado_en', { ascending: false }).limit(200);
-  if (spFiltro === 'sin') q = q.is('precio_usd', null);
+  if (spFiltro === 'sin') q = q.is('viaje_id', null);
   const { data, error } = await q;
   if (actual !== 'gastos') return;
-  const filas = data || [];
+  // el precio vive en el viaje cobrado a la empresa (Cobros)
+  const filas = (data || []).map(x => ({ ...x, precio_usd: x.viaje_id && x.viajes ? x.viajes.monto_cobro_usd : null }));
   const total = filas.reduce((s, x) => s + Number(x.precio_usd || 0), 0);
   $('sp-lista').innerHTML = error ? `<li class="py-3 text-rose-400">No se pudo cargar: ${esc(error.message)}</li>`
     : filas.length ? filas.map(s => `<li class="py-3 flex flex-wrap items-center justify-between gap-3">
@@ -2544,7 +2545,7 @@ async function guardarPrecioExtra(ev, id) {
   const v = Number(inp.value);
   if (!(v >= 0)) return;
   btn.disabled = true;
-  const { error } = await db.from('solicitudes').update({ precio_usd: Math.round(v * 100) / 100 }).eq('id', id);
+  const { error } = await db.rpc('precio_servicio_extra', { p_id: id, p_precio: Math.round(v * 100) / 100 });
   btn.disabled = false;
   if (error) { alert('No se pudo guardar el precio: ' + error.message); return; }
   cargarPreciosExtra();
