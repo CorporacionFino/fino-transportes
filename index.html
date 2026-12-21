@@ -183,9 +183,13 @@
       #tabla-cabeza { display:none; }
       #tabla-cuerpo, #tabla-cuerpo tr { display:block; width:100%; }
       #tabla-cuerpo tr { border:1px solid var(--linea) !important; border-radius:10px; margin:.5rem 0; padding:.35rem .25rem; background:#fff; }
-      #tabla-cuerpo td { display:flex; justify-content:space-between; gap:1rem; padding:.2rem .6rem !important; white-space:normal !important; text-align:right; }
-      #tabla-cuerpo td::before { content:attr(data-label); color:var(--tinta-mute); font-size:.78rem; text-align:left; }
-      #tabla-cuerpo td.acciones { justify-content:flex-end; border-top:1px solid var(--linea); margin-top:.25rem; padding-top:.4rem !important; }
+      /* Ficha en dos columnas: el primer dato es el título; el resto, etiqueta arriba y valor abajo */
+      #tabla-cuerpo tr:has(td[data-label]) { display:grid; grid-template-columns:1fr 1fr; gap:.1rem .5rem; padding:.5rem .35rem; }
+      #tabla-cuerpo td { display:flex; flex-direction:column; gap:0; padding:.2rem .6rem !important; white-space:normal !important; text-align:left; overflow-wrap:anywhere; font-size:.92rem; }
+      #tabla-cuerpo td::before { content:attr(data-label); color:var(--tinta-mute); font-size:.72rem; text-align:left; text-transform:uppercase; letter-spacing:.04em; }
+      #tabla-cuerpo td[data-label]:first-child { grid-column:1 / -1; font-family:var(--f-display); font-size:1.3rem; font-weight:600; line-height:1.15; border-bottom:1px solid var(--linea); padding-bottom:.35rem !important; margin-bottom:.15rem; }
+      #tabla-cuerpo td[data-label]:first-child::before { content:none; }
+      #tabla-cuerpo td.acciones { grid-column:1 / -1; flex-direction:row; justify-content:flex-end; border-top:1px solid var(--linea); margin-top:.25rem; padding-top:.4rem !important; }
       #tabla-cuerpo td.acciones::before { content:none; }
       #tabla-cuerpo td[colspan] { display:block; text-align:left; }
       #tabla-cuerpo td[colspan]::before { content:none; }
@@ -950,7 +954,7 @@ async function cargarInicio() {
     .sort((a, b) => a.falta - b.falta);
   $('alertas-aceite').innerHTML = alertas.length
     ? alertas.map(x => `<li class="${x.falta <= 0 ? 'text-rose-300' : 'text-amber-300'}">
-        ${esc(x.placa)} (${esc(x.marca_modelo)}): ${x.falta <= 0 ? 'vencido por ' + (-x.falta) + ' km' : 'faltan ' + x.falta + ' km'}</li>`).join('')
+        ${esc(x.placa)} (${esc(x.marca_modelo)}): ${x.falta <= 0 ? 'vencido por ' + Number(-x.falta).toLocaleString('es-VE') + ' km' : 'faltan ' + Number(x.falta).toLocaleString('es-VE') + ' km'}</li>`).join('')
     : '<li class="text-slate-400">Ningún vehículo cerca del cambio de aceite.</li>';
 }
 
