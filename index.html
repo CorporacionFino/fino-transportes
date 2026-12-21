@@ -701,6 +701,19 @@
             <ul id="c-avisos-lista" class="divide-y divide-slate-800 text-sm"></ul>
           </div>
         </div>
+
+        <div id="c-cuenta" class="hidden space-y-6">
+          <form class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3 max-w-md" onsubmit="cambiarClaveC(event)">
+            <h3 class="font-semibold text-white">Cambiar mi clave</h3>
+            <p class="text-xs text-slate-400">Usa al menos 8 caracteres. Elige una clave que no uses en otros sitios.</p>
+            <div><label for="cc-nueva" class="text-xs text-slate-400">Clave nueva</label><input id="cc-nueva" type="password" required minlength="8" autocomplete="new-password" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
+            <div><label for="cc-repetir" class="text-xs text-slate-400">Repite la clave nueva</label><input id="cc-repetir" type="password" required minlength="8" autocomplete="new-password" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
+            <div class="flex flex-wrap items-center gap-3">
+              <button type="submit" id="cc-enviar" class="text-sm bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg transition">Guardar clave</button>
+              <p id="cc-msg" role="status" class="text-sm"></p>
+            </div>
+          </form>
+        </div>
       </div>
     </section>
   </main>
@@ -2079,7 +2092,7 @@ function encuadrarEnVivo() {
    CLIENTE (empresa): ve solo lo suyo, pide servicios extra y manda avisos.
    Los datos llegan por funciones filtradas en la base de datos (cliente_*), no de las tablas completas.
    ===================================================================== */
-const TABS_CLIENTE = [['c-inicio', 'Inicio'], ['c-viajes', 'Rutas y viajes'], ['c-cobros', 'Cobros'], ['c-extra', 'Servicio extra'], ['c-avisos', 'Avisos']];
+const TABS_CLIENTE = [['c-inicio', 'Inicio'], ['c-viajes', 'Rutas y viajes'], ['c-cobros', 'Cobros'], ['c-extra', 'Servicio extra'], ['c-avisos', 'Avisos'], ['c-cuenta', 'Mi cuenta']];
 const SOL_TIPO = { servicio_extra: 'Servicio extra', aviso_pasajero: 'Pasajero no viaja', reporte: 'Problema o reclamo' };
 let clienteCtx = null, mapaC = null, relojC = null, trazosC = {}, marcasC = {}, rutasC = [], empresaC = null, kpiC = {}, primeraC = true;
 
@@ -2309,6 +2322,19 @@ async function enviarAvisoC(ev) {
   mensajeForm('ca-msg-estado', 'Aviso enviado.', true);
   $('ca-msg').value = '';
   cargarSolicitudesC(['aviso_pasajero', 'reporte'], 'c-avisos-lista');
+}
+
+async function cambiarClaveC(ev) {
+  ev.preventDefault();
+  const a = $('cc-nueva').value, b = $('cc-repetir').value;
+  if (a.length < 8) return mensajeForm('cc-msg', 'La clave debe tener al menos 8 caracteres.', false);
+  if (a !== b) return mensajeForm('cc-msg', 'Las dos claves no son iguales.', false);
+  $('cc-enviar').disabled = true;
+  const { error } = await db.auth.updateUser({ password: a });
+  $('cc-enviar').disabled = false;
+  $('cc-nueva').value = ''; $('cc-repetir').value = '';
+  if (error) return mensajeForm('cc-msg', 'No se pudo cambiar la clave: ' + error.message, false);
+  mensajeForm('cc-msg', 'Clave cambiada. Úsala la próxima vez que entres.', true);
 }
 
 /* ---------- Administrador: solicitudes de las empresas y acceso de clientes ---------- */
