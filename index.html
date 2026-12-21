@@ -586,6 +586,12 @@
 
       <!-- ===================== CONDUCTOR ===================== -->
       <div id="vista-chofer" class="hidden space-y-6">
+        <section id="bloque-extras" class="hidden space-y-3" aria-label="Servicios extra solicitados">
+          <div id="extra-aviso" aria-live="polite"></div>
+          <div id="extra-permiso"></div>
+          <ul id="extra-lista" class="space-y-2"></ul>
+          <p id="extra-error" class="hidden text-xs text-slate-500"></p>
+        </section>
         <div id="tarjetas-chofer" class="grid grid-cols-3 gap-2"></div>
         <p id="gps-estado" class="hidden text-sm rounded-lg px-3 py-2 border"></p>
         <p id="ruta-msg" class="hidden text-sm text-rose-300 bg-rose-500/10 border border-rose-500/30 rounded-lg px-3 py-2"></p>
@@ -830,6 +836,7 @@ async function entrar() {
   $('clave').value = '';
 }
 async function salir() {
+  detenerExtras();
   await detenerGPS(true);
   salirEnVivo();
   salirCliente();
@@ -842,11 +849,11 @@ async function iniciar() {
   try {
     const { data: { session } } = await db.auth.getSession();
     if (!session) {
-      usuarioActual = null; vista('login'); estado('Sin sesión', WARN);
+      usuarioActual = null; detenerExtras(); vista('login'); estado('Sin sesión', WARN);
       if (ENLACE.error) errorLogin('El enlace del correo no es válido o ya caducó. Usa "¿Olvidaste tu contraseña?" o pide una invitación nueva al administrador.');
       return;
     }
-    if (pedirClave) { usuarioActual = null; vista('clave'); estado('Elige tu contraseña', WARN); $('cn-nueva').focus(); return; }
+    if (pedirClave) { usuarioActual = null; detenerExtras(); vista('clave'); estado('Elige tu contraseña', WARN); $('cn-nueva').focus(); return; }
     if (usuarioActual === session.user.id) return;   // ya está cargado
 
     const { data: p, error } = await db.from('perfiles').select('nombre_completo, rol, empresa_id').eq('id', session.user.id).maybeSingle();
@@ -863,6 +870,7 @@ async function iniciar() {
     }
 
     usuarioActual = session.user.id;
+    if (p.rol === 'admin' || p.rol === 'cliente') detenerExtras();
     errorLogin('');
     vista('app');
     $('saludo').textContent = 'Hola, ' + (p.nombre_completo || 'bienvenido');
@@ -891,6 +899,7 @@ async function iniciar() {
     } else {
       $('subtitulo').textContent = 'Tu ruta y lo que ganas por cada servicio.';
       ubicarGaraje(true);
+      iniciarExtras(session.user.id);   // sin await: no frena ni rompe el resto del panel
       await panelChofer();
       estado('Chofer · conectado', OK);
     }
@@ -3065,7 +3074,9 @@ let gpsPos = null, gpsRutaId = null;
 async function gestionarGPS(ejecs) {
   const activa = ejecs.find(e => !e.finalizada_en);
   gpsRutaId = activa ? activa.ruta_id : null;
-  await iniciarGPS();                              // se comparte desde que el chofer inicia sesión
+  // La ubicación solo se usa con una ruta en curso: se enciende al iniciarla y se apaga al finalizarla
+  if (!activa) { await detenerGPS(true); return; }
+  await iniciarGPS();
   moverCarroPropio();
 }
 
@@ -3115,6 +3126,7 @@ function errorGPS(e) {
 async function detenerGPS(borrar) {
   if (gpsId !== null) { navigator.geolocation.clearWatch(gpsId); gpsId = null; }
   if (gpsLock) { try { await gpsLock.release(); } catch {} gpsLock = null; }
+  gpsPos = null; gpsUlt = 0;
   msgGps('');
   if (borrar && usuarioActual) {
     const id = await idConductor();
@@ -3257,6 +3269,130 @@ function pintarMiRuta(filasRuta, ejecs) {
     });
     encuadrar(m, pts);
   });
+}
+
+/* ---------- Chofer: servicios extra pedidos por las empresas (aviso en panel + notificación del navegador) ---------- */
+let extraUid = null, extraTimer = null, extraCargando = false, extraPrimera = true, extraListener = false;
+let extraNuevos = new Set(), extraVistosMem = new Set();
+
+const extraClave = (uid) => 'fino_extra_vistos_' + uid;
+function extraLeerVistos(uid) {
+  try { return new Set(JSON.parse(localStorage.getItem(extraClave(uid)) || '[]')); } catch (e) { return new Set(); }
+}
+function extraGuardarVistos(uid, set) {
+  try { localStorage.setItem(extraClave(uid), JSON.stringify([...set].slice(-300))); } catch (e) { /* sin almacenamiento */ }
+}
+const extraFecha = (f) => f
+  ? new Date(f + 'T00:00:00Z').toLocaleDateString('es-VE', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
+  : 'Sin fecha';
+
+function extraVisible() {
+  return !!extraUid && document.visibilityState === 'visible'
+    && !$('vista-chofer').classList.contains('hidden') && !$('vista-app').classList.contains('hidden');
+}
+function detenerExtras() {
+  if (extraTimer) { clearInterval(extraTimer); extraTimer = null; }
+  extraUid = null; extraPrimera = true; extraNuevos = new Set(); extraVistosMem = new Set();
+  const b = $('bloque-extras');
+  if (b) { b.classList.add('hidden'); $('extra-lista').innerHTML = ''; $('extra-aviso').innerHTML = ''; $('extra-permiso').innerHTML = ''; }
+}
+function iniciarExtras(uid) {
+  if (extraUid !== uid) detenerExtras();
+  extraUid = uid;
+  if (!extraTimer) extraTimer = setInterval(() => { if (extraVisible()) cargarExtras(); }, 60000);
+  if (!extraListener) {
+    extraListener = true;
+    document.addEventListener('visibilitychange', () => { if (extraVisible()) cargarExtras(); });
+  }
+  cargarExtras();
+}
+
+function activarAvisosExtra() {
+  if (!('Notification' in window)) return;
+  try {
+    const r = Notification.requestPermission();
+    if (r && r.then) r.then(() => pintarPermisoExtra(), () => pintarPermisoExtra());
+    else pintarPermisoExtra();
+  } catch (e) { pintarPermisoExtra(); }
+}
+/* devuelve true si dejó algo visible en el bloque de permiso */
+function pintarPermisoExtra(vacia) {
+  const el = $('extra-permiso');
+  if (!('Notification' in window)) { el.innerHTML = ''; return false; }
+  const p = Notification.permission;
+  if (p === 'granted') { el.innerHTML = ''; return false; }
+  const boton = p === 'denied'
+    ? '<span class="text-xs text-slate-400">Los avisos están bloqueados en este navegador</span>'
+    : '<button type="button" onclick="activarAvisosExtra()" class="text-xs bg-amber-600 hover:bg-amber-500 text-white px-3 py-1.5 rounded-lg transition">Activar avisos en este dispositivo</button>';
+  el.innerHTML = vacia
+    ? `<div class="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2"><span class="text-xs text-slate-400">Te avisaremos cuando una empresa pida un servicio extra</span>${boton}</div>`
+    : `<div>${boton}</div>`;
+  return true;
+}
+
+async function avisarExtraNavegador(s) {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  const cuando = [extraFecha(s.fecha), s.hora ? hora(s.hora) : ''].filter(Boolean).join(' ');
+  const ruta = [s.origen, s.destino].filter(Boolean).join(' → ');
+  const titulo = 'Servicio extra: ' + (s.empresa || '');
+  const opc = { body: [cuando, ruta].filter(Boolean).join(' · '), tag: String(s.id) };
+  try { new Notification(titulo, opc); }
+  catch (e) {
+    try {
+      const reg = await navigator.serviceWorker?.getRegistration();
+      if (reg) await reg.showNotification(titulo, opc);
+    } catch (e2) { /* sin avisos en este dispositivo */ }
+  }
+}
+
+async function cargarExtras() {
+  const uid = extraUid;
+  if (!uid || extraCargando) return;
+  extraCargando = true;
+  try {
+    const { data, error } = await db.rpc('chofer_servicios_extra');
+    if (uid !== extraUid) return;   // cambió la sesión mientras cargaba
+    const bloque = $('bloque-extras'), err = $('extra-error');
+    if (error) {
+      bloque.classList.remove('hidden');
+      err.textContent = 'No se pudieron actualizar los servicios extra.';
+      err.classList.remove('hidden');
+      return;
+    }
+    err.classList.add('hidden');
+    const filas = data || [];
+    const vistos = extraLeerVistos(uid);
+    extraVistosMem.forEach(i => vistos.add(i));
+    const nuevos = filas.filter(s => !vistos.has(s.id));
+    nuevos.forEach(s => extraNuevos.add(s.id));
+    if (!extraPrimera) nuevos.forEach(s => avisarExtraNavegador(s));
+    extraPrimera = false;
+    filas.forEach(s => { vistos.add(s.id); extraVistosMem.add(s.id); });
+    extraGuardarVistos(uid, vistos);
+
+    const n = filas.length;
+    $('extra-aviso').innerHTML = n ? `<div class="bg-slate-900 border border-slate-800 rounded-xl p-4" style="border-left:4px solid var(--ambar)">
+        <p class="font-semibold text-amber-300">${n} servicio${n > 1 ? 's' : ''} extra solicitado${n > 1 ? 's' : ''}</p></div>` : '';
+    const hayPermiso = pintarPermisoExtra(!n);
+    $('extra-lista').innerHTML = filas.map(s => {
+      const ruta = (s.origen || s.destino) ? `${esc(s.origen || '-')} → ${esc(s.destino || '-')}` : '';
+      const ok = s.estado === 'Aprobada';
+      return `<li class="bg-slate-900 border border-slate-800 rounded-xl p-3 space-y-1">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <p class="font-semibold text-white">${esc(s.empresa)}${extraNuevos.has(s.id) ? ' <span class="text-xs px-2 py-0.5 rounded-full border ' + WARN + '">Nuevo</span>' : ''}</p>
+          <span class="text-xs px-2 py-0.5 rounded-full border ${ok ? OK : WARN}">${esc(s.estado)}</span>
+        </div>
+        <p class="text-sm text-slate-200">${esc(extraFecha(s.fecha))}${s.hora ? ' · ' + esc(hora(s.hora)) : ''}${s.num_pasajeros != null ? ' · ' + esc(s.num_pasajeros) + ' pasajero' + (Number(s.num_pasajeros) === 1 ? '' : 's') : ''}</p>
+        ${ruta ? `<p class="text-sm text-slate-300">${ruta}</p>` : ''}
+        ${s.mensaje ? `<p class="text-sm text-slate-400">${esc(s.mensaje)}</p>` : ''}
+        <p class="text-xs text-slate-500">Pedido ${esc(horaLocal(s.creado_en))}</p></li>`;
+    }).join('');
+    bloque.classList.toggle('hidden', !n && !hayPermiso);
+  } catch (e) {
+    console.error(e);
+  } finally {
+    extraCargando = false;
+  }
 }
 
 async function panelChofer() {
