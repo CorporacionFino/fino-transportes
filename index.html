@@ -804,12 +804,15 @@
             <h3 class="font-semibold text-white">Enviar un aviso</h3>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div><label for="ca-tipo" class="text-xs text-slate-400">¿Qué quieres avisar?</label>
-                <select id="ca-tipo" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <select id="ca-tipo" onchange="ajustarFormAvisoC()" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
                   <option value="aviso_pasajero">Un pasajero no viajará</option>
                   <option value="reporte">Un problema o reclamo</option>
                 </select></div>
+              <div id="ca-pas-fila" class="sm:col-span-2"><label for="ca-pas" class="text-xs text-slate-400">¿Quién no viajará?</label>
+                <select id="ca-pas" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"><option value="">Cargando…</option></select>
+                <p class="text-xs text-slate-400 mt-1">Ese día aparecerá como "no viaja" en la lista de su ruta.</p></div>
               <div><label for="ca-fecha" class="text-xs text-slate-400">Fecha</label><input id="ca-fecha" type="date" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
-              <div class="sm:col-span-2"><label for="ca-msg" class="text-xs text-slate-400">Detalle (nombre del pasajero, ruta, qué pasó)</label><textarea id="ca-msg" required maxlength="1000" rows="3" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea></div>
+              <div class="sm:col-span-2"><label id="ca-msg-lbl" for="ca-msg" class="text-xs text-slate-400">Detalle (nombre del pasajero, ruta, qué pasó)</label><textarea id="ca-msg" required maxlength="1000" rows="3" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea></div>
             </div>
             <div class="flex flex-wrap items-center gap-3">
               <button type="submit" id="ca-enviar" class="text-sm bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg transition">Enviar aviso</button>
@@ -2611,7 +2614,11 @@ async function mostrarC(tab) {
     cargarHistorialExtrasC();   // sin await: carga a la vez que la lista
     return cargarSolicitudesC(['servicio_extra'], 'c-extra-lista');
   }
-  if (tab === 'c-avisos') return cargarSolicitudesC(['aviso_pasajero', 'reporte'], 'c-avisos-lista');
+  if (tab === 'c-avisos') {
+    ajustarFormAvisoC();
+    cargarPasajerosAvisoC();   // sin await: carga a la vez que la lista
+    return cargarSolicitudesC(['aviso_pasajero', 'reporte'], 'c-avisos-lista');
+  }
 }
 
 // Historial de servicios extra realizados, agrupado por mes (el más reciente abierto)
@@ -2680,7 +2687,7 @@ function pintarRutasHoyC() {
   const orden = [...rutasC].sort((a, b) => String(a.hora_inicio).localeCompare(String(b.hora_inicio)));
   $('c-rutas-hoy').innerHTML = orden.length ? orden.map(r => `<li class="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
       <div><p class="text-slate-100">${esc(r.nombre)} <span class="text-xs text-slate-400">${esc(r.turno)} · sale a las ${esc(hora(r.hora_inicio))}</span></p>
-        <p class="text-xs text-slate-400">${r.chofer ? esc(r.chofer) : 'Sin chofer asignado'}${r.placa ? ' · ' + esc(r.placa) : ''} · ${(r.paradas || []).length} pasajero${(r.paradas || []).length === 1 ? '' : 's'}</p></div>
+        <p class="text-xs text-slate-400">${r.chofer ? esc(r.chofer) : 'Sin chofer asignado'}${r.placa ? ' · ' + esc(r.placa) : ''} · ${esc(textoPasajerosC(r))}</p></div>
       ${insigniaEstadoRutaC(r)}</li>`).join('')
     : '<li class="px-4 py-6 text-center text-slate-400">Tu empresa todavía no tiene rutas fijas.</li>';
 }
@@ -2728,7 +2735,7 @@ function pintarRutasMapaC() {
   Object.values(trazosC).forEach(c => mapaC.mapa.removeLayer(c)); trazosC = {};
   rutasC.forEach((r, i) => {
     const color = COLORES_RUTA[i % COLORES_RUTA.length];
-    const pts = (r.paradas || []).filter(p => p.lat != null && p.lng != null).map(p => ({ nombre: p.nombre, lat: p.lat, lng: p.lng }));
+    const pts = (r.paradas || []).filter(p => !p.ausente && p.lat != null && p.lng != null).map(p => ({ nombre: p.nombre, lat: p.lat, lng: p.lng }));
     if (saleDeHesperia(r.turno)) pts.unshift(HESPERIA_SALIDA);
     else if (esHesperia(r.destino)) pts.push({ lat: HESPERIA.lat, lng: HESPERIA.lng, nombre: HESPERIA.nombre });
     if (pts.length < 2) return;
@@ -2810,7 +2817,7 @@ async function cargarViajesC() {
         <p class="text-sm text-slate-300">Chofer: ${r.chofer ? esc(r.chofer) : '<span class="text-amber-300">Sin asignar</span>'}${r.placa ? ' · ' + esc(r.placa) : ''}${r.vehiculo ? ' (' + esc(r.vehiculo) + ')' : ''}</p>
         <p class="text-sm text-slate-300">Sale a las ${esc(hora(r.hora_inicio))} · destino ${esc(r.destino || '-')}</p>
         <p>${insigniaEstadoRutaC(r)}</p>
-        <p class="text-xs text-slate-400">${(r.paradas || []).length ? 'Pasajeros de hoy (' + r.paradas.length + '): ' + r.paradas.map(p => esc(p.nombre)).join(' → ') : 'Sin pasajeros cargados para hoy'}</p></div>`).join('')
+        <p class="text-xs text-slate-400">${(r.paradas || []).length ? 'Pasajeros de hoy: ' + r.paradas.map(p => p.ausente ? '<s class="text-slate-500">' + esc(p.nombre) + '</s> (no viaja)' : esc(p.nombre)).join(' → ') : 'Sin pasajeros cargados para hoy'}</p></div>`).join('')
       : '<p class="text-sm text-slate-400">Tu empresa todavía no tiene rutas fijas. Sus servicios se registran como viajes.</p>';
     const d = $('c-v-desde').value || null, h = $('c-v-hasta').value || null;
     const { data, error } = await db.rpc('cliente_viajes', { p_desde: d, p_hasta: h });
@@ -2918,16 +2925,48 @@ async function enviarExtraC(ev) {
   cargarSolicitudesC(['servicio_extra'], 'c-extra-lista');
 }
 
+function ajustarFormAvisoC() {
+  const esPas = $('ca-tipo').value === 'aviso_pasajero';
+  $('ca-pas-fila').classList.toggle('hidden', !esPas);
+  $('ca-pas').required = esPas;
+  $('ca-msg').required = !esPas;
+  $('ca-msg-lbl').textContent = esPas ? 'Motivo (opcional)' : 'Cuéntanos qué pasó (ruta, pasajero, hora)';
+}
+
+async function cargarPasajerosAvisoC() {
+  const sel = $('ca-pas'), actual = sel.value;
+  const { data, error } = await db.rpc('cliente_pasajeros');
+  if (error) { sel.innerHTML = '<option value="">No se pudo cargar la lista</option>'; return; }
+  sel.innerHTML = '<option value="">Elige un pasajero…</option>' + (data || []).map(p =>
+    `<option value="${esc(p.id)}" data-nombre="${esc(p.nombre)}">${esc(p.nombre)}${p.rutas ? ' · ' + esc(p.rutas) : ''}</option>`).join('');
+  sel.value = actual;
+}
+
+// "3 pasajeros · 1 no viaja"
+function textoPasajerosC(r) {
+  const todos = r.paradas || [], aus = todos.filter(p => p.ausente).length, v = todos.length - aus;
+  return v + ' pasajero' + (v === 1 ? '' : 's') + (aus ? ' · ' + aus + ' no viaja' + (aus === 1 ? '' : 'n') : '');
+}
+
 async function enviarAvisoC(ev) {
   ev.preventDefault();
+  const esPas = $('ca-tipo').value === 'aviso_pasajero';
+  const nota = $('ca-msg').value.trim();
+  const fila = { empresa_id: clienteCtx.empresaId, tipo: $('ca-tipo').value, fecha: $('ca-fecha').value || null, mensaje: nota };
+  if (esPas) {
+    const sel = $('ca-pas');
+    if (!sel.value) return mensajeForm('ca-msg-estado', 'Elige el pasajero que no viajará.', false);
+    if (!$('ca-fecha').value || $('ca-fecha').value < hoy()) return mensajeForm('ca-msg-estado', 'Elige una fecha de hoy en adelante.', false);
+    fila.pasajero_id = sel.value;
+    fila.mensaje = sel.selectedOptions[0].dataset.nombre + ' no viajará' + (nota ? ' · ' + nota : '');
+  } else if (!nota) return mensajeForm('ca-msg-estado', 'Cuéntanos qué pasó.', false);
   $('ca-enviar').disabled = true;
-  const { error } = await db.from('solicitudes').insert({
-    empresa_id: clienteCtx.empresaId, tipo: $('ca-tipo').value, fecha: $('ca-fecha').value || null, mensaje: $('ca-msg').value.trim(),
-  });
+  const { error } = await db.from('solicitudes').insert(fila);
   $('ca-enviar').disabled = false;
   if (error) return mensajeForm('ca-msg-estado', 'No se pudo enviar: ' + error.message, false);
-  mensajeForm('ca-msg-estado', 'Aviso enviado.', true);
-  $('ca-msg').value = '';
+  mensajeForm('ca-msg-estado', esPas ? 'Aviso enviado. Ese día aparecerá como "no viaja" en su ruta.' : 'Aviso enviado.', true);
+  $('ca-msg').value = ''; $('ca-pas').value = '';
+  if (esPas) cargarBaseC().then(() => { pintarRutasHoyC(); }).catch(() => {});
   cargarSolicitudesC(['aviso_pasajero', 'reporte'], 'c-avisos-lista');
 }
 
