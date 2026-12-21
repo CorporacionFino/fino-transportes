@@ -1233,7 +1233,12 @@ async function cargarInicio() {
   const gastos = (g.data || []).reduce((s, x) => s + Number(x.monto_usd), 0);
   const adel = (a.data || []).reduce((s, x) => s + Number(x.neto_usd), 0);   // facturas guardadas sin pagar
   const margen = cobro - pago - gastos;
-  const extras = viajes.filter(x => x.es_viaje_extra);
+  // Servicios extra: por quincena (1–15 y 16–fin de mes), no por semana
+  const [qa, qm] = hoy().split('-'), qd = Number(hoy().slice(8, 10));
+  const qDesde = qa + '-' + qm + '-' + (qd <= 15 ? '01' : '16');
+  const qHasta = qd <= 15 ? qa + '-' + qm + '-15' : new Date(Date.UTC(Number(qa), Number(qm), 0)).toISOString().slice(0, 10);
+  const { data: extQ } = await db.from('viajes').select('monto_cobro_usd, monto_pago_conductor_usd').eq('es_viaje_extra', true).neq('estado', 'Cancelado').gte('fecha', qDesde).lte('fecha', qHasta);
+  const extras = extQ || [];
   const extCobro = suma(extras, 'monto_cobro_usd'), extPago = suma(extras, 'monto_pago_conductor_usd'), extN = extras.length, extSin = sinPrecioQ.count || 0;
 
   // Misma cuenta para la semana anterior (las bases prorrateadas son iguales: dependen de los mismos días)
@@ -1258,9 +1263,9 @@ async function cargarInicio() {
     tarjeta('Pagos + extras (semana)', usd(pago + gastos), nota('Base de choferes prorrateada + extras + gastos', vs(pago + gastos, pagoAnt + gastosAnt)), 'text-rose-300') +
     tarjeta('Viajes esta semana', viajes.length, vs(viajes.length, viajesAnt.length, n => String(n)), 'text-white', 'viajes') +
     tarjeta('Facturas sin liquidar', usd(adel), '', 'text-amber-300', 'adelantos') +
-    tarjeta('Extras por cobrar (semana)', usd(extCobro), nota('Lo que pagan las empresas por servicios extra', extSin ? extSin + ' finalizado' + (extSin > 1 ? 's' : '') + ' sin precio' : ''), 'text-emerald-300', 'gastos') +
-    tarjeta('Extras por pagar (semana)', usd(extPago), 'Lo que cobran los choferes por servicios extra', 'text-rose-300', 'gastos') +
-    tarjeta('Extras total ganado (semana)', usd(extCobro - extPago), nota(extN + ' servicio' + (extN === 1 ? '' : 's') + ' extra', 'por cobrar menos por pagar'), extCobro - extPago >= 0 ? 'text-emerald-300' : 'text-rose-300', 'gastos');
+    tarjeta('Extras por cobrar (quincena)', usd(extCobro), nota('Lo que pagan las empresas por servicios extra', extSin ? extSin + ' finalizado' + (extSin > 1 ? 's' : '') + ' sin precio' : ''), 'text-emerald-300', 'gastos') +
+    tarjeta('Extras por pagar (quincena)', usd(extPago), 'Lo que cobran los choferes por servicios extra', 'text-rose-300', 'gastos') +
+    tarjeta('Extras total ganado (quincena)', usd(extCobro - extPago), nota(extN + ' servicio' + (extN === 1 ? '' : 's') + ' extra', 'por cobrar menos por pagar'), extCobro - extPago >= 0 ? 'text-emerald-300' : 'text-rose-300', 'gastos');
 
   const alertas = (veh.data || [])
     .map(x => ({ ...x, falta: x.proximo_cambio_aceite_km - x.kilometraje_actual }))
