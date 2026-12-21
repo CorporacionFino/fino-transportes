@@ -2567,6 +2567,7 @@ function encuadrarEnVivo() {
    Los datos llegan por funciones filtradas en la base de datos (cliente_*), no de las tablas completas.
    ===================================================================== */
 const TABS_CLIENTE = [['c-inicio', 'Inicio'], ['c-viajes', 'Rutas y viajes'], ['c-cobros', 'Cobros'], ['c-extra', 'Servicio extra'], ['c-avisos', 'Avisos'], ['c-cuenta', 'Mi cuenta']];
+const CANCELADA_C = 'Cancelado por el cliente';
 const SOL_TIPO = { servicio_extra: 'Servicio extra', aviso_pasajero: 'Pasajero no viaja', reporte: 'Problema o reclamo' };
 let relojExtraC = null;
 let verCarroC = null;   // carro a centrar en el mapa al abrir Inicio
@@ -2859,10 +2860,10 @@ function itemSolicitud(s, conEmpresa = false) {
     ? `${esc(fechaC(s.fecha))}${s.hora ? ' ' + esc(hora(s.hora)) : ''} · ${esc(s.origen || '-')} → ${esc(s.destino || '-')} · ${esc(s.num_pasajeros || '?')} pasajeros`
     : (s.fecha ? esc(fechaC(s.fecha)) : '');
   return `<li class="py-3 space-y-1">
-    <div class="flex flex-wrap items-center gap-2"><span class="font-semibold text-slate-100">${conEmpresa ? esc(s.empresas?.nombre || '') + ' · ' : ''}${esc(SOL_TIPO[s.tipo] || s.tipo)}</span>${insigniaSol(s.estado)}<span class="text-xs text-slate-400">${esc(fechaHoraC(s.creado_en))}</span></div>
+    <div class="flex flex-wrap items-center gap-2"><span class="font-semibold text-slate-100">${conEmpresa ? esc(s.empresas?.nombre || '') + ' · ' : ''}${esc(SOL_TIPO[s.tipo] || s.tipo)}</span>${s.respuesta === CANCELADA_C ? '<span class="text-xs px-2 py-0.5 rounded-full border border-slate-700 text-slate-300">Cancelada</span>' : insigniaSol(s.estado)}<span class="text-xs text-slate-400">${esc(fechaHoraC(s.creado_en))}</span></div>
     ${det ? `<p class="text-sm text-slate-300">${det}</p>` : ''}
     ${s.mensaje ? `<p class="text-sm text-slate-300">${esc(s.mensaje)}</p>` : ''}
-    ${s.respuesta ? `<p class="text-sm"><span class="text-slate-400">Respuesta:</span> ${esc(s.respuesta)}</p>` : ''}${aceptacionExtraHtml(s, conEmpresa)}</li>`;
+    ${s.respuesta && s.respuesta !== CANCELADA_C ? `<p class="text-sm"><span class="text-slate-400">Respuesta:</span> ${esc(s.respuesta)}</p>` : ''}${aceptacionExtraHtml(s, conEmpresa)}${!conEmpresa && s.tipo === 'aviso_pasajero' && s.estado === 'Pendiente' ? `<div class="pt-1"><button type="button" onclick="cancelarAvisoC('${esc(s.id)}')" class="text-xs text-rose-300 hover:text-rose-200 underline">Cancelar este aviso</button></div>` : ''}</li>`;
 }
 
 // Estado del servicio extra según el chofer: sin iniciar, en curso o finalizado
@@ -2946,6 +2947,13 @@ async function cargarPasajerosAvisoC() {
 function textoPasajerosC(r) {
   const todos = r.paradas || [], aus = todos.filter(p => p.ausente).length, v = todos.length - aus;
   return v + ' pasajero' + (v === 1 ? '' : 's') + (aus ? ' · ' + aus + ' no viaja' + (aus === 1 ? '' : 'n') : '');
+}
+
+async function cancelarAvisoC(id) {
+  if (!confirm('¿Cancelar este aviso? El pasajero volverá a aparecer como "viaja" en la lista de la ruta.')) return;
+  const { error } = await db.rpc('cliente_cancelar_aviso', { p_id: id });
+  mensajeForm('ca-msg-estado', error ? error.message : 'Aviso cancelado. El pasajero vuelve a la lista de su ruta.', !error);
+  cargarSolicitudesC(['aviso_pasajero', 'reporte'], 'c-avisos-lista');
 }
 
 async function enviarAvisoC(ev) {
