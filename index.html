@@ -915,23 +915,32 @@ async function mostrar(tab) {
 /* ---------- Inicio ---------- */
 async function cargarInicio() {
   const desde = inicioSemana();
-  const [v, g, a, veh] = await Promise.all([
-    db.from('viajes').select('monto_cobro_usd, monto_pago_conductor_usd, estado').gte('fecha', desde),
+  const [v, g, a, veh, emps, chs] = await Promise.all([
+    db.from('viajes').select('monto_cobro_usd, monto_pago_conductor_usd, estado, es_viaje_extra, empresas(nombre)').gte('fecha', desde),
     db.from('gastos_flota').select('monto_usd').gte('fecha', desde),
     db.from('facturas_conductores').select('neto_usd').eq('pagada', false),
     db.from('vehiculos').select('placa, marca_modelo, kilometraje_actual, proximo_cambio_aceite_km').eq('activo', true),
+    db.from('empresas').select('tarifa_base_mensual_usd').eq('activa', true),
+    db.from('conductores').select('base_botinfy_usd').eq('activo', true),
   ]);
   const viajes = (v.data || []).filter(x => x.estado !== 'Cancelado');
-  const cobro = viajes.reduce((s, x) => s + Number(x.monto_cobro_usd), 0);
-  const pago = viajes.reduce((s, x) => s + Number(x.monto_pago_conductor_usd), 0);
+  // Las bases son mensuales: se prorratean por los días de la semana transcurridos (sobre 30), igual que las facturas.
+  const dias = ((new Date(hoy() + 'T00:00:00Z').getUTCDay() + 6) % 7) + 1;
+  const suma = (filas, k) => (filas || []).reduce((s, x) => s + Number(x[k] || 0), 0);
+  const baseCobro = suma(emps.data, 'tarifa_base_mensual_usd') * dias / 30;
+  const baseChof = suma(chs.data, 'base_botinfy_usd') * dias / 30;
+  // Al chofer solo se le paga por viaje lo extra (Evolve o viaje extra); lo demás lo cubre su base.
+  const esExtra = x => x.es_viaje_extra || /evolve/i.test(x.empresas?.nombre || '');
+  const cobro = suma(viajes, 'monto_cobro_usd') + baseCobro;
+  const pago = suma(viajes.filter(esExtra), 'monto_pago_conductor_usd') + baseChof;
   const gastos = (g.data || []).reduce((s, x) => s + Number(x.monto_usd), 0);
   const adel = (a.data || []).reduce((s, x) => s + Number(x.neto_usd), 0);   // facturas guardadas sin pagar
   const margen = cobro - pago - gastos;
 
   $('kpis').innerHTML =
     tarjeta('Viajes esta semana', viajes.length) +
-    tarjeta('Cobrado (semana)', usd(cobro), '', 'text-emerald-300') +
-    tarjeta('Pagos + extras (semana)', usd(pago + gastos), '', 'text-rose-300') +
+    tarjeta('Cobrado (semana)', usd(cobro), 'Incluye la base mensual de empresas, prorrateada', 'text-emerald-300') +
+    tarjeta('Pagos + extras (semana)', usd(pago + gastos), 'Base de choferes prorrateada + extras + gastos', 'text-rose-300') +
     tarjeta('Margen (semana)', usd(margen), '', margen >= 0 ? 'text-emerald-300' : 'text-rose-300') +
     tarjeta('Facturas sin liquidar', usd(adel), '', 'text-amber-300');
 
