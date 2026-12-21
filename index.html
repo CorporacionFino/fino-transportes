@@ -152,6 +152,9 @@
     .chip-ruta { background: var(--superficie); color: var(--tinta); border-color: var(--linea-fuerte); font-weight: 500; }
     .chip-ruta:hover { background: #DDE3E8; }
     .chip-ruta.chip-on { background: var(--verde-osc); color: #fff; border-color: var(--verde-osc); }
+    .empresa-ev { min-width: 4.5rem; text-align: left; color: var(--tinta-3); border: 1px solid transparent; background: transparent; cursor: pointer; }
+    .empresa-ev:hover { background: #E3E8EC; color: var(--tinta); }
+    .empresa-ev.on { background: var(--verde-osc); color: #fff; }
     .carro { width:38px; height:38px; transition: transform .5s linear; filter: drop-shadow(0 2px 3px rgba(0,0,0,.55)); }
     .pin-g.inicio::before { background:#34a853; border-color:#137333; }
     .pin-num { background:#ea4335; color:#fff; border:2px solid #fff; border-radius:9999px; width:28px; height:28px;
@@ -1815,22 +1818,26 @@ async function cargarRutasEV() {
     return { ...r, empresaNombre: nombreEmp[r.empresa_id] || 'Sin empresa', color: COLORES_RUTA[i % COLORES_RUTA.length], puntos: lista };
   });
   if (rutaSelEV && !rutasEV.some(r => r.id === rutaSelEV)) rutaSelEV = null;
+  if (empresaSelEV && !rutasEV.some(r => r.empresaNombre === empresaSelEV)) empresaSelEV = null;
   pintarLeyendaEV();
   for (const r of rutasEV) {
     if (r.puntos.length < 2) continue;
     const capa = L.layerGroup();
-    if (!rutaSelEV || rutaSelEV === r.id) capa.addTo(mapaEV.mapa);       // solo se muestra la ruta elegida
+    if (rutaVisibleEV(r.id)) capa.addTo(mapaEV.mapa);       // solo se muestran las rutas elegidas
     trazosEV[r.id] = { capa };
     trazarEnCapa(capa, r.puntos, r.color);
   }
 }
 
-// Selector de rutas: "Todas" o una sola
+// Selector de rutas: "Todas", todas las de una empresa, o una sola
 let rutaSelEV = null;
+let empresaSelEV = null;   // nombre de la empresa elegida (muestra solo sus rutas en el mapa general)
+const rutaVisibleEV = (rutaId) => rutaSelEV ? rutaId === rutaSelEV
+  : empresaSelEV ? rutasEV.find(r => r.id === rutaId)?.empresaNombre === empresaSelEV : true;
 
 function pintarLeyendaEV() {
   const btn = (id, texto, color) => {
-    const on = rutaSelEV === id;
+    const on = id === null ? (!rutaSelEV && !empresaSelEV) : rutaSelEV === id;
     return `<button type="button" onclick="elegirRutaEV(${id ? `'${esc(id)}'` : 'null'})" aria-pressed="${on}"
       class="chip-ruta inline-flex items-center gap-2 text-sm px-3 py-1 rounded-full border ${on ? 'chip-on' : ''}">
       ${color ? `<span style="background:${color}" class="inline-block w-4 h-1.5 rounded"></span>` : ''}${esc(texto)}</button>`;
@@ -1841,12 +1848,21 @@ function pintarLeyendaEV() {
   const nombres = Object.keys(grupos).sort((a, b) => (a === 'Sin empresa') - (b === 'Sin empresa') || a.localeCompare(b, 'es'));
   $('leyenda-envivo').innerHTML = `<div class="mb-2">${btn(null, 'Todas las rutas')}</div>` +
     nombres.map(n => `<div role="group" aria-label="Rutas de ${esc(n)}" class="mt-2 flex flex-wrap items-center gap-2">
-      <span class="text-xs font-semibold uppercase tracking-wide text-slate-400 min-w-[4.5rem]">${esc(n)}</span>
+      <button type="button" onclick="elegirEmpresaEV(${esc(JSON.stringify(n))})" aria-pressed="${empresaSelEV === n}" title="Ver solo las rutas de ${esc(n)}"
+        class="empresa-ev text-xs font-semibold uppercase tracking-wide px-2 py-1 rounded ${empresaSelEV === n ? 'on' : ''}">${esc(n)} <span aria-hidden="true">▸</span></button>
       ${grupos[n].map(r => btn(r.id, r.nombre + (r.conductores?.nombre ? ' · ' + r.conductores.nombre : ''), r.color)).join('')}</div>`).join('');
 }
 
 function elegirRutaEV(id) {
   rutaSelEV = id;
+  empresaSelEV = null;
+  pintarLeyendaEV();
+  aplicarVistaEV();
+}
+
+function elegirEmpresaEV(nombre) {
+  rutaSelEV = null;
+  empresaSelEV = empresaSelEV === nombre ? null : nombre;   // tocar otra vez la empresa vuelve a "Todas"
   pintarLeyendaEV();
   aplicarVistaEV();
 }
@@ -1858,12 +1874,14 @@ function aplicarVistaEV() {
   $('ev-ruta').classList.toggle('hidden', !individual);
   if (individual) { entrarRutaInd(rutaSelEV); return; }
   salirRutaInd();
-  Object.values(trazosEV).forEach(t => mapaEV.mapa.addLayer(t.capa));
+  Object.entries(trazosEV).forEach(([id, t]) => {
+    if (rutaVisibleEV(id)) mapaEV.mapa.addLayer(t.capa); else mapaEV.mapa.removeLayer(t.capa);
+  });
   pintarEnVivo();
   setTimeout(() => { mapaEV.mapa.invalidateSize(); encuadrarEnVivo(); }, 80);
 }
 
-const visiblesEV = () => filasEV.filter(u => !rutaSelEV || u.ruta_id === rutaSelEV);
+const visiblesEV = () => filasEV.filter(u => rutaVisibleEV(u.ruta_id));
 
 function pintarEnVivo() {
   if (!mapaEV) return;
@@ -1894,6 +1912,7 @@ function pintarEnVivo() {
       }).join('')
     : `<li class="px-4 py-6 text-center text-slate-400">${rutaSelEV
         ? 'El chofer de esta ruta no tiene la sesión abierta ahora mismo.'
+        : empresaSelEV ? 'Ningún chofer de ' + esc(empresaSelEV) + ' tiene la sesión abierta ahora mismo.'
         : 'Ningún chofer tiene la sesión abierta ahora mismo.'}</li>`;
   if (primeraEV) { primeraEV = false; encuadrarEnVivo(); }
 }
@@ -1901,7 +1920,7 @@ function pintarEnVivo() {
 function encuadrarEnVivo() {
   if (!mapaEV) return;
   const pts = visiblesEV().map(u => ({ lat: u.lat, lng: u.lng }));
-  rutasEV.filter(r => !rutaSelEV || r.id === rutaSelEV)
+  rutasEV.filter(r => rutaVisibleEV(r.id))
     .forEach(r => r.puntos.forEach(p => pts.push({ lat: p.lat, lng: p.lng })));
   encuadrar(mapaEV, pts);
 }
