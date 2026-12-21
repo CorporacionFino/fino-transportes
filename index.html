@@ -127,6 +127,11 @@
       body.menu-abierto #velo-menu { display: block; position: fixed; inset: 0; background: rgba(11,31,20,.45); z-index: 1250; }
     }
     @media (prefers-reduced-motion: reduce) { #vista-admin > #pestanas, body.menu-abierto #vista-admin > #pestanas { transition: none; } }
+    /* Mapa a pantalla completa */
+    .mapa-btn-completa { width: 34px; height: 34px; background: #fff; color: #1f2937; border: 2px solid rgba(0,0,0,.2) !important; border-radius: 4px; font-size: 18px; line-height: 1; cursor: pointer; }
+    .mapa-btn-completa:hover { background: #f4f4f4; }
+    .mapa-completa { position: fixed !important; inset: 0; z-index: 2000 !important; height: 100vh !important; max-height: none !important; width: 100vw !important; border-radius: 0 !important; }
+    body.mapa-completa-abierto { overflow: hidden; }
     /* Barra lateral del conductor: la misma que la del administrador */
     #vista-chofer { display: grid; grid-template-columns: 13.5rem minmax(0, 1fr); column-gap: 1.5rem; align-items: start; }
     #vista-chofer.hidden { display: none; }
@@ -673,7 +678,7 @@
           </div>
           <select id="selector-viaje" class="mb-3 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
           <div class="relative">
-            <div id="mapa-chofer" class="h-[60vh] min-h-[320px] rounded-lg border border-slate-800"></div>
+            <div id="mapa-chofer" class="h-[70vh] min-h-[380px] rounded-lg border border-slate-800"></div>
             <div id="ruta-chofer" class="hidden absolute left-3 bottom-3 z-[500] bg-white text-slate-900 rounded-lg shadow-lg px-4 py-2">
               <p id="ruta-chofer-tiempo" class="text-lg font-semibold text-[#188038]"></p>
               <p class="text-xs text-slate-500">por la ruta más rápida</p>
@@ -1464,6 +1469,31 @@ function renderEmpresa() {
    ===================================================================== */
 const CENTRO_MAPA = [10.19, -67.99]; // Valencia, Carabobo
 
+// Botón de pantalla completa en cada mapa (con respaldo por CSS: en el iPhone el navegador no deja poner un div a pantalla completa)
+function agregarPantallaCompleta(mapa) {
+  const Ctl = L.Control.extend({
+    options: { position: 'topleft' },
+    onAdd() {
+      const b = L.DomUtil.create('button', 'leaflet-bar mapa-btn-completa');
+      b.type = 'button'; b.title = 'Pantalla completa'; b.setAttribute('aria-label', 'Mapa a pantalla completa'); b.textContent = '⛶';
+      L.DomEvent.disableClickPropagation(b);
+      const alternar = (forzar) => {
+        const el = mapa.getContainer();
+        const on = forzar === undefined ? !el.classList.contains('mapa-completa') : forzar;
+        el.classList.toggle('mapa-completa', on);
+        document.body.classList.toggle('mapa-completa-abierto', on);
+        b.textContent = on ? '✕' : '⛶'; b.title = on ? 'Salir de pantalla completa' : 'Pantalla completa';
+        b.setAttribute('aria-label', on ? 'Salir de pantalla completa' : 'Mapa a pantalla completa');
+        setTimeout(() => mapa.invalidateSize(), 60);
+      };
+      b.addEventListener('click', () => alternar());
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && mapa.getContainer().classList.contains('mapa-completa')) alternar(false); });
+      return b;
+    },
+  });
+  new Ctl().addTo(mapa);
+}
+
 function crearMapa(idDiv) {
   const mapa = L.map(idDiv).setView(CENTRO_MAPA, 11);
   const calles = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
@@ -1476,6 +1506,7 @@ function crearMapa(idDiv) {
     maxZoom: 19, attribution: 'Esri, Maxar, Earthstar Geographics',
   });
   L.control.layers({ 'Calles': calles, 'OpenStreetMap': osm, 'Satélite': satelite }).addTo(mapa);
+  agregarPantallaCompleta(mapa);
   return { mapa, rutaCapa: L.layerGroup().addTo(mapa), capa: L.layerGroup().addTo(mapa), turno: 0 };
 }
 
@@ -3650,7 +3681,7 @@ function pintarMiRuta(filasRuta, ejecs) {
       </div>
       ${barraEstado(r.ruta_id, ejecs)}
       ${conPunto ? `<div class="relative">
-        <div id="mapa-ruta-${n}" class="h-72 sm:h-96 border-b border-slate-800"></div>
+        <div id="mapa-ruta-${n}" class="h-[68vh] min-h-[380px] border-b border-slate-800"></div>
         <div id="info-ruta-${n}" class="hidden absolute left-3 bottom-3 z-[500] bg-white text-slate-900 rounded-lg shadow-lg px-4 py-2">
           <p class="text-lg font-semibold text-[#188038]" data-t></p><p class="text-xs text-slate-500">hasta el Hesperia</p></div></div>` : ''}
       <ol class="divide-y divide-slate-800">
