@@ -95,9 +95,9 @@
 
     /* Pestañas: placas de señal */
     /* Barra de pestañas tipo SaaS: una sola línea que se desliza en el celular */
-    #pestanas { flex-wrap: nowrap !important; overflow-x: auto; gap: .25rem !important; padding: .25rem; background: var(--superficie); border: 1px solid var(--linea);
+    #pestanas, #pestanas-cliente { flex-wrap: nowrap !important; overflow-x: auto; gap: .25rem !important; padding: .25rem; background: var(--superficie); border: 1px solid var(--linea);
       border-radius: 10px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
-    #pestanas::-webkit-scrollbar { display: none; }
+    #pestanas::-webkit-scrollbar, #pestanas-cliente::-webkit-scrollbar { display: none; }
 
     /* Barra lateral (administrador): fija a la izquierda en PC, y como menú deslizable en el celular */
     #vista-admin { display: grid; grid-template-columns: 13.5rem minmax(0, 1fr); column-gap: 1.5rem; align-items: start; }
@@ -203,7 +203,7 @@
       #tabla-cuerpo td[data-label]:first-child::before { content:none; }
       #tabla-cuerpo td[data-label]:empty { display:none; }
       /* Rutas por empresa: las dos tablas (rutas y pasajeros) pasan a fichas */
-      #empresa-contenido .overflow-x-auto { background: transparent !important; border: 0 !important; overflow: visible; }
+      #empresa-contenido .overflow-x-auto, #c-viajes-tabla, #c-cobros-tabla { background: transparent !important; border: 0 !important; overflow: visible; }
       .fichas-emp, .fichas-emp tbody { display:block; width:100%; }
       .fichas-emp thead { display:none; }
       .fichas-emp tbody { border: 0 !important; }
@@ -283,6 +283,7 @@
 
         <!-- Inicio -->
         <div id="p-inicio" class="space-y-6">
+          <div id="alerta-solicitudes" class="hidden"></div>
           <div class="flex flex-wrap gap-2" aria-label="Atajos">
             <button type="button" onclick="mostrar('viajes')" class="text-sm bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg transition">+ Registrar viaje</button>
             <button type="button" onclick="mostrar('adelantos')" class="text-sm bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-lg transition">Facturas</button>
@@ -411,6 +412,31 @@
         </div>
 
         <!-- Secciones con formulario sencillo -->
+        <!-- Solicitudes de las empresas -->
+        <div id="p-solicitudes" class="hidden space-y-6">
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h3 class="font-semibold text-white">Solicitudes de las empresas</h3>
+              <div class="flex gap-2" id="sol-filtros"></div>
+            </div>
+            <ul id="sol-lista" class="divide-y divide-slate-800 text-sm"></ul>
+          </div>
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+            <h3 class="font-semibold text-white">Acceso de clientes</h3>
+            <p class="text-xs text-slate-400">1) Crea el usuario en Supabase (Authentication, Add user) con la clave que elijas y se la entregas tú. 2) Vincula aquí su correo con la empresa.</p>
+            <form class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end" onsubmit="vincularClienteA(event)">
+              <div><label for="vc-correo" class="text-xs text-slate-400">Correo del usuario</label><input id="vc-correo" type="email" required class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
+              <div><label for="vc-empresa" class="text-xs text-slate-400">Empresa</label><select id="vc-empresa" required class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></select></div>
+              <div><label for="vc-nombre" class="text-xs text-slate-400">Nombre a mostrar (opcional)</label><input id="vc-nombre" type="text" maxlength="80" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
+              <div class="sm:col-span-3 flex flex-wrap items-center gap-3">
+                <button type="submit" class="text-sm bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg transition">Vincular cliente</button>
+                <p id="vc-msg" role="status" class="text-sm"></p>
+              </div>
+            </form>
+            <div><p class="text-xs text-slate-400 mb-1">Clientes vinculados</p><ul id="vc-lista" class="text-sm divide-y divide-slate-800"></ul></div>
+          </div>
+        </div>
+
         <div id="p-crud" class="hidden space-y-4">
           <div id="crud-resumen" class="grid grid-cols-2 md:grid-cols-5 gap-3"></div>
           <!-- Garaje: visor 3D del vehículo y control de cambios de aceite (solo en Vehículos) -->
@@ -579,6 +605,103 @@
           <ul id="lista-adelantos" class="divide-y divide-slate-800 text-sm"></ul>
         </div>
       </div>
+
+      <!-- ===================== CLIENTE (empresa) ===================== -->
+      <div id="vista-cliente" class="hidden space-y-6">
+        <nav id="pestanas-cliente" class="flex gap-2" aria-label="Secciones del cliente"></nav>
+
+        <div id="c-inicio" class="space-y-6">
+          <div class="flex flex-wrap gap-2" aria-label="Atajos">
+            <button type="button" onclick="mostrarC('c-extra')" class="text-sm bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg transition">+ Pedir servicio extra</button>
+            <button type="button" onclick="mostrarC('c-avisos')" class="text-sm bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-lg transition">Enviar un aviso</button>
+          </div>
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-3" id="c-kpis"></div>
+          <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+            <div class="px-4 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+              <h3 class="font-semibold text-white">Tus carros en vivo</h3>
+              <span id="c-vivo-estado" class="text-xs text-slate-400" role="status"></span>
+            </div>
+            <div id="c-leyenda" class="px-4 py-2 flex flex-wrap gap-2 border-b border-slate-800"></div>
+            <div id="mapa-cliente" class="h-[55vh] min-h-[300px]"></div>
+            <ul id="c-lista-vivo" class="divide-y divide-slate-800 text-sm"></ul>
+          </div>
+        </div>
+
+        <div id="c-viajes" class="hidden space-y-6">
+          <div class="space-y-3">
+            <h3 class="font-semibold text-white">Tus rutas</h3>
+            <div id="c-rutas" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+          </div>
+          <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+            <div class="px-4 py-3 border-b border-slate-800 flex flex-wrap items-end gap-3">
+              <h3 class="font-semibold text-white mr-auto">Viajes</h3>
+              <div><label for="c-v-desde" class="text-xs text-slate-400">Desde</label><input id="c-v-desde" type="date" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm" /></div>
+              <div><label for="c-v-hasta" class="text-xs text-slate-400">Hasta</label><input id="c-v-hasta" type="date" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm" /></div>
+              <button type="button" onclick="cargarViajesC()" class="text-xs bg-blue-600 hover:bg-blue-500 text-white px-3 py-2 rounded-lg transition">Ver</button>
+            </div>
+            <div class="overflow-x-auto" id="c-viajes-tabla"></div>
+          </div>
+        </div>
+
+        <div id="c-cobros" class="hidden space-y-6">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3" id="c-cobros-kpis"></div>
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+            <h3 class="font-semibold text-white mb-2">Condiciones del servicio</h3>
+            <ul id="c-condiciones" class="text-sm space-y-1"></ul>
+            <p class="text-xs text-slate-400 mt-3">Los montos son estimados con los viajes registrados. La factura final la confirma Fino Transportes.</p>
+          </div>
+          <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+            <div class="px-4 py-3 border-b border-slate-800"><h3 class="font-semibold text-white">Detalle del mes</h3></div>
+            <div class="overflow-x-auto" id="c-cobros-tabla"></div>
+          </div>
+        </div>
+
+        <div id="c-extra" class="hidden space-y-6">
+          <form class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3" onsubmit="enviarExtraC(event)">
+            <h3 class="font-semibold text-white">Pedir un servicio extra</h3>
+            <p class="text-xs text-slate-400">Un traslado fuera de tus rutas fijas. Fino Transportes lo revisa y te responde aquí.</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div><label for="cx-fecha" class="text-xs text-slate-400">Fecha</label><input id="cx-fecha" type="date" required class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
+              <div><label for="cx-hora" class="text-xs text-slate-400">Hora (opcional)</label><input id="cx-hora" type="time" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
+              <div><label for="cx-origen" class="text-xs text-slate-400">Origen</label><input id="cx-origen" type="text" required maxlength="200" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
+              <div><label for="cx-destino" class="text-xs text-slate-400">Destino</label><input id="cx-destino" type="text" required maxlength="200" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
+              <div><label for="cx-pas" class="text-xs text-slate-400">Número de pasajeros</label><input id="cx-pas" type="number" min="1" max="60" step="1" required class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
+              <div class="sm:col-span-2"><label for="cx-notas" class="text-xs text-slate-400">Notas (opcional)</label><input id="cx-notas" type="text" maxlength="1000" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+              <button type="submit" id="cx-enviar" class="text-sm bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg transition">Enviar solicitud</button>
+              <p id="cx-msg" role="status" class="text-sm"></p>
+            </div>
+          </form>
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+            <h3 class="font-semibold text-white mb-2">Tus solicitudes</h3>
+            <ul id="c-extra-lista" class="divide-y divide-slate-800 text-sm"></ul>
+          </div>
+        </div>
+
+        <div id="c-avisos" class="hidden space-y-6">
+          <form class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3" onsubmit="enviarAvisoC(event)">
+            <h3 class="font-semibold text-white">Enviar un aviso</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div><label for="ca-tipo" class="text-xs text-slate-400">¿Qué quieres avisar?</label>
+                <select id="ca-tipo" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                  <option value="aviso_pasajero">Un pasajero no viajará</option>
+                  <option value="reporte">Un problema o reclamo</option>
+                </select></div>
+              <div><label for="ca-fecha" class="text-xs text-slate-400">Fecha</label><input id="ca-fecha" type="date" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
+              <div class="sm:col-span-2"><label for="ca-msg" class="text-xs text-slate-400">Detalle (nombre del pasajero, ruta, qué pasó)</label><textarea id="ca-msg" required maxlength="1000" rows="3" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea></div>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+              <button type="submit" id="ca-enviar" class="text-sm bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg transition">Enviar aviso</button>
+              <p id="ca-msg-estado" role="status" class="text-sm"></p>
+            </div>
+          </form>
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+            <h3 class="font-semibold text-white mb-2">Tus avisos</h3>
+            <ul id="c-avisos-lista" class="divide-y divide-slate-800 text-sm"></ul>
+          </div>
+        </div>
+      </div>
     </section>
   </main>
 
@@ -632,8 +755,9 @@ function tarjeta(titulo, valor, nota = '', color = 'text-white', destino = '') {
   const cuerpo = `<p class="text-xs text-slate-400">${esc(titulo)}${destino ? ' <span aria-hidden="true">→</span>' : ''}</p>
     <p class="text-2xl font-bold ${color} mt-1">${esc(valor)}</p>
     ${nota ? `<p class="text-xs text-slate-500 mt-1">${esc(nota)}</p>` : ''}`;
-  return destino && TABS.some(t => t[0] === destino)
-    ? `<button type="button" onclick="mostrar('${destino}')" aria-label="${esc(titulo)}: ${esc(valor)}. Abrir sección" class="tarjeta-link text-left bg-slate-900 border border-slate-800 rounded-xl p-4">${cuerpo}</button>`
+  const esC = destino.startsWith('c-');   // sección del portal del cliente
+  return destino && (esC || TABS.some(t => t[0] === destino))
+    ? `<button type="button" onclick="${esC ? 'mostrarC' : 'mostrar'}('${destino}')" aria-label="${esc(titulo)}: ${esc(valor)}. Abrir sección" class="tarjeta-link text-left bg-slate-900 border border-slate-800 rounded-xl p-4">${cuerpo}</button>`
     : `<div class="bg-slate-900 border border-slate-800 rounded-xl p-4">${cuerpo}</div>`;
 }
 
@@ -667,6 +791,7 @@ async function entrar() {
 async function salir() {
   await detenerGPS(true);
   salirEnVivo();
+  salirCliente();
   await db.auth.signOut();
 }
 
@@ -678,7 +803,7 @@ async function iniciar() {
     if (!session) { usuarioActual = null; vista('login'); estado('Sin sesión', WARN); return; }
     if (usuarioActual === session.user.id) return;   // ya está cargado
 
-    const { data: p, error } = await db.from('perfiles').select('nombre_completo, rol').eq('id', session.user.id).maybeSingle();
+    const { data: p, error } = await db.from('perfiles').select('nombre_completo, rol, empresa_id').eq('id', session.user.id).maybeSingle();
     if (error || !p) {
       const correo = session.user.email || 'este usuario';
       await db.auth.signOut();
@@ -696,11 +821,14 @@ async function iniciar() {
     vista('app');
     $('saludo').textContent = 'Hola, ' + (p.nombre_completo || 'bienvenido');
     const admin = p.rol === 'admin';
+    const cliente = p.rol === 'cliente';
     $('vista-admin').classList.toggle('hidden', !admin);
     $('btn-menu').classList.toggle('visible', !!admin);
     if (!admin) cerrarMenu(false);
-    $('vista-chofer').classList.toggle('hidden', admin);
+    $('vista-chofer').classList.toggle('hidden', admin || cliente);
+    $('vista-cliente').classList.toggle('hidden', !cliente);
     $('enlaces-admin').classList.toggle('hidden', !admin);
+    $('subtitulo').classList.remove('hidden');
 
     if (admin) {
       $('subtitulo').textContent = 'Administrador';
@@ -709,6 +837,11 @@ async function iniciar() {
       pintarPestanas();
       await mostrar('inicio');
       estado('Admin · conectado', OK);
+    } else if (cliente) {
+      $('saludo').textContent = p.nombre_completo || 'Tu empresa';
+      $('subtitulo').textContent = 'Portal de cliente';
+      await panelCliente(p);
+      estado('Cliente · conectado', OK);
     } else {
       $('subtitulo').textContent = 'Tu ruta y lo que ganas por cada servicio.';
       ubicarGaraje(true);
@@ -897,7 +1030,7 @@ const SECCIONES = {
 };
 
 const TABS = [
-  ['inicio', 'Inicio'], ['viajes', 'Viajes'], ['rutas', 'Rutas por empresa'], ['envivo', 'En vivo'],
+  ['inicio', 'Inicio'], ['viajes', 'Viajes'], ['rutas', 'Rutas por empresa'], ['envivo', 'En vivo'], ['solicitudes', 'Solicitudes'],
   ['pasajeros', 'Pasajeros'], ['empresas', 'Empresas'], ['conductores', 'Conductores'],
   ['vehiculos', 'Vehículos'], ['gastos', 'Extras'], ['adelantos', 'Factura'],
 ];
@@ -945,6 +1078,7 @@ async function mostrar(tab) {
   $('p-viajes').classList.toggle('hidden', tab !== 'viajes');
   $('p-rutas').classList.toggle('hidden', tab !== 'rutas');
   $('p-envivo').classList.toggle('hidden', tab !== 'envivo');
+  $('p-solicitudes').classList.toggle('hidden', tab !== 'solicitudes');
   $('p-crud').classList.toggle('hidden', !esCrud);
   $('garage').classList.toggle('hidden', tab !== 'vehiculos');
   $('factura-chofer').classList.toggle('hidden', tab !== 'adelantos');
@@ -954,6 +1088,7 @@ async function mostrar(tab) {
   if (tab === 'inicio') return cargarInicio();
   if (tab === 'viajes') return entrarViajes();
   if (tab === 'rutas') return cargarRutas();
+  if (tab === 'solicitudes') return cargarSolicitudes();
   limpiarForm();
   await cargarTabla();
   if (tab === 'vehiculos') await pintarGarage();
@@ -962,6 +1097,7 @@ async function mostrar(tab) {
 
 /* ---------- Inicio ---------- */
 async function cargarInicio() {
+  pintarAlertaSolicitudes();
   const desde = inicioSemana();
   // Semana anterior, hasta el mismo día de la semana, para comparar lo mismo con lo mismo
   const diasT = ((new Date(hoy() + 'T00:00:00Z').getUTCDay() + 6) % 7);
@@ -1937,6 +2073,299 @@ function encuadrarEnVivo() {
   rutasEV.filter(r => rutaVisibleEV(r.id))
     .forEach(r => r.puntos.forEach(p => pts.push({ lat: p.lat, lng: p.lng })));
   encuadrar(mapaEV, pts);
+}
+
+/* =====================================================================
+   CLIENTE (empresa): ve solo lo suyo, pide servicios extra y manda avisos.
+   Los datos llegan por funciones filtradas en la base de datos (cliente_*), no de las tablas completas.
+   ===================================================================== */
+const TABS_CLIENTE = [['c-inicio', 'Inicio'], ['c-viajes', 'Rutas y viajes'], ['c-cobros', 'Cobros'], ['c-extra', 'Servicio extra'], ['c-avisos', 'Avisos']];
+const SOL_TIPO = { servicio_extra: 'Servicio extra', aviso_pasajero: 'Pasajero no viaja', reporte: 'Problema o reclamo' };
+let clienteCtx = null, mapaC = null, relojC = null, trazosC = {}, marcasC = {}, rutasC = [], empresaC = null, kpiC = {}, primeraC = true;
+
+const fechaC = (f) => f ? String(f).split('-').reverse().join('/') : '-';
+const fechaHoraC = (iso) => iso ? new Date(iso).toLocaleString('es-VE', { timeZone: 'America/Caracas', day: '2-digit', month: '2-digit', hour: 'numeric', minute: '2-digit' }) : '';
+const claseEstadoSol = (e) => e === 'Pendiente' ? WARN : e === 'Rechazada' ? BAD : OK;
+const insigniaSol = (e) => `<span class="text-xs px-2 py-0.5 rounded-full border ${claseEstadoSol(e)}">${esc(e)}</span>`;
+function mensajeForm(id, texto, bien) { const e = $(id); e.textContent = texto; e.className = 'text-sm ' + (bien ? 'text-emerald-300' : 'text-rose-300'); }
+
+function salirCliente() {
+  clearInterval(relojC); relojC = null;
+  if (mapaC) { Object.values(trazosC).forEach(c => mapaC.mapa.removeLayer(c)); Object.values(marcasC).forEach(m => mapaC.mapa.removeLayer(m)); }
+  trazosC = {}; marcasC = {}; primeraC = true; clienteCtx = null;
+}
+
+async function panelCliente(p) {
+  salirCliente();
+  clienteCtx = { empresaId: p.empresa_id, nombre: p.nombre_completo };
+  $('pestanas-cliente').innerHTML = TABS_CLIENTE.map(([k, t]) =>
+    `<button type="button" data-ctab="${k}" onclick="mostrarC('${k}')" class="tab text-sm px-3 py-1.5 rounded-lg transition">${esc(t)}</button>`).join('');
+  $('cx-fecha').value = hoy(); $('ca-fecha').value = hoy();
+  $('c-v-desde').value = hoy().slice(0, 8) + '01'; $('c-v-hasta').value = hoy();
+  await mostrarC('c-inicio');
+}
+
+async function mostrarC(tab) {
+  document.querySelectorAll('#pestanas-cliente .tab').forEach(b => {
+    const on = b.dataset.ctab === tab;
+    b.classList.toggle('bg-blue-600', on);
+    if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+  TABS_CLIENTE.forEach(([k]) => $(k).classList.toggle('hidden', k !== tab));
+  if (tab !== 'c-inicio') { clearInterval(relojC); relojC = null; }
+  if (tab === 'c-inicio') return cargarInicioC();
+  if (tab === 'c-viajes') return cargarViajesC();
+  if (tab === 'c-cobros') return cargarCobrosC();
+  if (tab === 'c-extra') return cargarSolicitudesC(['servicio_extra'], 'c-extra-lista');
+  if (tab === 'c-avisos') return cargarSolicitudesC(['aviso_pasajero', 'reporte'], 'c-avisos-lista');
+}
+
+async function cargarBaseC() {
+  const [rutas, emp] = await Promise.all([db.rpc('cliente_rutas'), db.rpc('cliente_empresa')]);
+  if (rutas.error || emp.error) throw new Error((rutas.error || emp.error).message);
+  rutasC = rutas.data || []; empresaC = (emp.data || [])[0] || null;
+}
+
+const sumaCobroC = (filas) => filas.filter(x => x.estado !== 'Cancelado').reduce((s, x) => s + Number(x.monto_cobro_usd || 0), 0);
+const diasSemanaC = () => ((new Date(hoy() + 'T00:00:00Z').getUTCDay() + 6) % 7) + 1;
+const baseC = () => Number(empresaC?.tarifa_base_mensual_usd || 0);
+
+function pintarKpisC(nVivo) {
+  $('c-kpis').innerHTML =
+    tarjeta('Carros en vivo', `${nVivo} de ${rutasC.length}`, 'rutas en curso ahora', nVivo ? 'text-emerald-300' : 'text-white') +
+    tarjeta('Viajes esta semana', kpiC.viajes ?? '-', '', 'text-white', 'c-viajes') +
+    tarjeta('Cobro estimado (semana)', usd(kpiC.cobro), 'Viajes + base prorrateada', 'text-emerald-300', 'c-cobros') +
+    tarjeta('Solicitudes pendientes', kpiC.pend ?? '-', 'esperan respuesta de Fino', (kpiC.pend ? 'text-amber-300' : 'text-white'), 'c-extra');
+}
+
+async function cargarInicioC() {
+  try {
+    if (!mapaC) mapaC = crearMapa('mapa-cliente');
+    setTimeout(() => mapaC.mapa.invalidateSize(), 80);
+    const [, vj, pend] = await Promise.all([
+      cargarBaseC(),
+      db.rpc('cliente_viajes', { p_desde: inicioSemana(), p_hasta: hoy() }),
+      db.from('solicitudes').select('id', { count: 'exact', head: true }).eq('estado', 'Pendiente'),
+    ]);
+    const viajes = (vj.data || []).filter(x => x.estado !== 'Cancelado');
+    kpiC = { viajes: viajes.length, cobro: sumaCobroC(viajes) + baseC() * diasSemanaC() / 30, pend: pend.count ?? 0 };
+    pintarKpisC(0);
+    pintarRutasMapaC();
+    await cargarVivoC();
+    clearInterval(relojC);
+    relojC = setInterval(cargarVivoC, 15000);       // se actualiza solo mientras estás en Inicio
+  } catch (e) {
+    $('c-vivo-estado').textContent = 'No se pudo cargar: ' + e.message;
+  }
+}
+
+function pintarRutasMapaC() {
+  Object.values(trazosC).forEach(c => mapaC.mapa.removeLayer(c)); trazosC = {};
+  rutasC.forEach((r, i) => {
+    const color = COLORES_RUTA[i % COLORES_RUTA.length];
+    const pts = (r.paradas || []).filter(p => p.lat != null && p.lng != null).map(p => ({ nombre: p.nombre, lat: p.lat, lng: p.lng }));
+    if (esHesperia(r.destino)) pts.push({ lat: HESPERIA.lat, lng: HESPERIA.lng, nombre: HESPERIA.nombre });
+    if (pts.length < 2) return;
+    const capa = L.layerGroup().addTo(mapaC.mapa);
+    trazosC[r.id] = capa;
+    trazarEnCapa(capa, pts, color);
+  });
+  $('c-leyenda').innerHTML = rutasC.map((r, i) =>
+    `<span class="inline-flex items-center gap-2 text-sm px-3 py-1 rounded-full border chip-ruta"><span style="background:${COLORES_RUTA[i % COLORES_RUTA.length]}" class="inline-block w-4 h-1.5 rounded"></span>${esc(r.nombre)}</span>`).join('')
+    || '<span class="text-sm text-slate-400">Tu empresa todavía no tiene rutas fijas.</span>';
+}
+
+async function cargarVivoC() {
+  const { data, error } = await db.rpc('cliente_en_vivo');
+  if (error) { $('c-vivo-estado').textContent = 'No se pudo leer la ubicación.'; return; }
+  const filas = data || [];
+  const vistos = new Set();
+  filas.forEach(u => {
+    vistos.add(u.ruta_id);
+    const i = Math.max(0, rutasC.findIndex(r => r.id === u.ruta_id));
+    marcasC[u.ruta_id] = actualizarCarro(mapaC.mapa, marcasC[u.ruta_id], [u.lat, u.lng], true, u.rumbo,
+      esc(u.chofer) + ' · ' + esc(u.ruta) + ' · ' + hace(u.actualizado_en), COLORES_RUTA[i % COLORES_RUTA.length]);
+  });
+  Object.keys(marcasC).forEach(id => { if (!vistos.has(id)) { mapaC.mapa.removeLayer(marcasC[id]); delete marcasC[id]; } });
+  $('c-lista-vivo').innerHTML = filas.length
+    ? filas.map(u => `<li class="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+        <div><p class="text-slate-100">${esc(u.ruta)} <span class="text-xs text-slate-400">${esc(u.chofer)} · ${esc(u.placa || '')}</span></p>
+          <p class="text-xs text-emerald-300">En ruta · ${esc(hace(u.actualizado_en))}${u.velocidad_kmh != null ? ' · ' + Math.round(u.velocidad_kmh) + ' km/h' : ''}</p></div>
+        <a href="https://www.google.com/maps/search/?api=1&query=${Number(u.lat)},${Number(u.lng)}" target="_blank" rel="noopener" class="text-xs text-blue-400 hover:text-blue-300">Abrir en Google Maps</a></li>`).join('')
+    : '<li class="px-4 py-6 text-center text-slate-400">Ningún carro de tu empresa está en ruta ahora mismo. Aparecen aquí cuando el chofer inicia la ruta.</li>';
+  $('c-vivo-estado').textContent = filas.length ? `${filas.length} en ruta · se actualiza solo` : 'Sin rutas en curso';
+  pintarKpisC(filas.length);
+  if (primeraC) {
+    primeraC = false;
+    const pts = [];
+    rutasC.forEach(r => (r.paradas || []).forEach(p => { if (p.lat != null && p.lng != null) pts.push({ lat: p.lat, lng: p.lng }); }));
+    filas.forEach(u => pts.push({ lat: u.lat, lng: u.lng }));
+    encuadrar(mapaC, pts);
+  }
+}
+
+function tablaViajesC(filas) {
+  if (!filas.length) return '<p class="px-4 py-6 text-center text-slate-400">No hay viajes en este período.</p>';
+  const th = (t) => `<th class="px-4 py-3">${t}</th>`;
+  return `<table class="fichas-emp w-full text-sm text-left"><thead class="bg-slate-800/60 text-slate-300 text-xs"><tr>
+      ${['Fecha', 'Hora', 'Chofer', 'Placa', 'Pasajeros', 'Trayecto', 'Estado', 'Cobro'].map(th).join('')}</tr></thead>
+    <tbody class="divide-y divide-slate-800">${filas.map(x => `<tr>
+      <td data-label="Fecha" class="px-4 py-3 text-slate-200 whitespace-nowrap">${esc(fechaC(x.fecha))}</td>
+      <td data-label="Hora" class="px-4 py-3 text-slate-300">${esc(hora(x.hora))}</td>
+      <td data-label="Chofer" class="px-4 py-3 text-slate-300">${esc(x.chofer || '-')}</td>
+      <td data-label="Placa" class="px-4 py-3 text-slate-300">${esc(x.placa || '-')}</td>
+      <td data-label="Pasajeros" class="ancho px-4 py-3 text-slate-300">${esc(x.pasajeros || '-')}</td>
+      <td data-label="Trayecto" class="ancho px-4 py-3 text-slate-300">${esc(x.origen)} → ${esc(x.destino)}</td>
+      <td data-label="Estado" class="px-4 py-3 text-slate-300">${esc(x.estado)}${x.es_viaje_extra ? ' · extra' : ''}</td>
+      <td data-label="Cobro" class="px-4 py-3 text-slate-200 whitespace-nowrap">${usd(x.monto_cobro_usd)}</td></tr>`).join('')}</tbody></table>`;
+}
+
+async function cargarViajesC() {
+  try {
+    if (!empresaC) await cargarBaseC();
+    $('c-rutas').innerHTML = rutasC.length ? rutasC.map((r, i) => `<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-1">
+        <p class="text-lg font-semibold text-white"><span style="background:${COLORES_RUTA[i % COLORES_RUTA.length]}" class="inline-block w-3 h-3 rounded-full mr-2"></span>${esc(r.nombre)} <span class="text-xs text-slate-400">${esc(r.turno)} · ${esc(r.dias || '')}</span></p>
+        <p class="text-sm text-slate-300">Chofer: ${r.chofer ? esc(r.chofer) : '<span class="text-amber-300">Sin asignar</span>'}${r.placa ? ' · ' + esc(r.placa) : ''}${r.vehiculo ? ' (' + esc(r.vehiculo) + ')' : ''}</p>
+        <p class="text-sm text-slate-300">Sale a las ${esc(hora(r.hora_inicio))} · destino ${esc(r.destino || '-')}</p>
+        <p class="text-xs text-slate-400">${(r.paradas || []).map(p => esc(p.nombre)).join(' → ') || 'Sin paradas cargadas'}</p></div>`).join('')
+      : '<p class="text-sm text-slate-400">Tu empresa todavía no tiene rutas fijas. Sus servicios se registran como viajes.</p>';
+    const d = $('c-v-desde').value || null, h = $('c-v-hasta').value || null;
+    const { data, error } = await db.rpc('cliente_viajes', { p_desde: d, p_hasta: h });
+    if (error) throw new Error(error.message);
+    $('c-viajes-tabla').innerHTML = tablaViajesC(data || []);
+  } catch (e) {
+    $('c-viajes-tabla').innerHTML = `<p class="px-4 py-6 text-rose-400">No se pudieron cargar los viajes: ${esc(e.message)}</p>`;
+  }
+}
+
+async function cargarCobrosC() {
+  try {
+    await cargarBaseC();
+    const mesDesde = hoy().slice(0, 8) + '01';
+    const { data, error } = await db.rpc('cliente_viajes', { p_desde: mesDesde < inicioSemana() ? mesDesde : inicioSemana(), p_hasta: hoy() });
+    if (error) throw new Error(error.message);
+    const todos = data || [];
+    const delMes = todos.filter(x => x.fecha >= mesDesde);
+    const dSemana = todos.filter(x => x.fecha >= inicioSemana());
+    const semana = sumaCobroC(dSemana) + baseC() * diasSemanaC() / 30;
+    const mes = sumaCobroC(delMes) + baseC();
+    $('c-cobros-kpis').innerHTML =
+      tarjeta('Cobro estimado (semana)', usd(semana), 'Viajes de la semana + base prorrateada', 'text-emerald-300') +
+      tarjeta('Cobro estimado (mes)', usd(mes), 'Viajes del mes + base mensual completa', 'text-emerald-300');
+    const e = empresaC;
+    const li = (t, v) => v == null || v === '' ? '' : `<li><span class="text-slate-400">${esc(t)}:</span> <span class="text-slate-100">${esc(v)}</span></li>`;
+    const inc = e ? [['mañana', e.rutas_incluidas_manana], ['tarde', e.rutas_incluidas_tarde], ['noche', e.rutas_incluidas_noche]].filter(x => x[1] != null).map(x => `${x[1]} de ${x[0]}`).join(', ') : '';
+    $('c-condiciones').innerHTML = e ? li('Base mensual', e.tarifa_base_mensual_usd != null ? usd(e.tarifa_base_mensual_usd) : '') +
+      li('Por pasajero al día', e.tarifa_por_pasajero_usd != null ? usd(e.tarifa_por_pasajero_usd) : '') +
+      li('Rutas incluidas', inc) + li('Período de facturación', e.periodo_facturacion) + li('Día de corte', e.dia_corte) : '';
+    $('c-cobros-tabla').innerHTML = tablaViajesC(delMes);
+  } catch (e) {
+    $('c-cobros-tabla').innerHTML = `<p class="px-4 py-6 text-rose-400">No se pudieron cargar los cobros: ${esc(e.message)}</p>`;
+  }
+}
+
+function itemSolicitud(s, conEmpresa = false) {
+  const det = s.tipo === 'servicio_extra'
+    ? `${esc(fechaC(s.fecha))}${s.hora ? ' ' + esc(hora(s.hora)) : ''} · ${esc(s.origen || '-')} → ${esc(s.destino || '-')} · ${esc(s.num_pasajeros || '?')} pasajeros`
+    : (s.fecha ? esc(fechaC(s.fecha)) : '');
+  return `<li class="py-3 space-y-1">
+    <div class="flex flex-wrap items-center gap-2"><span class="font-semibold text-slate-100">${conEmpresa ? esc(s.empresas?.nombre || '') + ' · ' : ''}${esc(SOL_TIPO[s.tipo] || s.tipo)}</span>${insigniaSol(s.estado)}<span class="text-xs text-slate-400">${esc(fechaHoraC(s.creado_en))}</span></div>
+    ${det ? `<p class="text-sm text-slate-300">${det}</p>` : ''}
+    ${s.mensaje ? `<p class="text-sm text-slate-300">${esc(s.mensaje)}</p>` : ''}
+    ${s.respuesta ? `<p class="text-sm"><span class="text-slate-400">Respuesta:</span> ${esc(s.respuesta)}</p>` : ''}</li>`;
+}
+
+async function cargarSolicitudesC(tipos, ulId) {
+  const { data, error } = await db.from('solicitudes').select('*').in('tipo', tipos).order('creado_en', { ascending: false }).limit(30);
+  $(ulId).innerHTML = error ? `<li class="py-3 text-rose-400">No se pudo cargar: ${esc(error.message)}</li>`
+    : (data || []).length ? data.map(s => itemSolicitud(s)).join('') : '<li class="py-4 text-slate-400">Todavía no has enviado nada.</li>';
+}
+
+async function enviarExtraC(ev) {
+  ev.preventDefault();
+  const n = Number($('cx-pas').value);
+  if (!(n >= 1 && n <= 60)) return mensajeForm('cx-msg', 'El número de pasajeros debe estar entre 1 y 60.', false);
+  if ($('cx-fecha').value < hoy()) return mensajeForm('cx-msg', 'La fecha no puede ser anterior a hoy.', false);
+  $('cx-enviar').disabled = true;
+  const { error } = await db.from('solicitudes').insert({
+    empresa_id: clienteCtx.empresaId, tipo: 'servicio_extra', fecha: $('cx-fecha').value, hora: $('cx-hora').value || null,
+    origen: $('cx-origen').value.trim(), destino: $('cx-destino').value.trim(), num_pasajeros: n, mensaje: $('cx-notas').value.trim() || null,
+  });
+  $('cx-enviar').disabled = false;
+  if (error) return mensajeForm('cx-msg', 'No se pudo enviar: ' + error.message, false);
+  mensajeForm('cx-msg', 'Solicitud enviada. Fino Transportes la revisará y te responderá aquí.', true);
+  ['cx-hora', 'cx-origen', 'cx-destino', 'cx-pas', 'cx-notas'].forEach(id => { $(id).value = ''; });
+  cargarSolicitudesC(['servicio_extra'], 'c-extra-lista');
+}
+
+async function enviarAvisoC(ev) {
+  ev.preventDefault();
+  $('ca-enviar').disabled = true;
+  const { error } = await db.from('solicitudes').insert({
+    empresa_id: clienteCtx.empresaId, tipo: $('ca-tipo').value, fecha: $('ca-fecha').value || null, mensaje: $('ca-msg').value.trim(),
+  });
+  $('ca-enviar').disabled = false;
+  if (error) return mensajeForm('ca-msg-estado', 'No se pudo enviar: ' + error.message, false);
+  mensajeForm('ca-msg-estado', 'Aviso enviado.', true);
+  $('ca-msg').value = '';
+  cargarSolicitudesC(['aviso_pasajero', 'reporte'], 'c-avisos-lista');
+}
+
+/* ---------- Administrador: solicitudes de las empresas y acceso de clientes ---------- */
+let solFiltro = 'Pendiente';
+
+async function pintarAlertaSolicitudes() {
+  const { count } = await db.from('solicitudes').select('id', { count: 'exact', head: true }).eq('estado', 'Pendiente');
+  const el = $('alerta-solicitudes');
+  el.classList.toggle('hidden', !count);
+  el.innerHTML = count ? `<button type="button" onclick="mostrar('solicitudes')" class="tarjeta-link text-left bg-slate-900 border border-slate-800 rounded-xl p-4" style="border-left:4px solid var(--ambar) !important">
+      <p class="font-semibold text-amber-300">${count} solicitud${count > 1 ? 'es' : ''} pendiente${count > 1 ? 's' : ''} de las empresas <span aria-hidden="true">→</span></p>
+      <p class="text-xs text-slate-400 mt-1">Servicios extra, avisos y reportes esperando respuesta.</p></button>` : '';
+}
+
+async function cargarSolicitudes() {
+  $('sol-filtros').innerHTML = [['Pendiente', 'Pendientes'], ['todas', 'Todas']].map(([k, t]) =>
+    `<button type="button" aria-pressed="${solFiltro === k}" onclick="solFiltro='${k}'; cargarSolicitudes()" class="chip-ruta text-sm px-3 py-1 rounded-full border ${solFiltro === k ? 'chip-on' : ''}">${t}</button>`).join('');
+  let q = db.from('solicitudes').select('*, empresas(nombre)').order('creado_en', { ascending: false }).limit(100);
+  if (solFiltro === 'Pendiente') q = q.eq('estado', 'Pendiente');
+  const [{ data, error }, emps, cls] = await Promise.all([
+    q, db.from('empresas').select('id, nombre').eq('activa', true).order('nombre'),
+    db.from('perfiles').select('nombre_completo, empresas(nombre)').eq('rol', 'cliente'),
+  ]);
+  $('sol-lista').innerHTML = error ? `<li class="py-3 text-rose-400">No se pudo cargar: ${esc(error.message)}</li>`
+    : (data || []).length ? data.map(s => {
+        const acciones = s.estado !== 'Pendiente' ? '' : `<div class="flex flex-wrap items-center gap-2 pt-1">
+          <label class="sr-only" for="sol-r-${esc(s.id)}">Respuesta para la empresa</label>
+          <input id="sol-r-${esc(s.id)}" type="text" maxlength="1000" placeholder="Respuesta para la empresa (opcional)" class="flex-1 min-w-[12rem] bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm" />
+          ${s.tipo === 'servicio_extra'
+            ? `<button type="button" onclick="resolverSolicitud('${esc(s.id)}','Aprobada')" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg transition">Aprobar</button>
+               <button type="button" onclick="resolverSolicitud('${esc(s.id)}','Rechazada')" class="text-xs bg-rose-600 hover:bg-rose-500 text-white px-3 py-1.5 rounded-lg transition">Rechazar</button>`
+            : `<button type="button" onclick="resolverSolicitud('${esc(s.id)}','Atendida')" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg transition">Marcar atendida</button>`}</div>`;
+        return itemSolicitud(s, true).replace(/<\/li>$/, acciones + '</li>');
+      }).join('')
+    : `<li class="py-4 text-slate-400">${solFiltro === 'Pendiente' ? 'No hay solicitudes pendientes.' : 'Todavía no hay solicitudes.'}</li>`;
+  $('vc-empresa').innerHTML = (emps.data || []).map(e => `<option value="${esc(e.id)}">${esc(e.nombre)}</option>`).join('');
+  $('vc-lista').innerHTML = (cls.data || []).length
+    ? cls.data.map(c => `<li class="py-1.5 text-slate-200">${esc(c.nombre_completo)} <span class="text-xs text-slate-400">· ${esc(c.empresas?.nombre || '')}</span></li>`).join('')
+    : '<li class="py-1.5 text-slate-400">Todavía no hay clientes vinculados.</li>';
+}
+
+async function resolverSolicitud(id, estado) {
+  const r = ($('sol-r-' + id)?.value || '').trim();
+  const { error } = await db.from('solicitudes').update({ estado, respuesta: r || null }).eq('id', id);
+  if (error) { alert('No se pudo guardar: ' + error.message); return; }
+  cargarSolicitudes();
+}
+
+async function vincularClienteA(ev) {
+  ev.preventDefault();
+  const { data, error } = await db.rpc('vincular_cliente', {
+    p_correo: $('vc-correo').value.trim(), p_empresa: $('vc-empresa').value, p_nombre: $('vc-nombre').value.trim() || null,
+  });
+  if (error) return mensajeForm('vc-msg', error.message, false);
+  mensajeForm('vc-msg', data + '. Ya puede entrar con su correo y la clave que le diste.', true);
+  $('vc-correo').value = ''; $('vc-nombre').value = '';
+  cargarSolicitudes();
 }
 
 /* =====================================================================
