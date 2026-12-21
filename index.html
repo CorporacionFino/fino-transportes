@@ -615,6 +615,10 @@
           <p id="extra-error" class="hidden text-xs text-slate-500"></p>
         </section>
         <div id="cobro-chofer" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4" aria-live="polite"></div>
+        <section id="historial-extras" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3" aria-label="Historial de servicios extra">
+          <h3 class="font-semibold text-white">Mis servicios extra por quincena</h3>
+          <div id="historial-extras-lista" class="space-y-2"></div>
+        </section>
         <div id="tarjetas-chofer" class="grid grid-cols-3 gap-2"></div>
         <p id="gps-estado" class="hidden text-sm rounded-lg px-3 py-2 border"></p>
         <p id="ruta-msg" class="hidden text-sm text-rose-300 bg-rose-500/10 border border-rose-500/30 rounded-lg px-3 py-2"></p>
@@ -3623,6 +3627,7 @@ async function servicioExtraIniciarFinalizar(btn, iniciar) {
   if (error) { alert(error.message); btn.disabled = false; return; }
   extraEnCurso = iniciar ? id : null;
   await gestionarGPS();
+  if (!iniciar) pintarHistorialExtras();   // el servicio finalizado entra a su historial
   extraCargando = false;
   await cargarExtras();
 }
@@ -3812,6 +3817,42 @@ async function pintarCobroChofer() {
   el.classList.remove('hidden');
 }
 
+// Historial de servicios extra finalizados, agrupado por quincena (la actual abierta)
+async function pintarHistorialExtras() {
+  const sec = $('historial-extras');
+  const { data, error } = await db.rpc('mis_servicios_extra_historial');
+  const filas = data || [];
+  if (error || !filas.length) { sec.classList.add('hidden'); return; }
+  const grupos = [];
+  filas.forEach(s => {
+    const k = s.quincena_desde;
+    let g = grupos.find(x => x.k === k);
+    if (!g) grupos.push(g = { k, desde: s.quincena_desde, hasta: s.quincena_hasta, filas: [] });
+    g.filas.push(s);
+  });
+  const hoyStr = hoy();
+  $('historial-extras-lista').innerHTML = grupos.map((g, i) => {
+    const total = g.filas.reduce((t, s) => t + Number(s.mi_pago_usd || 0), 0);
+    const pend = g.filas.filter(s => !s.registrado).length;
+    const actual = g.desde <= hoyStr && hoyStr <= g.hasta;
+    return `<details class="rounded-lg border border-slate-800" ${i === 0 ? 'open' : ''}>
+      <summary class="cursor-pointer px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+        <span class="text-slate-100">${esc(fechaC(g.desde))} al ${esc(fechaC(g.hasta))}${actual ? ' <span class="text-xs text-emerald-300">(actual)</span>' : ''}</span>
+        <span class="text-sm"><span class="text-slate-400">${g.filas.length} servicio${g.filas.length > 1 ? 's' : ''} ·</span> <span class="font-semibold text-emerald-300">${usd(total)}</span></span>
+      </summary>
+      <ul class="divide-y divide-slate-800 text-sm border-t border-slate-800">
+        ${g.filas.map(s => `<li class="px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+          <div><p class="text-slate-100">${esc(fechaC(s.fecha))} · ${esc(s.empresa)}</p>
+            <p class="text-xs text-slate-400">${esc(s.origen || '-')} → ${esc(s.destino || '-')}${s.num_pasajeros != null ? ' · ' + esc(s.num_pasajeros) + ' pasajeros' : ''} · de ${esc(horaLocal(s.servicio_iniciado_en))} a ${esc(horaLocal(s.servicio_finalizado_en))}</p></div>
+          <div class="text-right"><p class="text-emerald-300">${usd(s.mi_pago_usd)}</p>
+            <p class="text-xs ${s.registrado ? 'text-slate-400' : 'text-amber-300'}">${s.registrado ? 'En tu quincena' : 'Por registrar'}</p></div></li>`).join('')}
+      </ul>
+      ${pend ? `<p class="px-3 py-2 text-xs text-amber-300 border-t border-slate-800">${pend} por registrar: se suma${pend > 1 ? 'n' : ''} cuando la oficina le${pend > 1 ? 's' : ''} ponga precio.</p>` : ''}
+    </details>`;
+  }).join('');
+  sec.classList.remove('hidden');
+}
+
 async function panelChofer() {
   const [rt, vj, ej, ad] = await Promise.all([
     db.from('mi_ruta').select('*').order('orden'),
@@ -3828,6 +3869,7 @@ async function panelChofer() {
   }
   await gestionarGPS(ej.data || []);
   pintarCobroChofer();   // sin await: no frena el resto del panel
+  pintarHistorialExtras();
 
   $('garage').classList.remove('hidden');
   await pintarGarage();
