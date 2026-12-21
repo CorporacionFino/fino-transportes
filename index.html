@@ -11,6 +11,13 @@
   <script src="https://unpkg.com/three@0.128.0/build/three.min.js" integrity="sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu" crossorigin="anonymous"></script>
   <script src="https://unpkg.com/three@0.128.0/examples/js/controls/OrbitControls.js" integrity="sha384-wagZhIFgY4hD+7awjQjR4e2E294y6J2HSnd8eTNc15ZubTeQeVRZwhQJ+W6hnBsf" crossorigin="anonymous"></script>
   <link rel="icon" href="logo.jpg" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#1A2027" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Fino" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  <link rel="apple-touch-icon" href="app/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet" />
@@ -836,6 +843,7 @@ async function entrar() {
   $('clave').value = '';
 }
 async function salir() {
+  chatCerrar();
   detenerExtras();
   await detenerGPS(true);
   salirEnVivo();
@@ -2341,7 +2349,7 @@ function aceptacionExtraHtml(s, conEmpresa) {
   if (s.tipo !== 'servicio_extra') return '';
   if (conEmpresa) {
     return s.aceptada_chofer
-      ? `<p class="text-sm text-emerald-300">Aceptado por ${esc(s.aceptada_chofer)}${s.aceptada_placa ? ' (' + esc(s.aceptada_placa) + ')' : ''} · ${esc(horaLocal(s.aceptada_en))}</p>`
+      ? `<div class="flex flex-wrap items-center gap-2"><p class="text-sm text-emerald-300">Aceptado por ${esc(s.aceptada_chofer)}${s.aceptada_placa ? ' (' + esc(s.aceptada_placa) + ')' : ''} · ${esc(horaLocal(s.aceptada_en))}</p>${chatBotonHtml(s.id, 'Ver chat', 'Servicio extra · ' + (s.empresas?.nombre || '') + ' · ' + fechaC(s.fecha))}</div>`
       : '<p class="text-sm text-slate-400">Sin aceptar</p>';
   }
   if (s.aceptada_chofer) {
@@ -2349,7 +2357,8 @@ function aceptacionExtraHtml(s, conEmpresa) {
     return `<div class="rounded-lg border ${OK} px-3 py-2 text-sm">Chofer asignado: <span class="font-semibold">${esc(s.aceptada_chofer)}</span>`
       + `${s.aceptada_placa ? ' · Placa ' + esc(s.aceptada_placa) : ''}`
       + `${s.aceptada_telefono ? ' · <a href="tel:' + esc(tel) + '" class="underline">' + esc(s.aceptada_telefono) + '</a>' : ''}`
-      + ` · aceptado ${esc(horaLocal(s.aceptada_en))}</div>`;
+      + ` · aceptado ${esc(horaLocal(s.aceptada_en))}</div>`
+      + `<div class="pt-1">${chatBotonHtml(s.id, 'Chat con el chofer', 'Servicio extra · ' + (s.aceptada_chofer || '') + ' · ' + fechaC(s.fecha))}</div>`;
   }
   return (s.estado === 'Pendiente' || s.estado === 'Aprobada')
     ? '<p class="text-sm text-slate-400">Esperando que un chofer lo acepte</p>' : '';
@@ -2359,6 +2368,7 @@ async function cargarSolicitudesC(tipos, ulId) {
   const { data, error } = await db.from('solicitudes').select('*').in('tipo', tipos).order('creado_en', { ascending: false }).limit(30);
   $(ulId).innerHTML = error ? `<li class="py-3 text-rose-400">No se pudo cargar: ${esc(error.message)}</li>`
     : (data || []).length ? data.map(s => itemSolicitud(s)).join('') : '<li class="py-4 text-slate-400">Todavía no has enviado nada.</li>';
+  if (!error) chatInsignias((data || []).filter(s => s.tipo === 'servicio_extra' && s.aceptada_chofer).map(s => s.id));
 }
 
 async function enviarExtraC(ev) {
@@ -2437,6 +2447,7 @@ async function cargarSolicitudes() {
         return itemSolicitud(s, true).replace(/<\/li>$/, acciones + '</li>');
       }).join('')
     : `<li class="py-4 text-slate-400">${solFiltro === 'Pendiente' ? 'No hay solicitudes pendientes.' : 'Todavía no hay solicitudes.'}</li>`;
+  if (!error) chatInsignias((data || []).filter(s => s.tipo === 'servicio_extra' && s.aceptada_chofer).map(s => s.id));
   $('vc-empresa').innerHTML = (emps.data || []).map(e => `<option value="${esc(e.id)}">${esc(e.nombre)}</option>`).join('');
   $('vc-lista').innerHTML = (cls.data || []).length
     ? cls.data.map(c => `<li class="py-1.5 text-slate-200">${esc(c.nombre_completo)} <span class="text-xs text-slate-400">· ${esc(c.empresas?.nombre || '')}</span></li>`).join('')
@@ -3296,7 +3307,153 @@ function pintarMiRuta(filasRuta, ejecs) {
   });
 }
 
+/* ---------- Chat de un servicio extra aceptado (chofer, empresa y administrador) ---------- */
+let chatId = null, chatTimer = null, chatCargando = false, chatEnviando = false, chatFirma = '', chatDlg = null;
+const chatVistoClave = (id) => 'fino_chat_visto_' + usuarioActual + '_' + id;
+function chatLeerVisto(id) {
+  try { return localStorage.getItem(chatVistoClave(id)) || ''; } catch (e) { return ''; }
+}
+function chatGuardarVisto(id, f) {
+  if (!f || !usuarioActual) return;
+  try { localStorage.setItem(chatVistoClave(id), f); } catch (e) { /* sin almacenamiento */ }
+  document.querySelectorAll('[data-chat-badge="' + String(id).replace(/[^\w-]/g, '') + '"]').forEach(b => b.classList.add('hidden'));
+}
+/* botón + insignia (la insignia se rellena después con chatInsignias) */
+function chatBotonHtml(id, texto, titulo) {
+  return `<span class="inline-flex items-center gap-1.5"><button type="button" data-chat="${esc(id)}" data-chat-titulo="${esc(titulo || '')}" class="text-sm bg-sky-700 hover:bg-sky-600 text-white px-3 py-1.5 rounded-lg transition">${esc(texto)}</button>`
+    + `<span data-chat-badge="${esc(id)}" role="status" aria-label="Mensajes sin leer" class="hidden min-w-[1.25rem] text-center text-xs font-semibold bg-rose-600 text-white rounded-full px-1.5 py-0.5"></span></span>`;
+}
+/* UNA consulta por lista; devuelve las filas (o null si falló) y pinta las insignias */
+async function chatInsignias(ids) {
+  if (!ids || !ids.length || !usuarioActual) return null;
+  try {
+    const { data, error } = await db.from('mensajes_servicio').select('solicitud_id, autor, creado_en, autor_nombre, texto')
+      .in('solicitud_id', ids).order('creado_en', { ascending: false }).limit(500);
+    if (error) return null;
+    const filas = data || [];
+    ids.forEach(id => {
+      const visto = Date.parse(chatLeerVisto(id)) || 0;
+      const n = filas.filter(m => m.solicitud_id === id && m.autor !== usuarioActual && Date.parse(m.creado_en) > visto).length;
+      document.querySelectorAll('[data-chat-badge="' + String(id).replace(/[^\w-]/g, '') + '"]').forEach(b => {
+        b.textContent = n > 99 ? '99+' : String(n);
+        b.classList.toggle('hidden', !n);
+      });
+    });
+    return filas;
+  } catch (e) { return null; }
+}
+function chatCrearDialogo() {
+  if (chatDlg) return chatDlg;
+  const d = document.createElement('dialog');
+  d.id = 'dlg-chat';
+  d.className = 'bg-slate-900 text-slate-100 border border-slate-700 rounded-xl p-0';
+  d.style.cssText = 'width:calc(100% - 1rem);max-width:32rem;max-height:80vh;overflow:hidden';
+  d.innerHTML = `<div style="display:flex;flex-direction:column;max-height:80vh">
+    <div class="flex items-center justify-between gap-2 px-4 py-3 border-b border-slate-800">
+      <h2 id="chat-titulo" class="font-semibold text-white text-sm"></h2>
+      <button type="button" id="chat-cerrar" aria-label="Cerrar chat" class="text-slate-300 hover:text-white px-2 text-lg leading-none">&times;</button>
+    </div>
+    <div id="chat-lista" role="log" aria-live="polite" class="px-3 py-3 space-y-2" style="flex:1 1 auto;min-height:12rem;overflow-y:auto"></div>
+    <p id="chat-error" role="alert" aria-live="assertive" class="hidden px-4 pb-1 text-xs text-rose-400"></p>
+    <form id="chat-form" class="flex items-end gap-2 px-3 py-3 border-t border-slate-800">
+      <label for="chat-texto" class="sr-only">Mensaje</label>
+      <textarea id="chat-texto" rows="2" maxlength="1000" placeholder="Escribe un mensaje" class="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" style="resize:none"></textarea>
+      <button type="submit" id="chat-enviar" class="text-sm bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white px-4 py-2 rounded-lg transition">Enviar</button>
+    </form></div>`;
+  document.body.appendChild(d);
+  d.addEventListener('close', () => chatCerrar());
+  $('chat-cerrar').addEventListener('click', () => chatCerrar());
+  $('chat-form').addEventListener('submit', (ev) => { ev.preventDefault(); chatEnviar(); });
+  $('chat-texto').addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); $('chat-form').requestSubmit(); }
+  });
+  chatDlg = d;
+  return d;
+}
+function chatError(msg) {
+  const e = $('chat-error');
+  if (!e) return;
+  e.textContent = msg || '';
+  e.classList.toggle('hidden', !msg);
+}
+function chatAbrir(id, titulo) {
+  const d = chatCrearDialogo();
+  if (chatId) chatCerrar();
+  chatId = id; chatFirma = '';
+  $('chat-titulo').textContent = titulo || 'Chat del servicio';
+  $('chat-lista').innerHTML = '<p class="text-sm text-slate-400">Cargando...</p>';
+  $('chat-texto').value = '';
+  chatError('');
+  if (!d.open) d.showModal();
+  clearInterval(chatTimer);
+  chatTimer = setInterval(() => { if (document.visibilityState === 'visible') chatCargar(false); }, 8000);
+  chatCargar(true);
+  $('chat-texto').focus();
+}
+function chatCerrar() {
+  clearInterval(chatTimer); chatTimer = null;
+  chatId = null; chatFirma = '';
+  if (chatDlg && chatDlg.open) chatDlg.close();
+}
+async function chatCargar(forzar) {
+  const id = chatId;
+  if (!id || chatCargando) return;
+  chatCargando = true;
+  try {
+    const { data, error } = await db.from('mensajes_servicio').select('id, autor, autor_rol, autor_nombre, texto, creado_en')
+      .eq('solicitud_id', id).order('creado_en').limit(200);
+    if (id !== chatId) return;
+    if (error) { chatError('No se pudieron cargar los mensajes.'); if (forzar) $('chat-lista').innerHTML = ''; return; }
+    const msgs = data || [];
+    const ultimo = msgs.length ? msgs[msgs.length - 1] : null;
+    const firma = msgs.length + '|' + (ultimo ? ultimo.id : '');
+    if (firma !== chatFirma || forzar) {
+      const lista = $('chat-lista');
+      const cerca = forzar || (lista.scrollHeight - lista.scrollTop - lista.clientHeight < 80);
+      lista.innerHTML = msgs.length ? msgs.map(m => {
+        const mio = m.autor === usuarioActual;
+        return `<div class="flex ${mio ? 'justify-end' : 'justify-start'}"><div class="max-w-[85%] rounded-xl px-3 py-1.5 ${mio ? 'bg-sky-700 text-white' : 'bg-slate-700 text-slate-100'}">
+          <p class="text-xs ${mio ? 'text-sky-200' : 'text-slate-400'}">${esc(m.autor_nombre || '')} · ${esc(horaLocal(m.creado_en))}</p>
+          <p class="text-sm" style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(m.texto)}</p></div></div>`;
+      }).join('') : '<p class="text-sm text-slate-400">Todavía no hay mensajes. Escribe el primero.</p>';
+      if (cerca) lista.scrollTop = lista.scrollHeight;
+      chatFirma = firma;
+    }
+    if (ultimo) chatGuardarVisto(id, ultimo.creado_en);
+    chatError('');
+  } catch (e) {
+    if (id === chatId) chatError('No se pudieron cargar los mensajes.');
+  } finally {
+    chatCargando = false;
+  }
+}
+async function chatEnviar() {
+  const id = chatId, ta = $('chat-texto');
+  const texto = ta.value.trim();
+  if (!id || !texto || chatEnviando) return;
+  chatEnviando = true;
+  $('chat-enviar').disabled = true; ta.disabled = true;
+  chatError('');
+  let msg = '';
+  try {
+    const { error } = await db.rpc('enviar_mensaje_servicio', { p_solicitud: id, p_texto: texto });
+    if (error) msg = error.message || 'No se pudo enviar el mensaje.';
+  } catch (e) { msg = 'No se pudo enviar el mensaje.'; }
+  chatEnviando = false;
+  $('chat-enviar').disabled = false; ta.disabled = false;
+  if (msg) { chatError(msg); ta.focus(); return; }
+  ta.value = '';
+  for (let i = 0; i < 20 && chatCargando; i++) await new Promise(r => setTimeout(r, 150));
+  await chatCargar(true);
+  ta.focus();
+}
+document.addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-chat]');
+  if (b && b.dataset.chat) chatAbrir(b.dataset.chat, b.dataset.chatTitulo);
+});
+
 /* ---------- Chofer: servicios extra pedidos por las empresas (aviso en panel + notificación del navegador) ---------- */
+let chatNotifInit = false, chatNotifUltimo = 0;
 let extraUid = null, extraTimer = null, extraCargando = false, extraPrimera = true, extraListener = false, extraClickListener = false;
 let extraNuevos = new Set(), extraVistosMem = new Set();
 
@@ -3318,6 +3475,7 @@ function extraVisible() {
 function detenerExtras() {
   if (extraTimer) { clearInterval(extraTimer); extraTimer = null; }
   extraUid = null; extraPrimera = true; extraNuevos = new Set(); extraVistosMem = new Set();
+  chatNotifInit = false; chatNotifUltimo = 0;
   const b = $('bloque-extras');
   if (b) { b.classList.add('hidden'); $('extra-lista').innerHTML = ''; $('extra-aviso').innerHTML = ''; $('extra-permiso').innerHTML = ''; }
 }
@@ -3398,6 +3556,20 @@ async function avisarExtraNavegador(s) {
   }
 }
 
+async function avisarChatNavegador(m) {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  const titulo = 'Mensaje de ' + (m.autor_nombre || 'la empresa');
+  const t = String(m.texto || '');
+  const opc = { body: t.length > 100 ? t.slice(0, 100) + '…' : t, tag: 'chat-' + m.solicitud_id };
+  try { new Notification(titulo, opc); }
+  catch (e) {
+    try {
+      const reg = await navigator.serviceWorker?.getRegistration();
+      if (reg) await reg.showNotification(titulo, opc);
+    } catch (e2) { /* sin avisos en este dispositivo */ }
+  }
+}
+
 async function cargarExtras() {
   const uid = extraUid;
   if (!uid || extraCargando) return;
@@ -3446,9 +3618,24 @@ async function cargarExtras() {
         ${ruta ? `<p class="text-sm text-slate-300">${ruta}</p>` : ''}
         ${s.mensaje ? `<p class="text-sm text-slate-400">${esc(s.mensaje)}</p>` : ''}
         <p class="text-xs text-slate-500">Pedido ${esc(horaLocal(s.creado_en))}</p>
-        <div class="pt-1">${estadoAcept}</div></li>`;
+        <div class="pt-1 flex flex-wrap items-center gap-2">${estadoAcept}${s.aceptada_por_mi ? chatBotonHtml(s.id, 'Chat con la empresa', 'Servicio extra · ' + (s.empresa || '') + ' · ' + extraFecha(s.fecha)) : ''}</div></li>`;
     }).join('');
     bloque.classList.toggle('hidden', !n && !hayPermiso);
+
+    // insignias de mensajes sin leer y aviso de mensajes nuevos (si falla, sin insignias)
+    const misIds = filas.filter(s => s.aceptada_por_mi).map(s => s.id);
+    const msgs = await chatInsignias(misIds);
+    if (uid !== extraUid) return;
+    if (msgs) {
+      const ajenos = msgs.filter(m => m.autor !== usuarioActual);
+      if (chatNotifInit) {
+        ajenos.filter(m => Date.parse(m.creado_en) > chatNotifUltimo && m.solicitud_id !== chatId)
+          .sort((a, b) => Date.parse(a.creado_en) - Date.parse(b.creado_en))
+          .slice(-3).forEach(m => avisarChatNavegador(m));
+      }
+      chatNotifUltimo = Math.max(chatNotifUltimo, ...ajenos.map(m => Date.parse(m.creado_en) || 0));
+      chatNotifInit = true;
+    }
   } catch (e) {
     console.error(e);
   } finally {
@@ -3593,6 +3780,13 @@ db.auth.onAuthStateChange((evento) => {
   if (evento === 'SIGNED_IN' || evento === 'SIGNED_OUT' || evento === 'INITIAL_SESSION' || evento === 'PASSWORD_RECOVERY') setTimeout(iniciar, 0);
 });
 iniciar();
+
+// App instalable (PWA): el service worker permite instalarla y mostrar avisos en Android
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch((e) => console.warn('No se pudo activar la app:', e));
+  });
+}
 </script>
 </body>
 </html>
