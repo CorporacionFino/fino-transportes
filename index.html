@@ -262,6 +262,26 @@
       </div>
       <p id="login-error" class="text-sm text-rose-400 hidden"></p>
       <button onclick="entrar()" class="w-full bg-blue-600 hover:bg-blue-500 text-white py-2 rounded-lg text-sm transition">Entrar</button>
+      <button type="button" onclick="olvideClave()" class="w-full text-xs text-slate-400 hover:text-slate-200 underline">¿Olvidaste tu contraseña?</button>
+      <p id="olvide-msg" class="text-sm hidden" aria-live="polite"></p>
+    </section>
+
+    <!-- Elegir contraseña (al llegar desde una invitación o un enlace de recuperación) -->
+    <section id="vista-clave" class="hidden max-w-sm mx-auto bg-slate-900 border border-slate-800 rounded-xl p-6 space-y-4">
+      <h2 class="font-semibold text-white text-lg">Elige tu contraseña</h2>
+      <p class="text-sm text-slate-400">Con esta contraseña entrarás al panel de Fino Transportes.</p>
+      <form id="form-clave-nueva" class="space-y-4">
+        <div>
+          <label for="cn-nueva" class="text-xs text-slate-400">Nueva contraseña (mínimo 8 caracteres)</label>
+          <input id="cn-nueva" type="password" autocomplete="new-password" required minlength="8" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <div>
+          <label for="cn-repetir" class="text-xs text-slate-400">Repite la contraseña</label>
+          <input id="cn-repetir" type="password" autocomplete="new-password" required minlength="8" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <p id="cn-msg" class="text-sm hidden" aria-live="polite"></p>
+        <button id="cn-enviar" type="submit" class="w-full bg-blue-600 hover:bg-blue-500 text-white py-2 rounded-lg text-sm transition">Guardar contraseña</button>
+      </form>
     </section>
 
     <!-- Panel (admin o chofer) -->
@@ -721,6 +741,13 @@
 <script>
 const SUPABASE_URL = 'https://tiotentonmwnnqkmpccm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_Lvs_h996PC64sDhUkBGOKQ_Oat2JOc8';
+// Leer el enlace del correo (invitación / recuperación) antes de que Supabase lo consuma y limpie la URL
+const ENLACE = (() => {
+  const h = new URLSearchParams(location.hash.slice(1));
+  const q = new URLSearchParams(location.search);
+  return { tipo: h.get('type') || q.get('type'), error: h.get('error_description') || q.get('error_description') };
+})();
+let pedirClave = ENLACE.tipo === 'invite' || ENLACE.tipo === 'recovery';
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const $ = (id) => document.getElementById(id);
@@ -782,6 +809,7 @@ let iniciando = false;
 
 function vista(v) {
   $('vista-login').classList.toggle('hidden', v !== 'login');
+  $('vista-clave').classList.toggle('hidden', v !== 'clave');
   $('vista-app').classList.toggle('hidden', v !== 'app');
   $('btn-salir').classList.toggle('hidden', v === 'login');
 }
@@ -813,7 +841,12 @@ async function iniciar() {
   iniciando = true;
   try {
     const { data: { session } } = await db.auth.getSession();
-    if (!session) { usuarioActual = null; vista('login'); estado('Sin sesión', WARN); return; }
+    if (!session) {
+      usuarioActual = null; vista('login'); estado('Sin sesión', WARN);
+      if (ENLACE.error) errorLogin('El enlace del correo no es válido o ya caducó. Usa "¿Olvidaste tu contraseña?" o pide una invitación nueva al administrador.');
+      return;
+    }
+    if (pedirClave) { usuarioActual = null; vista('clave'); estado('Elige tu contraseña', WARN); $('cn-nueva').focus(); return; }
     if (usuarioActual === session.user.id) return;   // ya está cargado
 
     const { data: p, error } = await db.from('perfiles').select('nombre_completo, rol, empresa_id').eq('id', session.user.id).maybeSingle();
@@ -3329,8 +3362,38 @@ function verViajeChofer(i) {
 /* =====================================================================
    ARRANQUE
    ===================================================================== */
+/* ---------- Contraseña: elegirla desde el enlace del correo, o pedir un enlace de recuperación ---------- */
+function msgEn(id, texto, ok) {
+  const e = $(id);
+  e.textContent = texto;
+  e.className = 'text-sm ' + (ok ? 'text-emerald-300' : 'text-rose-400');
+}
+$('form-clave-nueva').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const a = $('cn-nueva').value, b = $('cn-repetir').value;
+  if (a.length < 8) return msgEn('cn-msg', 'La contraseña debe tener al menos 8 caracteres.', false);
+  if (a !== b) return msgEn('cn-msg', 'Las dos contraseñas no son iguales.', false);
+  $('cn-enviar').disabled = true;
+  const { error } = await db.auth.updateUser({ password: a });
+  $('cn-enviar').disabled = false;
+  if (error) return msgEn('cn-msg', 'No se pudo guardar la contraseña: ' + error.message, false);
+  $('cn-nueva').value = ''; $('cn-repetir').value = '';
+  $('cn-msg').className = 'hidden';
+  pedirClave = false;
+  history.replaceState(null, '', location.pathname);
+  iniciar();
+});
+async function olvideClave() {
+  const correo = $('email').value.trim();
+  if (!correo) return msgEn('olvide-msg', 'Escribe tu correo arriba y vuelve a pulsar "¿Olvidaste tu contraseña?".', false);
+  const { error } = await db.auth.resetPasswordForEmail(correo, { redirectTo: location.origin + location.pathname });
+  if (error) return msgEn('olvide-msg', 'No se pudo enviar el correo: ' + error.message, false);
+  msgEn('olvide-msg', 'Si ese correo tiene cuenta, te llegó un enlace para elegir una contraseña nueva.', true);
+}
+
 db.auth.onAuthStateChange((evento) => {
-  if (evento === 'SIGNED_IN' || evento === 'SIGNED_OUT' || evento === 'INITIAL_SESSION') setTimeout(iniciar, 0);
+  if (evento === 'PASSWORD_RECOVERY') pedirClave = true;
+  if (evento === 'SIGNED_IN' || evento === 'SIGNED_OUT' || evento === 'INITIAL_SESSION' || evento === 'PASSWORD_RECOVERY') setTimeout(iniciar, 0);
 });
 iniciar();
 </script>
