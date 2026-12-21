@@ -1522,12 +1522,9 @@ function agregarBotonSeguir(mapa) {
 
 function crearMapa(idDiv) {
   const mapa = L.map(idDiv).setView(CENTRO_MAPA, 11);
-  const claro = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-    maxZoom: 20, subdomains: 'abcd', attribution: '&copy; OpenStreetMap &copy; CARTO',
-  }).addTo(mapa);
   const calles = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
     maxZoom: 19, attribution: 'Esri, HERE, Garmin, OpenStreetMap',
-  });
+  }).addTo(mapa);
   const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19, attribution: '&copy; OpenStreetMap',
   });
@@ -1537,7 +1534,7 @@ function crearMapa(idDiv) {
   const etiquetas = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 });
   const lugares = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 });
   const hibrido = L.layerGroup([L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Esri, Maxar, Earthstar Geographics' }), etiquetas, lugares]);
-  L.control.layers({ 'Mapa claro': claro, 'Calles (Esri)': calles, 'OpenStreetMap': osm, 'Satélite': satelite, 'Satélite con calles': hibrido }).addTo(mapa);
+  L.control.layers({ 'Calles': calles, 'OpenStreetMap': osm, 'Satélite': satelite, 'Satélite con calles': hibrido }).addTo(mapa);
   agregarPantallaCompleta(mapa);
   agregarBotonSeguir(mapa);
   L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(mapa);
