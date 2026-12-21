@@ -139,6 +139,11 @@
     .tarjeta-link { display: flex; flex-direction: column; justify-content: flex-start; align-items: flex-start; width: 100%; font: inherit; cursor: pointer; transition: border-color .18s ease-out, box-shadow .18s ease-out; }
     .tarjeta-link:hover { border-color: var(--verde-marca) !important; box-shadow: 0 1px 0 var(--verde-marca); }
     .tarjeta-link:active { transform: scale(.985); }
+    /* Inicio: el margen manda (doble ancho, barra lima y cifra mayor) */
+    #kpis > :first-child { grid-column: span 2; border-left: 4px solid var(--lima) !important; }
+    #kpis > :first-child .text-2xl { font-size: 2.6rem !important; line-height: 1; }
+    /* Textos de ayuda: 13 px en lugar de 12 */
+    #vista-app p.text-xs, #vista-app label.text-xs, #vista-app span.text-xs { font-size: .8125rem !important; }
     /* Transiciones sobrias */
     button, a, input, select { transition: background-color .18s ease-out, border-color .18s ease-out, color .18s ease-out; }
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
@@ -282,7 +287,7 @@
             <button type="button" onclick="mostrar('adelantos')" class="text-sm bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-lg transition">Facturas</button>
             <button type="button" onclick="mostrar('envivo')" class="text-sm bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-lg transition">Ver en vivo</button>
           </div>
-          <div class="grid grid-cols-2 md:grid-cols-5 gap-3" id="kpis"></div>
+          <div class="grid grid-cols-2 md:grid-cols-6 gap-3" id="kpis"></div>
           <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
             <div class="flex items-center justify-between mb-3 gap-2">
               <h3 class="font-semibold text-white">Alertas de cambio de aceite</h3>
@@ -921,6 +926,11 @@ window.matchMedia('(min-width: 768px)').addEventListener('change', (e) => { if (
 
 async function mostrar(tab) {
   actual = tab;
+  // El título de la página es la sección en la que estás; los atajos a mapas solo salen donde sirven
+  const nombreTab = (TABS.find(t => t[0] === tab) || [])[1];
+  if (nombreTab) $('saludo').textContent = nombreTab;
+  $('subtitulo').classList.add('hidden');
+  $('enlaces-admin').classList.toggle('hidden', !['pasajeros', 'rutas', 'envivo'].includes(tab));
   document.querySelectorAll('.tab').forEach(b => {
     const on = b.dataset.tab === tab;
     b.classList.toggle('bg-blue-600', on);
@@ -993,11 +1003,12 @@ async function cargarInicio() {
   };
   const nota = (base, cmp) => [base, cmp].filter(Boolean).join(' · ');
 
+  // El margen va primero y más grande (CSS: #kpis > :first-child): es lo que el dueño quiere ver antes que nada
   $('kpis').innerHTML =
-    tarjeta('Viajes esta semana', viajes.length, vs(viajes.length, viajesAnt.length, n => String(n)), 'text-white', 'viajes') +
+    tarjeta('Margen (semana)', usd(margen), nota('Cobrado menos pagos y extras', vs(margen, margenAnt)), margen >= 0 ? 'text-emerald-300' : 'text-rose-300') +
     tarjeta('Cobrado (semana)', usd(cobro), nota('Incluye la base mensual de empresas, prorrateada', vs(cobro, cobroAnt)), 'text-emerald-300') +
     tarjeta('Pagos + extras (semana)', usd(pago + gastos), nota('Base de choferes prorrateada + extras + gastos', vs(pago + gastos, pagoAnt + gastosAnt)), 'text-rose-300') +
-    tarjeta('Margen (semana)', usd(margen), vs(margen, margenAnt), margen >= 0 ? 'text-emerald-300' : 'text-rose-300') +
+    tarjeta('Viajes esta semana', viajes.length, vs(viajes.length, viajesAnt.length, n => String(n)), 'text-white', 'viajes') +
     tarjeta('Facturas sin liquidar', usd(adel), '', 'text-amber-300', 'adelantos');
 
   const alertas = (veh.data || [])
