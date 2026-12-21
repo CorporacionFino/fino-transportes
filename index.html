@@ -1374,6 +1374,18 @@ async function cargarRutas() {
   renderEmpresa();
 }
 
+async function registrarRutaAdmin(rutaId, btn) {
+  const f = $('rg-' + rutaId)?.value;
+  if (!f) { alert('Elige la fecha de la ruta.'); return; }
+  if (!confirm('¿Registrar esta ruta como realizada el ' + f.split('-').reverse().join('/') + '? Se creará el viaje y se le sumará el pago por servicio al chofer.')) return;
+  btn.disabled = true;
+  const { error } = await db.rpc('admin_registrar_ruta', { p_ruta_id: rutaId, p_fecha: f });
+  btn.disabled = false;
+  if (error) { alert('No se pudo registrar: ' + error.message); return; }
+  alert('Ruta registrada. Ya aparece en Viajes y en la factura del chofer.');
+  cargarRutas();
+}
+
 function elegirEmpresa(id) { empSel = id; renderEmpresa(); }
 
 function renderEmpresa() {
@@ -1424,7 +1436,12 @@ function renderEmpresa() {
             <td data-label="Salida" class="px-4 py-3 text-slate-200">${hora(r.hora_inicio)}</td>
             <td data-label="Destino" class="px-4 py-3 text-slate-200">${escd(r.destino)}</td>
             <td data-label="Recorrido" class="ancho px-4 py-3 text-slate-300">${recorridoFinal || '-'}</td>
-            <td data-label="Hoy" class="px-4 py-3">${hoyTxt}</td></tr>`;
+            <td data-label="Hoy" class="px-4 py-3">${hoyTxt}${r.conductores?.nombre ? `
+              <details class="mt-1"><summary class="text-xs text-sky-300 cursor-pointer">Registrar un día no iniciado</summary>
+                <div class="mt-1 flex flex-wrap items-center gap-1">
+                  <input type="date" id="rg-${esc(r.id)}" max="${hoy()}" value="${hoy()}" aria-label="Fecha de la ruta" class="bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-white">
+                  <button type="button" onclick="registrarRutaAdmin('${esc(r.id)}', this)" class="text-xs bg-sky-700 hover:bg-sky-600 disabled:opacity-50 text-white px-2 py-1 rounded transition">Registrar</button>
+                </div><p class="text-[11px] text-slate-500 mt-1">Cuenta como hecha y le suma el pago por servicio al chofer.</p></details>` : ''}</td></tr>`;
         }).join('');
 
   const filasPas = misPas.length
