@@ -614,6 +614,7 @@
           <ul id="extra-lista" class="space-y-2"></ul>
           <p id="extra-error" class="hidden text-xs text-slate-500"></p>
         </section>
+        <div id="cobro-chofer" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4" aria-live="polite"></div>
         <div id="tarjetas-chofer" class="grid grid-cols-3 gap-2"></div>
         <p id="gps-estado" class="hidden text-sm rounded-lg px-3 py-2 border"></p>
         <p id="ruta-msg" class="hidden text-sm text-rose-300 bg-rose-500/10 border border-rose-500/30 rounded-lg px-3 py-2"></p>
@@ -3752,6 +3753,8 @@ async function cargarExtras() {
           ? `<span class="text-sm text-emerald-300">En curso desde las ${esc(horaLocal(s.servicio_iniciado_en))}</span>
              <button type="button" data-finalizar-extra="${esc(s.id)}" class="text-sm bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white px-4 py-1.5 rounded-lg transition">Finalizar servicio</button>`
           : `<span class="text-sm text-slate-300">Finalizado: salió a las ${esc(horaLocal(s.servicio_iniciado_en))} y terminó a las ${esc(horaLocal(s.servicio_finalizado_en))}</span>`;
+      const miPago = s.aceptada_por_mi && s.mi_pago_usd != null
+        ? `<p class="text-sm text-emerald-300">Por este servicio cobras ${usd(s.mi_pago_usd)}${s.registrado ? ' · ya está en tu quincena' : s.servicio_finalizado_en ? ' · se suma a tu quincena cuando la oficina lo registre' : ''}</p>` : '';
       return `<li class="bg-slate-900 border border-slate-800 rounded-xl p-3 space-y-1${otro ? ' opacity-60' : ''}">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <p class="font-semibold text-white">${esc(s.empresa)}${extraNuevos.has(s.id) ? ' <span class="text-xs px-2 py-0.5 rounded-full border ' + WARN + '">Nuevo</span>' : ''}</p>
@@ -3761,6 +3764,7 @@ async function cargarExtras() {
         ${ruta ? `<p class="text-sm text-slate-300">${ruta}</p>` : ''}
         ${s.mensaje ? `<p class="text-sm text-slate-400">${esc(s.mensaje)}</p>` : ''}
         <p class="text-xs text-slate-500">Pedido ${esc(horaLocal(s.creado_en))}</p>
+        ${miPago}
         ${servicio ? `<div class="pt-1 flex flex-wrap items-center gap-2">${servicio}</div>` : ''}
         <div class="pt-1 flex flex-wrap items-center gap-2">${estadoAcept}${s.aceptada_por_mi ? chatBotonHtml(s.id, 'Chat con la empresa', 'Servicio extra · ' + (s.empresa || '') + ' · ' + extraFecha(s.fecha)) : ''}</div></li>`;
     }).join('');
@@ -3787,6 +3791,27 @@ async function cargarExtras() {
   }
 }
 
+// Lo que el chofer cobrará en la quincena actual (misma cuenta que su factura)
+async function pintarCobroChofer() {
+  const el = $('cobro-chofer');
+  const { data, error } = await db.rpc('mi_cobro_quincena');
+  const c = Array.isArray(data) ? data[0] : data;
+  if (error || !c) { el.classList.add('hidden'); return; }
+  const fila = (t, v, cls = 'text-slate-100') => `<li class="flex justify-between gap-3"><span class="text-slate-400">${t}</span><span class="${cls}">${v}</span></li>`;
+  el.innerHTML = `<div class="flex flex-wrap items-baseline justify-between gap-2">
+      <h3 class="font-semibold text-white">Lo que cobrarás esta quincena</h3>
+      <span class="text-xs text-slate-400">${esc(fechaC(c.desde))} al ${esc(fechaC(c.hasta))}</span></div>
+    <p class="text-3xl font-semibold text-emerald-300 mt-2">${usd(c.neto_usd)}</p>
+    <ul class="mt-3 space-y-1 text-sm">
+      ${fila('Base de la quincena', usd(c.base_usd))}
+      ${fila('Viajes y servicios extra', '+ ' + usd(c.extras_usd), 'text-emerald-300')}
+      ${Number(c.servicios_extra) ? fila(`&nbsp;&nbsp;de ellos, ${c.servicios_extra} servicio${c.servicios_extra > 1 ? 's' : ''} extra`, usd(c.servicios_extra_usd), 'text-slate-300') : ''}
+      ${Number(c.descuentos_usd) ? fila('Adelantos y descuentos', '− ' + usd(c.descuentos_usd), 'text-amber-300') : ''}
+    </ul>
+    <p class="text-xs text-slate-500 mt-2">Los servicios extra se suman cuando la oficina los registra después de finalizarlos.</p>`;
+  el.classList.remove('hidden');
+}
+
 async function panelChofer() {
   const [rt, vj, ej, ad] = await Promise.all([
     db.from('mi_ruta').select('*').order('orden'),
@@ -3802,6 +3827,7 @@ async function panelChofer() {
     pintarMiRuta(rt.data || [], ej.data || []);
   }
   await gestionarGPS(ej.data || []);
+  pintarCobroChofer();   // sin await: no frena el resto del panel
 
   $('garage').classList.remove('hidden');
   await pintarGarage();
