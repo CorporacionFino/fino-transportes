@@ -1411,7 +1411,8 @@ function renderEmpresa() {
       ? `<tr><td colspan="6" class="px-4 py-6 text-center text-slate-400">${esc(emp.nombre)} no tiene rutas fijas cargadas. Sus servicios se registran como viajes en la pestaña Viajes.</td></tr>`
       : misRutas.map(r => {
           const recorrido = (r.ruta_paradas || []).slice().sort((a, b) => a.orden - b.orden)
-            .map(x => esc(x.pasajeros?.nombre)).concat(esHesperia(r.destino) ? ['<strong>Hesperia</strong>'] : []).join(' → ');
+            .map(x => esc(x.pasajeros?.nombre)).concat(esHesperia(r.destino) && !saleDeHesperia(r.turno) ? ['<strong>Hesperia</strong>'] : []).join(' → ');
+          const recorridoFinal = saleDeHesperia(r.turno) ? '<strong>Hesperia</strong> → ' + recorrido : recorrido;
           const chofer = r.conductores?.nombre ? esc(r.conductores.nombre) : '<span class="text-amber-300">Sin asignar</span>';
           const e = ejecs.find(x => x.ruta_id === r.id);
           const hoyTxt = !e ? '<span class="text-slate-500">Sin iniciar</span>'
@@ -1422,7 +1423,7 @@ function renderEmpresa() {
             <td data-label="Chofer" class="px-4 py-3 text-slate-200">${chofer}</td>
             <td data-label="Salida" class="px-4 py-3 text-slate-200">${hora(r.hora_inicio)}</td>
             <td data-label="Destino" class="px-4 py-3 text-slate-200">${escd(r.destino)}</td>
-            <td data-label="Recorrido" class="ancho px-4 py-3 text-slate-300">${recorrido || '-'}</td>
+            <td data-label="Recorrido" class="ancho px-4 py-3 text-slate-300">${recorridoFinal || '-'}</td>
             <td data-label="Hoy" class="px-4 py-3">${hoyTxt}</td></tr>`;
         }).join('');
 
@@ -2277,7 +2278,8 @@ async function cargarRutasEV() {
     const lista = (r.ruta_paradas || []).slice().sort((a, b) => a.orden - b.orden)
       .map(x => ({ nombre: x.pasajeros?.nombre, lat: x.pasajeros?.lat, lng: x.pasajeros?.lng }))
       .filter(p => p.lat != null && p.lng != null);
-    if (esHesperia(r.destino)) lista.push({ lat: HESPERIA.lat, lng: HESPERIA.lng, nombre: HESPERIA.nombre });
+    if (saleDeHesperia(r.turno)) lista.unshift(HESPERIA_SALIDA);
+    else if (esHesperia(r.destino)) lista.push({ lat: HESPERIA.lat, lng: HESPERIA.lng, nombre: HESPERIA.nombre });
     return { ...r, empresaNombre: nombreEmp[r.empresa_id] || 'Sin empresa', color: COLORES_RUTA[i % COLORES_RUTA.length], puntos: lista };
   });
   if (rutaSelEV && !rutasEV.some(r => r.id === rutaSelEV)) rutaSelEV = null;
@@ -2522,7 +2524,8 @@ function pintarRutasMapaC() {
   rutasC.forEach((r, i) => {
     const color = COLORES_RUTA[i % COLORES_RUTA.length];
     const pts = (r.paradas || []).filter(p => p.lat != null && p.lng != null).map(p => ({ nombre: p.nombre, lat: p.lat, lng: p.lng }));
-    if (esHesperia(r.destino)) pts.push({ lat: HESPERIA.lat, lng: HESPERIA.lng, nombre: HESPERIA.nombre });
+    if (saleDeHesperia(r.turno)) pts.unshift(HESPERIA_SALIDA);
+    else if (esHesperia(r.destino)) pts.push({ lat: HESPERIA.lat, lng: HESPERIA.lng, nombre: HESPERIA.nombre });
     if (pts.length < 2) return;
     const capa = L.layerGroup().addTo(mapaC.mapa);
     trazosC[r.id] = capa;
@@ -3483,15 +3486,17 @@ async function entrarRutaInd(id) {
   const color = COLORES_RUTA[(idx < 0 ? 0 : idx) % COLORES_RUTA.length];
   const paradas = (r.ruta_paradas || []).slice().sort((a, b) => a.orden - b.orden).map(x => ({
     nombre: x.pasajeros?.nombre, zona: x.pasajeros?.zona, direccion: x.pasajeros?.direccion, lat: x.pasajeros?.lat, lng: x.pasajeros?.lng }));
-  const conHesperia = esHesperia(r.destino);
+  const regreso = saleDeHesperia(r.turno);
+  const conHesperia = esHesperia(r.destino) && !regreso;
   const puntos = paradas.filter(p => p.lat != null && p.lng != null);
-  if (conHesperia) puntos.push({ lat: HESPERIA.lat, lng: HESPERIA.lng, nombre: HESPERIA.nombre });
+  if (regreso) puntos.unshift(HESPERIA_SALIDA);
+  else if (conHesperia) puntos.push({ lat: HESPERIA.lat, lng: HESPERIA.lng, nombre: HESPERIA.nombre });
   datosRI = { ruta: r, color, paradas, puntos, conHesperia };
 
   $('ri-titulo').innerHTML = `<span style="background:${color}" class="inline-block w-3 h-3 rounded-full mr-2"></span>${esc(r.nombre)} · ${esc(r.conductores?.nombre || 'Sin chofer')}`;
   $('ri-sub').textContent = `${r.empresas?.nombre || ''} · ${r.turno} · salida ${hora(r.hora_inicio)} · destino ${r.destino || '-'} · ${r.dias || ''}`;
 
-  $('ri-paradas').innerHTML = paradas.map((p, i) => `<li class="px-4 py-3 flex items-center justify-between gap-3">
+  $('ri-paradas').innerHTML = (regreso ? '<li class="px-4 py-3 flex items-center gap-3 bg-slate-950/40"><span class="w-6 h-6 shrink-0 rounded-full bg-emerald-600 text-white text-xs flex items-center justify-center">H</span><div><p class="text-slate-100">Hesperia</p><p class="text-xs text-slate-400">Punto de salida</p></div></li>' : '') + paradas.map((p, i) => `<li class="px-4 py-3 flex items-center justify-between gap-3">
       <div class="flex items-start gap-3"><span class="mt-0.5 w-6 h-6 shrink-0 rounded-full text-white text-xs flex items-center justify-center" style="background:${color}">${i + 1}</span>
         <div><p class="text-slate-100">${esc(p.nombre)}</p><p class="text-xs text-slate-400">${esc(p.direccion)} · ${esc(p.zona)}</p></div></div>
       ${p.lat != null && p.lng != null
@@ -3665,11 +3670,19 @@ function enlaceLlegar(lat, lng) {
 // Parada final de las rutas: el Hesperia (Hotel Hesperia, Av. Salvador Feo La Cruz, Mañongo)
 const HESPERIA = { lat: 10.2340062, lng: -68.0056014, nombre: 'Hesperia (parada final)' };
 const esHesperia = (destino) => !destino || /hesperia/i.test(destino);
+// Las rutas de la tarde son de regreso: salen de Hesperia y terminan en la casa del último pasajero
+const saleDeHesperia = (turno) => turno === 'Tarde';
+const HESPERIA_SALIDA = { lat: HESPERIA.lat, lng: HESPERIA.lng, nombre: 'Hesperia (salida)' };
 
-function enlaceRutaCompleta(paradas, destino) {
+function enlaceRutaCompleta(paradas, destino, turno) {
   const conPunto = paradas.filter(p => p.lat != null && p.lng != null);
   if (!conPunto.length) return null;
   const pt = p => `${Number(p.lat)},${Number(p.lng)}`;
+  if (saleDeHesperia(turno)) {      // regreso: sale de Hesperia, pasa por los pasajeros y termina en el último
+    let u = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(pt(HESPERIA))}&destination=${encodeURIComponent(pt(conPunto[conPunto.length - 1]))}&travelmode=driving`;
+    const mid = conPunto.slice(0, -1).map(pt).join('|');
+    return mid ? u + `&waypoints=${encodeURIComponent(mid)}` : u;
+  }
   const fin = esHesperia(destino) ? encodeURIComponent(pt(HESPERIA))
     : encodeURIComponent(destino + ', Valencia, Carabobo, Venezuela');
   let url = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(pt(conPunto[0]))}&destination=${fin}&travelmode=driving`;
@@ -3748,7 +3761,7 @@ function pintarMiRuta(filasRuta, ejecs) {
   cont.innerHTML = lista.map((paradas, n) => {
     paradas.sort((a, b) => a.orden - b.orden);
     const r = paradas[0];
-    const completa = enlaceRutaCompleta(paradas, r.destino);
+    const completa = enlaceRutaCompleta(paradas, r.destino, r.turno);
     const conPunto = paradas.some(p => p.lat != null && p.lng != null);
     return `<div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
       <div class="px-4 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
@@ -3764,6 +3777,7 @@ function pintarMiRuta(filasRuta, ejecs) {
         <div id="info-ruta-${n}" class="hidden absolute left-3 bottom-3 z-[500] bg-white text-slate-900 rounded-lg shadow-lg px-4 py-2">
           <p class="text-lg font-semibold text-[#188038]" data-t></p><p class="text-xs text-slate-500">hasta el Hesperia</p></div></div>` : ''}
       <ol class="divide-y divide-slate-800">
+        ${saleDeHesperia(r.turno) ? `<li class="px-4 py-3 flex items-center gap-3 bg-slate-950/40"><span class="mt-0.5 w-6 h-6 shrink-0 rounded-full bg-emerald-600 text-white text-xs flex items-center justify-center">H</span><div><p class="text-slate-100">Hesperia</p><p class="text-xs text-slate-400">Punto de salida</p></div></li>` : ''}
         ${paradas.map(p => `<li class="px-4 py-3 flex items-center justify-between gap-3">
           <div class="flex items-start gap-3">
             <span class="mt-0.5 w-6 h-6 shrink-0 rounded-full bg-slate-700 text-xs flex items-center justify-center">${esc(p.orden)}</span>
@@ -3787,7 +3801,8 @@ function pintarMiRuta(filasRuta, ejecs) {
     const pts = paradas.filter(p => p.lat != null && p.lng != null)
       .map(p => ({ lat: p.lat, lng: p.lng, nombre: p.pasajero }));
     if (!pts.length) return;
-    if (esHesperia(paradas[0].destino)) pts.push({ lat: HESPERIA.lat, lng: HESPERIA.lng, nombre: HESPERIA.nombre });
+    if (saleDeHesperia(paradas[0].turno)) pts.unshift(HESPERIA_SALIDA);
+    else if (esHesperia(paradas[0].destino)) pts.push({ lat: HESPERIA.lat, lng: HESPERIA.lng, nombre: HESPERIA.nombre });
     const m = crearMapa('mapa-ruta-' + n);
     botonRutaEnMapa(m.mapa, paradas[0].ruta_id, ejecs);
     m.mapa._autoSeguir = true;   // el conductor ve su mapa siguiéndolo mientras maneja (arrastrar lo suelta)
