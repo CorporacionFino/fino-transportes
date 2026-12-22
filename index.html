@@ -749,11 +749,19 @@
           </div>
           <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
             <div class="px-4 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
-              <h3 class="font-semibold text-white">Tus carros en vivo</h3>
-              <span id="c-vivo-estado" class="text-xs text-slate-400" role="status"></span>
+              <div><h3 class="font-semibold text-white">Tus rutas en vivo</h3>
+                <p class="text-xs text-slate-400">Elige una ruta para ver su chofer, su mapa y sus paradas de hoy, o "Todas las rutas".</p></div>
+              <div class="flex flex-wrap items-center gap-3"><span id="c-vivo-estado" class="text-xs text-slate-400" role="status"></span>
+                <button type="button" onclick="encuadrarMapaC()" class="text-xs bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-lg transition">Centrar mapa</button></div>
             </div>
             <div id="c-leyenda" class="px-4 py-2 flex flex-wrap gap-2 border-b border-slate-800"></div>
+            <div id="c-ruta-ind" class="hidden px-4 py-3">
+              <h3 id="cr-titulo" class="font-semibold text-white"></h3>
+              <p id="cr-sub" class="text-xs text-slate-400"></p>
+              <div id="cr-cards" class="grid grid-cols-2 md:grid-cols-5 gap-3 mt-3"></div>
+            </div>
             <div id="mapa-cliente" class="h-[55vh] min-h-[300px]"></div>
+            <ol id="cr-paradas" class="hidden divide-y divide-slate-800"></ol>
             <ul id="c-lista-vivo" class="divide-y divide-slate-800 text-sm"></ul>
           </div>
         </div>
@@ -2647,6 +2655,7 @@ const SOL_TIPO = { servicio_extra: 'Servicio extra', aviso_pasajero: 'Pasajero n
 let relojExtraC = null;
 let verCarroC = null;   // carro a centrar en el mapa al abrir Inicio
 let clienteCtx = null, mapaC = null, relojC = null, trazosC = {}, marcasC = {}, rutasC = [], empresaC = null, kpiC = {}, primeraC = true, estadoC = {}, estadoCt = 0;
+let rutaSelC = null, filasVivoC = [];   // ruta elegida (null = todas) y últimos carros recibidos
 
 const fechaC = (f) => f ? String(f).split('-').reverse().join('/') : '-';
 const fechaHoraC = (iso) => iso ? new Date(iso).toLocaleString('es-VE', { timeZone: 'America/Caracas', day: '2-digit', month: '2-digit', hour: 'numeric', minute: '2-digit' }) : '';
@@ -2658,7 +2667,7 @@ function salirCliente() {
   clearInterval(relojC); relojC = null;
   clearInterval(relojExtraC); relojExtraC = null;
   if (mapaC) { Object.values(trazosC).forEach(c => mapaC.mapa.removeLayer(c)); Object.values(marcasC).forEach(m => mapaC.mapa.removeLayer(m)); }
-  trazosC = {}; marcasC = {}; primeraC = true; clienteCtx = null; estadoC = {}; estadoCt = 0;
+  trazosC = {}; marcasC = {}; primeraC = true; clienteCtx = null; estadoC = {}; estadoCt = 0; rutaSelC = null; filasVivoC = [];
 }
 
 async function panelCliente(p) {
@@ -2774,6 +2783,7 @@ async function cargarEstadoRutasC() {
   estadoC = {}; (data || []).forEach(x => { estadoC[x.ruta_id] = x; });
   estadoCt = Date.now();
   pintarRutasHoyC();
+  pintarTarjetasRutaC();
 }
 
 function pintarKpisC(nVivo) {
@@ -2819,9 +2829,98 @@ function pintarRutasMapaC() {
     trazosC[r.id] = capa;
     trazarEnCapa(capa, pts, color);
   });
-  $('c-leyenda').innerHTML = rutasC.map((r, i) =>
-    `<span class="inline-flex items-center gap-2 text-sm px-3 py-1 rounded-full border chip-ruta"><span style="background:${COLORES_RUTA[i % COLORES_RUTA.length]}" class="inline-block w-4 h-1.5 rounded"></span>${esc(r.nombre)}</span>`).join('')
-    || '<span class="text-sm text-slate-400">Tu empresa todavía no tiene rutas fijas.</span>';
+  if (rutaSelC && !rutasC.some(r => r.id === rutaSelC)) rutaSelC = null;   // la ruta elegida ya no existe
+  aplicarVistaRutaC();
+}
+
+/* ---------- Rutas individuales del cliente: un botón por ruta, con sus tarjetas, su mapa y sus paradas ---------- */
+const colorRutaC = (id) => COLORES_RUTA[Math.max(0, rutasC.findIndex(r => r.id === id)) % COLORES_RUTA.length];
+
+function pintarBotonesRutaC() {
+  const btn = (id, texto, color) => {
+    const on = rutaSelC === id;
+    return `<button type="button" onclick="elegirRutaC(${id ? `'${esc(id)}'` : 'null'})" aria-pressed="${on}" class="chip-ruta inline-flex items-center gap-2 text-sm px-3 py-1 rounded-full border ${on ? 'chip-on' : ''}">
+      ${color ? `<span style="background:${color}" class="inline-block w-4 h-1.5 rounded"></span>` : ''}${esc(texto)}</button>`;
+  };
+  $('c-leyenda').innerHTML = rutasC.length
+    ? btn(null, 'Todas las rutas') + rutasC.map(r => btn(r.id, r.nombre + ' ' + String(r.turno || '').toLowerCase() + (r.chofer ? ' · ' + r.chofer : ''), colorRutaC(r.id))).join('')
+    : '<span class="text-sm text-slate-400">Tu empresa todavía no tiene rutas fijas.</span>';
+}
+
+function elegirRutaC(id) {
+  rutaSelC = id;
+  mapaC.mapa._soltado = false; seguirCarro(mapaC.mapa, null);
+  aplicarVistaRutaC();
+  pintarVivoC();
+  setTimeout(() => { mapaC.mapa.invalidateSize(); encuadrarMapaC(); }, 350);   // espera la animación en curso: Leaflet ignora un encuadre mientras se mueve
+}
+
+function aplicarVistaRutaC() {
+  pintarBotonesRutaC();
+  Object.entries(trazosC).forEach(([id, capa]) => {
+    if (!rutaSelC || id === rutaSelC) mapaC.mapa.addLayer(capa); else mapaC.mapa.removeLayer(capa);
+  });
+  const r = rutasC.find(x => x.id === rutaSelC);
+  $('c-ruta-ind').classList.toggle('hidden', !r);
+  $('cr-paradas').classList.toggle('hidden', !r);
+  $('c-lista-vivo').classList.toggle('hidden', !!r);
+  if (!r) return;
+  const color = colorRutaC(r.id), regreso = saleDeHesperia(r.turno), conHesperia = !regreso && esHesperia(r.destino);
+  $('cr-titulo').innerHTML = `<span style="background:${color}" class="inline-block w-3 h-3 rounded-full mr-2"></span>${esc(r.nombre)} · ${esc(r.chofer || 'Sin chofer')}`;
+  $('cr-sub').textContent = [r.turno, 'salida ' + hora(r.hora_inicio), regreso ? 'sale de Hesperia' : 'destino ' + (r.destino || '-'), r.dias].filter(Boolean).join(' · ');
+  const paradas = r.paradas || [];
+  const hesperia = (marca, nota) => `<li class="px-4 py-3 flex items-center gap-3 bg-slate-950/40"><span class="w-6 h-6 shrink-0 rounded-full bg-emerald-600 text-white text-xs flex items-center justify-center">${marca}</span>
+      <div><p class="text-slate-100">Hesperia</p><p class="text-xs text-slate-400">${nota}</p></div></li>`;
+  let n = 0;   // solo se numeran los que viajan
+  const items = paradas.map(p => p.ausente
+    ? `<li class="px-4 py-3 flex items-center gap-3 bg-slate-950/40"><span class="w-6 h-6 shrink-0 rounded-full bg-slate-800 text-slate-500 text-xs flex items-center justify-center">–</span>
+        <div><p class="text-slate-500 line-through">${esc(p.nombre)}</p><p class="text-xs text-amber-300">No viaja hoy</p></div></li>`
+    : `<li class="px-4 py-3 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3"><span class="w-6 h-6 shrink-0 rounded-full text-white text-xs flex items-center justify-center" style="background:${color}">${++n}</span><p class="text-slate-100">${esc(p.nombre)}</p></div>
+        ${p.lat != null && p.lng != null
+          ? `<a href="https://www.google.com/maps/search/?api=1&query=${Number(p.lat)},${Number(p.lng)}" target="_blank" rel="noopener" class="text-xs text-blue-400 hover:text-blue-300 whitespace-nowrap">Ver punto</a>`
+          : '<span class="text-xs text-amber-300 whitespace-nowrap">Sin punto</span>'}</li>`).join('');
+  $('cr-paradas').innerHTML = (regreso ? hesperia('H', 'Punto de salida') : '')
+    + (items || '<li class="px-4 py-4 text-slate-400">Sin pasajeros cargados para hoy.</li>')
+    + (conHesperia ? hesperia(n + 1, 'Parada final') : '');
+  pintarTarjetasRutaC();
+}
+
+function pintarTarjetasRutaC() {
+  const r = rutasC.find(x => x.id === rutaSelC);
+  if (!r) return;
+  const e = estadoC[r.id], u = filasVivoC.find(x => x.ruta_id === r.id);
+  const activo = !!u && (Date.now() - new Date(u.actualizado_en).getTime()) / 1000 < SIN_SENAL_S;
+  const enCurso = e?.estado === 'en_curso';
+  const conHesperia = !saleDeHesperia(r.turno) && esHesperia(r.destino);
+  const km = u && conHesperia ? metrosEntre([u.lat, u.lng], [HESPERIA.lat, HESPERIA.lng]) / 1000 : null;
+  const [hoyT, hoyN, hoyC] = {
+    programada: ['Aún no sale', 'sale a las ' + hora(r.hora_inicio), 'text-slate-300'],
+    por_iniciar: ['Por salir', 'aún sin salida registrada', 'text-amber-300'],
+    no_iniciada: ['Sin salida', 'sin salida registrada hoy', 'text-amber-300'],
+    en_curso: ['En curso', 'desde las ' + horaLocal(e?.iniciada_en), 'text-emerald-300'],
+    finalizada: ['Finalizada', horaLocal(e?.iniciada_en) + ' a ' + horaLocal(e?.finalizada_en), 'text-white'],
+    no_opera_hoy: ['No sale hoy', '', 'text-slate-300'],
+  }[e?.estado] || ['-', '', 'text-slate-300'];
+  $('cr-cards').innerHTML =
+    tarjeta('Chofer', r.chofer || 'Sin asignar') +
+    tarjeta('Vehículo', r.placa || '-', r.vehiculo || '') +
+    tarjeta('Hoy', hoyT, hoyN, hoyC) +
+    tarjeta('Señal', activo ? 'En vivo' : u || enCurso ? 'Sin señal' : 'Fuera de ruta', u ? hace(u.actualizado_en) : enCurso ? 'sin ubicación reciente' : 'se ve cuando inicia la ruta',
+      activo ? 'text-emerald-300' : u || enCurso ? 'text-amber-300' : 'text-slate-300') +
+    tarjeta('Al Hesperia', km != null ? km.toFixed(1).replace('.', ',') + ' km' : '-', u?.velocidad_kmh != null ? Math.round(u.velocidad_kmh) + ' km/h' : 'en línea recta');
+}
+
+// Encuadra lo que se está viendo: la ruta elegida o todas, con sus carros
+function encuadrarMapaC() {
+  if (!mapaC) return;
+  const pts = [];
+  rutasC.filter(r => !rutaSelC || r.id === rutaSelC).forEach(r => {
+    (r.paradas || []).forEach(p => { if (p.lat != null && p.lng != null && !(rutaSelC && p.ausente)) pts.push({ lat: p.lat, lng: p.lng }); });
+    if (rutaSelC && (saleDeHesperia(r.turno) || esHesperia(r.destino))) pts.push({ lat: HESPERIA.lat, lng: HESPERIA.lng });
+  });
+  filasVivoC.filter(u => !rutaSelC || u.ruta_id === rutaSelC).forEach(u => pts.push({ lat: u.lat, lng: u.lng }));
+  encuadrar(mapaC, pts);
 }
 
 // Centra el mapa del cliente en un carro (ruta o servicio extra)
@@ -2833,15 +2932,22 @@ function centrarCarroC(id) {
   $('mapa-cliente').scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 // Desde la pestaña Servicio extra: abre Inicio y centra el carro del servicio
-function verServicioEnMapaC(id) { verCarroC = id; mostrarC('c-inicio'); }
+function verServicioEnMapaC(id) { verCarroC = id; rutaSelC = null; mostrarC('c-inicio'); }
 
 async function cargarVivoC() {
   const { data, error } = await db.rpc('cliente_en_vivo');
   if (error) { $('c-vivo-estado').textContent = 'No se pudo leer la ubicación.'; return; }
   if (Date.now() - estadoCt > 30000) cargarEstadoRutasC();   // el estado de las rutas se refresca cada 30 s
-  const filas = data || [];
+  filasVivoC = data || [];
+  pintarVivoC();
+  if (verCarroC) { const id = verCarroC; verCarroC = null; primeraC = false; centrarCarroC(id); }
+  if (primeraC) { primeraC = false; encuadrarMapaC(); }
+}
+
+function pintarVivoC() {
+  const filas = filasVivoC;
   const vistos = new Set();
-  filas.forEach(u => {
+  filas.filter(u => !rutaSelC || u.ruta_id === rutaSelC).forEach(u => {
     vistos.add(u.ruta_id);
     const i = Math.max(0, rutasC.findIndex(r => r.id === u.ruta_id));
     const color = u.tipo === 'servicio_extra' ? '#f59e0b' : COLORES_RUTA[i % COLORES_RUTA.length];   // servicio extra en ámbar
@@ -2857,15 +2963,8 @@ async function cargarVivoC() {
         <a href="https://www.google.com/maps/search/?api=1&query=${Number(u.lat)},${Number(u.lng)}" target="_blank" rel="noopener" class="text-xs text-blue-400 hover:text-blue-300">Abrir en Google Maps</a></div></li>`).join('')
     : '<li class="px-4 py-6 text-center text-slate-400">Ningún carro de tu empresa está en ruta ni en un servicio extra ahora mismo. Aparecen aquí cuando el chofer inicia la ruta o el servicio.</li>';
   $('c-vivo-estado').textContent = filas.length ? `${filas.length} en vivo · se actualiza solo` : 'Sin carros en vivo';
-  if (verCarroC) { const id = verCarroC; verCarroC = null; primeraC = false; centrarCarroC(id); }
   pintarKpisC(filas.length);
-  if (primeraC) {
-    primeraC = false;
-    const pts = [];
-    rutasC.forEach(r => (r.paradas || []).forEach(p => { if (p.lat != null && p.lng != null) pts.push({ lat: p.lat, lng: p.lng }); }));
-    filas.forEach(u => pts.push({ lat: u.lat, lng: u.lng }));
-    encuadrar(mapaC, pts);
-  }
+  pintarTarjetasRutaC();
 }
 
 function tablaViajesC(filas) {
