@@ -2798,10 +2798,10 @@ function cancelarEdicionPuntos() {
 /* --- servicios extra pedidos en la semana (cualquier estado) --- */
 async function cargarExtrasSemana() {
   const desde = inicioSemana();
-  const { data, error } = await db.from('solicitudes')
-    .select('id, fecha, hora, origen, destino, num_pasajeros, pasajeros_nombres, estado, respuesta, soltada_en, soltada_chofer, creado_en, aceptada_chofer, aceptada_placa, servicio_iniciado_en, servicio_finalizado_en, km_recorridos, viaje_id, empresas(nombre), viajes(monto_cobro_usd, monto_pago_conductor_usd)')
+  const [{ data, error }, choferes] = await Promise.all([db.from('solicitudes')
+    .select('id, tipo, fecha, hora, origen, destino, num_pasajeros, pasajeros_nombres, estado, respuesta, soltada_en, soltada_chofer, creado_en, aceptada_por, asignada_en, aceptada_chofer, aceptada_placa, servicio_iniciado_en, servicio_finalizado_en, km_recorridos, viaje_id, empresas(nombre), viajes(monto_cobro_usd, monto_pago_conductor_usd)')
     .eq('tipo', 'servicio_extra').or('fecha.gte.' + desde + ',creado_en.gte.' + desde + 'T00:00:00')
-    .order('fecha', { ascending: false, nullsFirst: false }).order('creado_en', { ascending: false }).limit(200);
+    .order('fecha', { ascending: false, nullsFirst: false }).order('creado_en', { ascending: false }).limit(200), choferesExtra()]);
   const ul = $('vx-lista');
   if (error) { ul.innerHTML = '<li class="py-2 text-rose-400">No se pudo cargar: ' + esc(error.message) + '</li>'; return; }
   const filas = (data || []).filter(s => s.estado !== 'Rechazada' && s.respuesta !== CANCELADA_C);
@@ -2815,7 +2815,7 @@ async function cargarExtrasSemana() {
   ul.innerHTML = filas.map(s => {
     const est = s.servicio_finalizado_en ? chip('Finalizado', 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30')
       : s.servicio_iniciado_en ? chip('En curso', 'bg-sky-500/20 text-sky-300 border-sky-500/30')
-      : s.aceptada_chofer ? chip('Aceptado', 'bg-sky-500/20 text-sky-300 border-sky-500/30')
+      : s.aceptada_chofer ? chip(s.asignada_en ? 'Asignado' : 'Aceptado', 'bg-sky-500/20 text-sky-300 border-sky-500/30')
       : chip('Sin chofer', WARN);
     const precio = s.viaje_id
       ? '<p class="text-emerald-300">' + usd(s.viajes?.monto_cobro_usd) + '</p><p class="text-xs text-slate-400">chofer ' + usd(s.viajes?.monto_pago_conductor_usd) + '</p>'
@@ -2825,7 +2825,7 @@ async function cargarExtrasSemana() {
       + '<p class="text-slate-100">' + esc(s.empresas?.nombre || '') + ' · ' + esc(s.fecha ? fechaC(s.fecha) : 'sin fecha') + (s.hora ? ' ' + esc(hora(s.hora)) : '') + ' · ' + esc(s.origen || '-') + ' → ' + esc(s.destino || '-') + '</p>'
       + '<p class="text-xs text-slate-400">' + (s.aceptada_chofer ? esc(s.aceptada_chofer) + (s.aceptada_placa ? ' (' + esc(s.aceptada_placa) + ')' : '') : 'Nadie lo ha aceptado' + (s.soltada_en ? ' · <span class="text-amber-300">' + esc(s.soltada_chofer || 'El chofer') + ' no puede hacerlo</span>' : ''))
       + (s.num_pasajeros != null ? ' · ' + esc(s.num_pasajeros) + ' pasajeros' + (s.pasajeros_nombres ? ': ' + esc(s.pasajeros_nombres) : '') : '') + (Number(s.km_recorridos) > 0 ? ' · ' + esc(Number(s.km_recorridos).toFixed(1)) + ' km' : '') + '</p></div>'
-      + '<div class="flex items-center gap-3">' + est + '<div class="text-right">' + precio + editar + '</div></div></li>';
+      + '<div class="flex items-center gap-3">' + est + '<div class="text-right">' + precio + editar + '</div></div>' + controlChoferHtml(s, 'sem', choferes) + '</li>';
   }).join('');
 }
 
@@ -3758,7 +3758,7 @@ function aceptacionExtraHtml(s, conEmpresa) {
     ? `<p class="text-sm ${conEmpresa ? 'text-amber-300' : 'text-slate-300'}">${esc(s.soltada_chofer || 'El chofer')} no puede hacerlo (avisó ${esc(cuandoCambio(s.soltada_en))}).</p>` : '';
   if (conEmpresa) {
     return s.aceptada_chofer
-      ? progresoServicioHtml(s) + `<div class="flex flex-wrap items-center gap-2"><p class="text-sm text-emerald-300">Aceptado por ${esc(s.aceptada_chofer)}${s.aceptada_placa ? ' (' + esc(s.aceptada_placa) + ')' : ''}${s.aceptada_en ? ' a las ' + esc(horaLocal(s.aceptada_en)) : ''}</p>${chatBotonHtml(s.id, 'Ver chat', 'Servicio extra · ' + (s.empresas?.nombre || '') + ' · ' + fechaC(s.fecha))}</div>`
+      ? progresoServicioHtml(s) + `<div class="flex flex-wrap items-center gap-2"><p class="text-sm text-emerald-300">${s.asignada_en ? 'Asignado a' : 'Aceptado por'} ${esc(s.aceptada_chofer)}${s.aceptada_placa ? ' (' + esc(s.aceptada_placa) + ')' : ''}${s.aceptada_en ? ' a las ' + esc(horaLocal(s.aceptada_en)) : ''}</p>${chatBotonHtml(s.id, 'Ver chat', 'Servicio extra · ' + (s.empresas?.nombre || '') + ' · ' + fechaC(s.fecha))}</div>`
       : '<p class="text-sm text-slate-400">Sin aceptar</p>' + solto;
   }
   if (s.aceptada_chofer) {
@@ -4071,14 +4071,14 @@ async function cargarSolicitudes() {
     `<button type="button" aria-pressed="${solFiltro === k}" onclick="solFiltro='${k}'; cargarSolicitudes()" class="chip-ruta text-sm px-3 py-1 rounded-full border ${solFiltro === k ? 'chip-on' : ''}">${t}</button>`).join('');
   let q = db.from('solicitudes').select('*, empresas(nombre)').order('creado_en', { ascending: false }).limit(100);
   if (solFiltro === 'Pendiente') q = q.eq('estado', 'Pendiente');
-  const [{ data, error }, emps, cls, tars] = await Promise.all([
+  const [{ data, error }, emps, cls, tars, choferes] = await Promise.all([
     q, db.from('empresas').select('id, nombre').eq('activa', true).order('nombre'),
     db.from('perfiles').select('id, nombre_completo, empresas(nombre)').eq('rol', 'cliente'),
-    db.rpc('admin_tarifas_clientes'),
+    db.rpc('admin_tarifas_clientes'), choferesExtra(),
   ]);
   const tarifaDe = Object.fromEntries((tars.data || []).map(t => [t.perfil_id, t]));
   $('sol-lista').innerHTML = error ? `<li class="py-3 text-rose-400">No se pudo cargar: ${esc(error.message)}</li>`
-    : (data || []).length ? data.map(solicitudConAcciones).join('')
+    : (data || []).length ? data.map(s => solicitudConAcciones(s, 'sol', choferes)).join('')
     : `<li class="py-4 text-slate-400">${solFiltro === 'Pendiente' ? 'No hay solicitudes pendientes.' : 'Todavía no hay solicitudes.'}</li>`;
   if (!error) chatInsignias((data || []).filter(s => s.tipo === 'servicio_extra' && s.aceptada_chofer).map(s => s.id));
   if (!error) pintarRutasDeAvisos();
@@ -4102,8 +4102,70 @@ async function resolverSolicitud(id, estado) {
   if (actual === 'gastos') cargarExtrasEmpresas(); else cargarSolicitudes();
 }
 
+/* ---------- El admin asigna, cambia o quita el chofer de un servicio extra sin iniciar ---------- */
+const eleccionExtra = {}, avisoAsignar = {}, datosAsignar = {};   // por «lista-solicitud»; sobreviven a la recarga
+let asignandoExtra = false;
+
+// Choferes que se pueden asignar; null si no se pudieron cargar (las listas salen sin el control)
+async function choferesExtra() {
+  try {
+    const { data, error } = await db.from('conductores').select('id, nombre, perfil_id').eq('activo', true).not('perfil_id', 'is', null).order('nombre');
+    return error ? null : data || [];
+  } catch (e) { return null; }
+}
+
+// «donde»: sol (Solicitudes), sx (Extras) o sem (semana); así no se repiten los ids
+function controlChoferHtml(s, donde, choferes) {
+  if (!choferes || !puedeCambiarExtraC(s)) return '';
+  const key = donde + '-' + s.id;
+  const actual = !s.aceptada_chofer ? null
+    : choferes.find(c => c.id === s.aceptada_por || c.perfil_id === s.aceptada_por) || choferes.find(c => c.nombre === s.aceptada_chofer)
+      || { id: s.aceptada_por || 'actual', nombre: s.aceptada_chofer };
+  const lista = actual && !choferes.includes(actual) ? [actual, ...choferes] : choferes;
+  const antes = actual ? actual.id : '';
+  const elegido = lista.some(c => c.id === eleccionExtra[key]) || eleccionExtra[key] === '' ? eleccionExtra[key] : antes;
+  datosAsignar[key] = { id: s.id, donde, antes, nombreAntes: actual?.nombre || '', lista };
+  const aviso = avisoAsignar[key] && Date.now() - avisoAsignar[key].t < 60000 ? avisoAsignar[key] : null;
+  return `<div class="w-full flex flex-wrap items-center gap-2 pt-1">
+    <label class="text-xs text-slate-400" for="chof-${esc(key)}">Chofer</label>
+    <select id="chof-${esc(key)}" onchange="elegirChoferExtra('${esc(key)}')" class="flex-1 min-w-[10rem] sm:flex-none min-h-[44px] sm:min-h-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-base sm:text-sm">
+      <option value="">Sin chofer</option>${lista.map(c => `<option value="${esc(c.id)}" ${c.id === elegido ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}</select>
+    <button type="button" id="chof-btn-${esc(key)}" onclick="asignarExtra('${esc(key)}')" ${elegido === antes ? 'disabled' : ''} class="min-h-[44px] sm:min-h-0 text-sm bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white px-4 py-1.5 rounded-lg transition">${actual ? 'Cambiar chofer' : 'Asignar'}</button>
+    <p id="chof-msg-${esc(key)}" role="status" class="w-full text-sm ${aviso?.bien ? 'text-emerald-300' : 'text-rose-300'}">${aviso ? esc(aviso.texto) : ''}</p></div>`;
+}
+
+function elegirChoferExtra(key) {
+  const v = $('chof-' + key).value;
+  eleccionExtra[key] = v;
+  delete avisoAsignar[key];
+  $('chof-msg-' + key).textContent = '';
+  $('chof-btn-' + key).disabled = v === datosAsignar[key].antes;
+}
+
+async function asignarExtra(key) {
+  const d = datosAsignar[key], sel = $('chof-' + key), btn = $('chof-btn-' + key);
+  if (!d || asignandoExtra || sel.value === d.antes) return;
+  const id = sel.value, nuevo = d.lista.find(c => c.id === id)?.nombre;
+  if (d.nombreAntes && !confirm(id ? '¿Cambiar a ' + d.nombreAntes + ' por ' + nuevo + '?'
+    : '¿Quitar a ' + d.nombreAntes + '? El servicio quedará libre para que otro chofer lo acepte.')) return;
+  asignandoExtra = true; btn.disabled = true; sel.disabled = true;
+  let texto = id ? 'Asignado a ' + nuevo + '. Ya le sale en su panel; si no tiene los avisos activados, escríbele.' : 'Quedó libre: ' + d.nombreAntes + ' ya no lo tiene asignado.', bien = true;
+  try {
+    const { error } = await db.rpc('admin_asignar_extra', { p_id: d.id, p_conductor: id || null });
+    if (error) { bien = false; texto = 'No se pudo asignar: ' + error.message; }
+  } catch (e) { bien = false; texto = 'No se pudo asignar.'; }
+  if (bien) delete eleccionExtra[key];
+  avisoAsignar[key] = { texto, bien, t: Date.now() };
+  try {
+    await ({ sol: cargarSolicitudes, sx: cargarExtrasEmpresas, sem: cargarExtrasSemana })[d.donde]();
+  } finally {
+    asignandoExtra = false; btn.disabled = false; sel.disabled = false;
+    if (!$('chof-msg-' + key)) alert(texto);   // la tarjeta salió de la lista: que el aviso no se pierda
+  }
+}
+
 // Una solicitud con sus botones de respuesta (si sigue pendiente)
-function solicitudConAcciones(s) {
+function solicitudConAcciones(s, donde, choferes) {
   const acciones = s.estado !== 'Pendiente' || s.respuesta === CANCELADA_C ? '' : `<div class="flex flex-wrap items-center gap-2 pt-1">
     <label class="sr-only" for="sol-r-${esc(s.id)}">Respuesta para la empresa</label>
     <input id="sol-r-${esc(s.id)}" type="text" maxlength="1000" placeholder="Respuesta para la empresa (opcional)" class="flex-1 min-w-full sm:min-w-[12rem] bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm" />
@@ -4111,7 +4173,7 @@ function solicitudConAcciones(s) {
       ? `<button type="button" onclick="resolverSolicitud('${esc(s.id)}','Aprobada')" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg transition">Aprobar</button>
          <button type="button" onclick="resolverSolicitud('${esc(s.id)}','Rechazada')" class="text-xs bg-rose-600 hover:bg-rose-500 text-white px-3 py-1.5 rounded-lg transition">Rechazar</button>`
       : `<button type="button" onclick="resolverSolicitud('${esc(s.id)}','Atendida')" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg transition">Marcar atendida</button>`}</div>`;
-  return itemSolicitud(s, true).replace(/<\/li>$/, acciones + '</li>');
+  return itemSolicitud(s, true).replace(/<\/li>$/, () => controlChoferHtml(s, donde, choferes) + acciones + '</li>');
 }
 
 /* ---------- Pestaña Extras: servicios extra finalizados, para ponerles el precio ---------- */
@@ -4255,12 +4317,12 @@ async function cargarExtrasEmpresas() {
   let q = db.from('solicitudes').select('*, empresas(nombre)').eq('tipo', 'servicio_extra')
     .order('fecha', { ascending: sxFiltro === 'proximos', nullsFirst: false }).order('creado_en', { ascending: false }).limit(100);
   if (sxFiltro === 'proximos') q = q.or(`estado.eq.Pendiente,fecha.gte.${hoy()}`).neq('estado', 'Rechazada');
-  const res = await q, error = res.error;
+  const [res, choferes] = await Promise.all([q, choferesExtra()]), error = res.error;
   if (actual !== 'gastos') return;                 // cambió de pestaña mientras cargaba
   // los cancelados por la empresa solo salen en «Todos»
   const data = (res.data || []).filter(s => sxFiltro === 'todos' || s.respuesta !== CANCELADA_C);
   $('sx-lista').innerHTML = error ? `<li class="py-3 text-rose-400">No se pudo cargar: ${esc(error.message)}</li>`
-    : (data || []).length ? liPorEmpresa('pedidos-' + sxFiltro, data, solicitudConAcciones, sxFiltro === 'proximos', fs => {
+    : (data || []).length ? liPorEmpresa('pedidos-' + sxFiltro, data, s => solicitudConAcciones(s, 'sx', choferes), sxFiltro === 'proximos', fs => {
         const p = fs.filter(x => x.estado === 'Pendiente' && x.respuesta !== CANCELADA_C).length;
         return p ? `<span class="text-amber-300">${p} sin responder</span>` : '';
       })
@@ -5807,7 +5869,7 @@ async function cargarExtras() {
       const estadoAcept = !s.aceptada_chofer
         ? `<button type="button" data-aceptar-extra="${esc(s.id)}" class="text-sm bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-1.5 rounded-lg transition">Aceptar servicio</button>`
         : s.aceptada_por_mi
-          ? `<p class="text-sm"><span class="text-xs px-2 py-0.5 rounded-full border ${OK}">Lo aceptaste tú</span> <span class="text-xs text-slate-400">a las ${esc(horaLocal(s.aceptada_en))}</span></p>`
+          ? `<p class="text-sm"><span class="text-xs px-2 py-0.5 rounded-full border ${OK}">${s.asignada_en ? 'Te lo asignó Fino Transportes' : 'Lo aceptaste tú'}</span> <span class="text-xs text-slate-400">a las ${esc(horaLocal(s.aceptada_en))}</span></p>`
           : `<p class="text-sm text-slate-400">Aceptado por ${esc(s.aceptada_chofer)}</p>`;
       const servicio = !s.aceptada_por_mi ? ''
         : !s.servicio_iniciado_en
