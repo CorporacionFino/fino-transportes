@@ -2799,7 +2799,7 @@ function cancelarEdicionPuntos() {
 async function cargarExtrasSemana() {
   const desde = inicioSemana();
   const { data, error } = await db.from('solicitudes')
-    .select('id, fecha, hora, origen, destino, num_pasajeros, pasajeros_nombres, estado, respuesta, creado_en, aceptada_chofer, aceptada_placa, servicio_iniciado_en, servicio_finalizado_en, km_recorridos, viaje_id, empresas(nombre), viajes(monto_cobro_usd, monto_pago_conductor_usd)')
+    .select('id, fecha, hora, origen, destino, num_pasajeros, pasajeros_nombres, estado, respuesta, soltada_en, soltada_chofer, creado_en, aceptada_chofer, aceptada_placa, servicio_iniciado_en, servicio_finalizado_en, km_recorridos, viaje_id, empresas(nombre), viajes(monto_cobro_usd, monto_pago_conductor_usd)')
     .eq('tipo', 'servicio_extra').or('fecha.gte.' + desde + ',creado_en.gte.' + desde + 'T00:00:00')
     .order('fecha', { ascending: false, nullsFirst: false }).order('creado_en', { ascending: false }).limit(200);
   const ul = $('vx-lista');
@@ -2823,7 +2823,7 @@ async function cargarExtrasSemana() {
     const editar = s.servicio_finalizado_en ? precioInlineHtml(s.id, s.viaje_id ? s.viajes?.monto_cobro_usd : null) : '';
     return '<li class="py-2 flex flex-wrap items-center justify-between gap-2"><div>'
       + '<p class="text-slate-100">' + esc(s.empresas?.nombre || '') + ' · ' + esc(s.fecha ? fechaC(s.fecha) : 'sin fecha') + (s.hora ? ' ' + esc(hora(s.hora)) : '') + ' · ' + esc(s.origen || '-') + ' → ' + esc(s.destino || '-') + '</p>'
-      + '<p class="text-xs text-slate-400">' + (s.aceptada_chofer ? esc(s.aceptada_chofer) + (s.aceptada_placa ? ' (' + esc(s.aceptada_placa) + ')' : '') : 'Nadie lo ha aceptado')
+      + '<p class="text-xs text-slate-400">' + (s.aceptada_chofer ? esc(s.aceptada_chofer) + (s.aceptada_placa ? ' (' + esc(s.aceptada_placa) + ')' : '') : 'Nadie lo ha aceptado' + (s.soltada_en ? ' · <span class="text-amber-300">' + esc(s.soltada_chofer || 'El chofer') + ' no puede hacerlo</span>' : ''))
       + (s.num_pasajeros != null ? ' · ' + esc(s.num_pasajeros) + ' pasajeros' + (s.pasajeros_nombres ? ': ' + esc(s.pasajeros_nombres) : '') : '') + (Number(s.km_recorridos) > 0 ? ' · ' + esc(Number(s.km_recorridos).toFixed(1)) + ' km' : '') + '</p></div>'
       + '<div class="flex items-center gap-3">' + est + '<div class="text-right">' + precio + editar + '</div></div></li>';
   }).join('');
@@ -3754,10 +3754,12 @@ function progresoServicioHtml(s) {
 
 function aceptacionExtraHtml(s, conEmpresa) {
   if (s.tipo !== 'servicio_extra' || s.respuesta === CANCELADA_C) return '';
+  const solto = s.soltada_en && !s.aceptada_chofer
+    ? `<p class="text-sm ${conEmpresa ? 'text-amber-300' : 'text-slate-300'}">${esc(s.soltada_chofer || 'El chofer')} no puede hacerlo (avisó ${esc(cuandoCambio(s.soltada_en))}).</p>` : '';
   if (conEmpresa) {
     return s.aceptada_chofer
       ? progresoServicioHtml(s) + `<div class="flex flex-wrap items-center gap-2"><p class="text-sm text-emerald-300">Aceptado por ${esc(s.aceptada_chofer)}${s.aceptada_placa ? ' (' + esc(s.aceptada_placa) + ')' : ''}${s.aceptada_en ? ' a las ' + esc(horaLocal(s.aceptada_en)) : ''}</p>${chatBotonHtml(s.id, 'Ver chat', 'Servicio extra · ' + (s.empresas?.nombre || '') + ' · ' + fechaC(s.fecha))}</div>`
-      : '<p class="text-sm text-slate-400">Sin aceptar</p>';
+      : '<p class="text-sm text-slate-400">Sin aceptar</p>' + solto;
   }
   if (s.aceptada_chofer) {
     const tel = String(s.aceptada_telefono || '').replace(/[^\d+]/g, '');
@@ -3770,7 +3772,7 @@ function aceptacionExtraHtml(s, conEmpresa) {
       + `<div class="pt-1">${chatBotonHtml(s.id, 'Chat con el chofer', 'Servicio extra · ' + (s.aceptada_chofer || '') + ' · ' + fechaC(s.fecha))}</div>`;
   }
   return (s.estado === 'Pendiente' || s.estado === 'Aprobada')
-    ? '<p class="text-sm text-slate-400">Esperando que un chofer lo acepte</p>' : '';
+    ? '<p class="text-sm text-slate-400">Esperando que un chofer lo acepte</p>' + solto : '';
 }
 
 async function cargarSolicitudesC(tipos, ulId) {
@@ -5620,6 +5622,8 @@ function iniciarExtras(uid) {
     $('extra-lista').addEventListener('click', (ev) => {
       const b = ev.target.closest('[data-aceptar-extra]');
       if (b) aceptarExtra(b);
+      const q = ev.target.closest('[data-soltar-extra]');
+      if (q) soltarExtra(q);
       const i = ev.target.closest('[data-iniciar-extra]');
       if (i) servicioExtraIniciarFinalizar(i, true);
       const f = ev.target.closest('[data-finalizar-extra]');
@@ -5629,14 +5633,20 @@ function iniciarExtras(uid) {
   cargarExtras();
 }
 
+let extraOcupado = false;   // aceptar, iniciar, finalizar o soltar en marcha: no se cruzan
+
 // Iniciar / finalizar un servicio extra aceptado: enciende y apaga la ubicación, igual que las rutas
 async function servicioExtraIniciarFinalizar(btn, iniciar) {
   const id = btn.dataset.iniciarExtra || btn.dataset.finalizarExtra;
+  if (extraOcupado) return;
   if (!confirm(iniciar
     ? '¿Iniciar el servicio? Se encenderá tu ubicación en vivo hasta que lo finalices.'
     : '¿Finalizar el servicio? Se guardará la hora de llegada y se apagará tu ubicación.')) return;
   btn.disabled = true;
-  const { error } = await db.rpc(iniciar ? 'iniciar_servicio_extra' : 'finalizar_servicio_extra', { p_id: id });
+  extraOcupado = true;
+  let error;
+  try { ({ error } = await db.rpc(iniciar ? 'iniciar_servicio_extra' : 'finalizar_servicio_extra', { p_id: id })); }
+  finally { extraOcupado = false; }
   if (error) { alert(error.message); btn.disabled = false; return; }
   extraEnCurso = iniciar ? id : null;
   await gestionarGPS();
@@ -5647,14 +5657,34 @@ async function servicioExtraIniciarFinalizar(btn, iniciar) {
 
 async function aceptarExtra(btn) {
   const id = btn.dataset.aceptarExtra;
-  if (!id || btn.disabled) return;
+  if (!id || btn.disabled || extraOcupado) return;
   if (!confirm('¿Aceptas este servicio extra? La empresa verá tu nombre, placa y teléfono.')) return;
   btn.disabled = true;
+  extraOcupado = true;
   let msg = '';
   try {
     const { error } = await db.rpc('aceptar_servicio_extra', { p_id: id });
     if (error) msg = error.message || 'No se pudo aceptar el servicio.';
   } catch (e) { msg = 'No se pudo aceptar el servicio.'; }
+  try { await recargarExtrasConAviso(msg); } finally { extraOcupado = false; }
+}
+
+// El chofer suelta un servicio que aceptó y no ha iniciado: queda libre para otro
+async function soltarExtra(btn) {
+  const { soltarExtra: id, empresa, hora: h } = btn.dataset;
+  if (!id || btn.disabled || extraOcupado) return;
+  if (!confirm('¿Soltar este servicio de ' + empresa + (h ? ' a las ' + hora(h) : '') + '? Quedará libre para otro chofer.')) return;
+  btn.disabled = true;
+  extraOcupado = true;
+  let msg = 'Soltaste el servicio. Quedó libre para otro chofer.';
+  try {
+    const { error } = await db.rpc('soltar_servicio_extra', { p_id: id });
+    if (error) msg = error.message || 'No se pudo soltar el servicio.';
+  } catch (e) { msg = 'No se pudo soltar el servicio.'; }
+  try { await recargarExtrasConAviso(msg); } finally { extraOcupado = false; }
+}
+
+async function recargarExtrasConAviso(msg) {
   // si una carga estaba en curso, espera a que termine para no perder la recarga
   for (let i = 0; i < 20 && extraCargando; i++) await new Promise(r => setTimeout(r, 150));
   await cargarExtras();
@@ -5781,7 +5811,7 @@ async function cargarExtras() {
           : `<p class="text-sm text-slate-400">Aceptado por ${esc(s.aceptada_chofer)}</p>`;
       const servicio = !s.aceptada_por_mi ? ''
         : !s.servicio_iniciado_en
-          ? `<button type="button" data-iniciar-extra="${esc(s.id)}" class="text-sm bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white px-4 py-1.5 rounded-lg transition">Iniciar servicio</button>`
+          ? `<button type="button" data-iniciar-extra="${esc(s.id)}" class="text-sm bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white px-4 py-1.5 rounded-lg transition">Iniciar servicio</button><button type="button" data-soltar-extra="${esc(s.id)}" data-empresa="${esc(s.empresa || '')}" data-hora="${esc(s.hora || '')}" class="ml-auto min-h-[44px] sm:min-h-0 px-2 text-xs text-rose-300 hover:text-rose-200 underline">No puedo hacerlo</button>`
         : !s.servicio_finalizado_en
           ? `<span class="text-sm text-emerald-300">En curso desde las ${esc(horaLocal(s.servicio_iniciado_en))}</span>
              <button type="button" data-finalizar-extra="${esc(s.id)}" class="text-sm bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white px-4 py-1.5 rounded-lg transition">Finalizar servicio</button>`
