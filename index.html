@@ -464,7 +464,7 @@
         <div id="p-tarde" class="hidden bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
           <div class="px-4 py-3 border-b border-slate-800">
             <h3 class="font-semibold text-white">Montar la ruta de la tarde</h3>
-            <p class="text-xs text-slate-400">Elige una ruta o crea una nueva, pon el chofer y arma la lista de pasajeros. Puede ser para un solo día o para todos.</p>
+            <p class="text-xs text-slate-400">Elige una ruta o crea una nueva, pon el chofer y arma la lista de pasajeros. Puede ser para un solo día o para todos. Al guardar, el chofer recibe un aviso con sus pasajeros.</p>
           </div>
           <div id="tarde-cuerpo" class="p-4 space-y-4"></div>
         </div>
@@ -1582,7 +1582,7 @@ async function grGuardar(btn) {
     : await db.rpc('admin_guardar_paradas_fijas', { p_ruta_id: gr.rutaId, p_ids: gr.sel });
   btn.disabled = false;
   if (error) { alert('No se pudo guardar: ' + error.message); return; }
-  alert('Pasajeros guardados.');
+  alert('Pasajeros guardados.' + await textoAvisoTarde(gr.rutaId));
   await cargarRutas();
 }
 
@@ -1751,6 +1751,14 @@ function pintarListasTarde() {
   $('rt-disp').innerHTML = libres.length ? libres.map(p => `<li><button type="button" onclick="rtAgregar('${esc(p.id)}')" class="w-full text-left px-3 py-2 text-sm hover:bg-slate-800/60 flex justify-between gap-2"><span class="text-slate-100">${esc(p.nombre)}${en[p.id] ? ' <span class="text-xs text-sky-300">va en ' + esc(en[p.id]) + ' tarde</span>' : ''}${noViaja(p.id)}</span><span class="text-xs text-slate-500">${esc(p.zona || '')} +</span></button></li>`).join('') : '<li class="px-3 py-3 text-sm text-slate-500">No quedan pasajeros por agregar.</li>';
 }
 
+// Qué se le avisó al chofer con lo que se acaba de guardar (el aviso lo manda el servidor)
+async function textoAvisoTarde(rutaId) {
+  const { data, error } = await db.rpc('admin_aviso_tarde_reciente', { p_ruta_id: rutaId });
+  if (error || !data?.length) return '';
+  return '\n\n' + data.map(a => a.con_avisos ? `Aviso enviado a ${a.chofer}: ${a.titulo}. ${a.cuerpo}.`
+    : `${a.chofer} no tiene activadas las notificaciones: avísale tú. ${a.titulo}. ${a.cuerpo}.`).join('\n\n');
+}
+
 async function rtGuardar(btn) {
   if (rtNueva() && !rt.nombre.trim()) { alert('Ponle un nombre a la ruta.'); return; }
   if (!rt.hora) { alert('Falta la hora de salida.'); return; }
@@ -1762,7 +1770,7 @@ async function rtGuardar(btn) {
   btn.disabled = false;
   if (error) { alert('No se pudo guardar: ' + error.message); return; }
   rt.cambios = false;
-  alert(nueva ? 'Ruta de la tarde creada.' : 'Ruta de la tarde guardada.');
+  alert((nueva ? 'Ruta de la tarde creada.' : 'Ruta de la tarde guardada.') + (rt.chofer ? '' : ' Todavía no tiene chofer.') + await textoAvisoTarde(data));
   await cargarTarde(data);
 }
 
@@ -1772,6 +1780,7 @@ async function rtVolver(btn) {
   const { error } = await db.rpc('admin_guardar_paradas_dia', { p_ruta_id: rt.id, p_fecha: rt.fecha, p_ids: [] });
   btn.disabled = false;
   if (error) { alert('No se pudo: ' + error.message); return; }
+  alert('Ese día vuelve a usar la lista de todos los días.' + await textoAvisoTarde(rt.id));
   await cargarTarde(rt.id);
 }
 
