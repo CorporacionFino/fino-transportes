@@ -337,7 +337,12 @@
 
         <!-- Inicio -->
         <div id="p-inicio" class="space-y-6">
-          <div id="alerta-solicitudes" class="hidden"></div>
+          <section class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden" aria-labelledby="pr-titulo">
+            <div class="px-4 py-3 border-b border-slate-800">
+              <h3 id="pr-titulo" class="font-semibold text-white">Por resolver <span id="pr-cuenta" class="text-xs font-normal text-slate-400"></span></h3>
+            </div>
+            <ul id="pr-lista" class="divide-y divide-slate-800"><li class="px-4 py-4 text-slate-400">Cargando…</li></ul>
+          </section>
           <section class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden" aria-labelledby="rh-titulo">
             <div class="px-4 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
               <h3 id="rh-titulo" class="font-semibold text-white">Rutas de hoy <span id="rh-fecha" class="text-xs font-normal text-slate-400"></span></h3>
@@ -345,7 +350,7 @@
             </div>
             <ul id="rh-lista" class="divide-y divide-slate-800"><li class="px-4 py-4 text-slate-400">Cargando…</li></ul>
           </section>
-          <section id="ss-bloque" class="hidden bg-slate-900 border border-slate-800 rounded-xl overflow-hidden" aria-labelledby="ss-titulo">
+          <section id="ss-bloque" style="scroll-margin-top:6rem" class="hidden bg-slate-900 border border-slate-800 rounded-xl overflow-hidden" aria-labelledby="ss-titulo">
             <div class="px-4 py-3 border-b border-slate-800">
               <h3 id="ss-titulo" class="font-semibold text-white">Rutas sin salida registrada <span class="text-xs font-normal text-slate-400">· últimos 7 días</span></h3>
               <p class="text-xs text-slate-400 mt-1">Si el chofer sí hizo la ruta, regístrala aquí: se crea el viaje y queda como hecha. No cambia lo que cobra, porque va en su base. Si fue feriado o no hubo servicio, déjala.</p>
@@ -1346,7 +1351,53 @@ async function registrarSinSalida(rutaId, fecha, btn) {
   btn.disabled = true;
   const { error } = await db.rpc('admin_registrar_ruta', { p_ruta_id: rutaId, p_fecha: fecha });
   if (error) { btn.disabled = false; alert('No se pudo registrar: ' + error.message); return; }
-  cargarRutasSinSalida(); cargarRutasHoyAdmin();
+  cargarRutasSinSalida(); cargarRutasHoyAdmin(); cargarPorResolver();
+}
+
+/* ---------- Inicio: lo que necesita que el admin haga algo ---------- */
+const KM_DUDOSO = 20000;   // ningún cambio de aceite queda tan lejos ni tan vencido: suele ser un dato mal cargado
+const kmDudoso = x => x.proximo_cambio_aceite_km != null && x.kilometraje_actual != null && Math.abs(x.proximo_cambio_aceite_km - x.kilometraje_actual) > KM_DUDOSO;
+const RUTA_CORTA_MIN = 3;   // una ruta real no dura menos de 3 minutos
+let prTurno = 0;
+async function cargarPorResolver() {
+  if (!$('pr-lista')) return;
+  const turno = ++prTurno;
+  const hace6 = new Date(hoy() + 'T00:00:00Z'); hace6.setUTCDate(hace6.getUTCDate() - 6);
+  const [sol, sp, ru, ss, fa, ej, ve] = await Promise.all([
+    // los servicios ya terminados se cuentan en "sin precio", no dos veces
+    db.from('solicitudes').select('id', { count: 'exact', head: true }).eq('estado', 'Pendiente').is('servicio_finalizado_en', null),
+    db.from('solicitudes').select('id', { count: 'exact', head: true }).eq('tipo', 'servicio_extra').not('servicio_finalizado_en', 'is', null).is('viaje_id', null),
+    db.from('rutas').select('nombre, turno, empresas(nombre)').eq('activa', true).is('conductor_id', null).order('nombre'),
+    db.rpc('admin_rutas_sin_salida'),
+    db.from('facturas_conductores').select('neto_usd').eq('pagada', false).lt('hasta', hoy()),
+    db.from('ruta_ejecuciones').select('fecha, iniciada_en, finalizada_en, rutas(nombre, turno), conductores(nombre)').gte('fecha', hace6.toISOString().slice(0, 10)).not('finalizada_en', 'is', null).order('fecha', { ascending: false }),
+    db.from('vehiculos').select('placa, marca_modelo, kilometraje_actual, proximo_cambio_aceite_km').eq('activo', true),
+  ]);
+  if (turno !== prTurno) return;   // ya hay una carga más nueva
+  const pl = (n, uno, varios) => n + ' ' + (n === 1 ? uno : varios);
+  const km = n => Number(n).toLocaleString('es-VE') + ' km';
+  const nomRuta = r => (r?.nombre || 'Ruta') + ' ' + (r?.turno || '').toLowerCase();
+  const items = [];   // [título, detalle, texto del botón, acción]
+  const nSS = (ss.data || []).length;
+  if (sol.count) items.push([pl(sol.count, 'solicitud de las empresas sin responder', 'solicitudes de las empresas sin responder'), 'Servicios extra, avisos y reportes.', 'Responder', "mostrar('solicitudes')"]);
+  if (ru.data?.length) items.push([pl(ru.data.length, 'ruta sin chofer', 'rutas sin chofer'), ru.data.map(r => (r.empresas?.nombre ? r.empresas.nombre + ' · ' : '') + nomRuta(r)).join(', '), 'Asignar chofer', "mostrar('rutas')"]);
+  if (sp.count) items.push([pl(sp.count, 'servicio extra terminado sin precio', 'servicios extra terminados sin precio'), 'Sin precio no entran en el cobro ni en el margen.', 'Poner precio', "spFiltro='sin'; mostrar('gastos')"]);
+  if (nSS) items.push([pl(nSS, 'ruta sin salida registrada', 'rutas sin salida registrada'), 'De los últimos 7 días. Si se hizo, regístrala.', 'Ver cuáles', "$('ss-bloque').scrollIntoView({ block: 'start' })"]);
+  if (fa.data?.length) items.push([pl(fa.data.length, 'factura de chofer vencida sin pagar', 'facturas de chofer vencidas sin pagar'), 'De quincenas que ya cerraron: ' + usd(fa.data.reduce((s, x) => s + Number(x.neto_usd || 0), 0)) + '.', 'Ver facturas', "mostrar('adelantos')"]);
+  const raros = (ve.data || []).filter(kmDudoso);
+  if (raros.length) items.push([pl(raros.length, 'carro con el kilometraje por revisar', 'carros con el kilometraje por revisar'), raros.map(x => x.marca_modelo + ' (' + x.placa + '): tiene ' + km(x.kilometraje_actual) + ', próximo aceite ' + km(x.proximo_cambio_aceite_km)).join(' · '), 'Corregir', "mostrar('vehiculos')"]);
+  // solo informa: no hay nada que tocar en el panel, se habla con el chofer
+  (ej.data || []).forEach(e => {
+    const s = Math.round((new Date(e.finalizada_en) - new Date(e.iniciada_en)) / 1000);
+    if (s < RUTA_CORTA_MIN * 60) items.push([nomRuta(e.rutas) + ' duró ' + (s < 60 ? pl(s, 'segundo', 'segundos') : pl(Math.floor(s / 60), 'minuto', 'minutos')) + ' el ' + fechaC(e.fecha), (e.conductores?.nombre || 'El chofer') + ' la inició y la finalizó casi seguido. Recuérdale finalizarla al llegar.', '', '']);
+  });
+  const fallo = [sol, sp, ru, ss, fa, ej, ve].some(q => q.error);
+  $('pr-cuenta').textContent = items.length ? '· ' + items.length : '';
+  $('pr-lista').innerHTML = items.map(([t, d, b, acc]) => `<li class="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+      <div class="min-w-0 flex-1" style="min-width:14rem"><p class="${b ? 'text-amber-300 font-semibold' : 'text-slate-100'}">${esc(t)}</p><p class="text-xs text-slate-400">${esc(d)}</p></div>
+      ${b ? `<button type="button" onclick="${acc}" class="text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition">${b}</button>` : ''}</li>`).join('')
+    + (fallo ? '<li class="px-4 py-3 text-rose-400">No se pudo revisar todo. Puede faltar algo en esta lista; recarga la página.</li>'
+      : items.length ? '' : '<li class="px-4 py-4 text-slate-400">Nada pendiente.</li>');
 }
 
 async function cargarRutasHoyAdmin() {
@@ -1372,62 +1423,46 @@ async function cargarInicio() {
   cargarRutasHoyAdmin();   // sin await: no frena las tarjetas
   cargarRutasSinSalida();
   clearInterval(relojRutasHoy);
-  relojRutasHoy = setInterval(() => { if (actual === 'inicio' && !document.hidden && !$('vista-admin').classList.contains('hidden')) { cargarRutasHoyAdmin(); cargarRutasSinSalida(); } }, 60000);
-  pintarAlertaSolicitudes();
+  relojRutasHoy = setInterval(() => { if (actual === 'inicio' && !document.hidden && !$('vista-admin').classList.contains('hidden')) { cargarRutasHoyAdmin(); cargarRutasSinSalida(); cargarPorResolver(); } }, 60000);
+  cargarPorResolver();
   const desde = inicioSemana();
   // Semana anterior, hasta el mismo día de la semana, para comparar lo mismo con lo mismo
   const diasT = ((new Date(hoy() + 'T00:00:00Z').getUTCDay() + 6) % 7);
   const mover = (f, n) => { const d = new Date(f + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
   const desdeAnt = mover(desde, -7), hastaAnt = mover(desde, -7 + diasT);
-  const [v, g, a, veh, emps, chs, vAnt, gAnt, sinPrecioQ] = await Promise.all([
-    db.from('viajes').select('monto_cobro_usd, monto_pago_conductor_usd, estado, es_viaje_extra, empresas(nombre)').gte('fecha', desde),
-    db.from('gastos_flota').select('monto_usd').gte('fecha', desde),
-    db.from('facturas_conductores').select('neto_usd, extras_usd, desde').eq('pagada', false),
-    db.from('vehiculos').select('placa, marca_modelo, kilometraje_actual, proximo_cambio_aceite_km').eq('activo', true),
-    db.from('empresas').select('nombre, tarifa_base_mensual_usd').eq('activa', true),
-    db.from('conductores').select('base_botinfy_usd').eq('activo', true),
-    db.from('viajes').select('monto_cobro_usd, monto_pago_conductor_usd, estado, es_viaje_extra, empresas(nombre)').gte('fecha', desdeAnt).lte('fecha', hastaAnt),
-    db.from('gastos_flota').select('monto_usd').gte('fecha', desdeAnt).lte('fecha', hastaAnt),
-    db.from('solicitudes').select('id', { count: 'exact', head: true }).eq('tipo', 'servicio_extra').not('servicio_finalizado_en', 'is', null).is('viaje_id', null),
-  ]);
-  const viajes = (v.data || []).filter(x => x.estado !== 'Cancelado');
-  // Las bases son mensuales: se prorratean por los días de la semana transcurridos (sobre 30), igual que las facturas.
-  const dias = ((new Date(hoy() + 'T00:00:00Z').getUTCDay() + 6) % 7) + 1;
-  const suma = (filas, k) => (filas || []).reduce((s, x) => s + Number(x[k] || 0), 0);
-  const baseCobro = suma(emps.data, 'tarifa_base_mensual_usd') * dias / 30;
-  const baseChof = suma(chs.data, 'base_botinfy_usd') * dias / 30;
-  // Al chofer solo se le paga por viaje lo extra (Evolve o viaje extra); lo demás lo cubre su base.
-  const esExtra = x => x.es_viaje_extra || /evolve/i.test(x.empresas?.nombre || '');
-  const cobro = suma(viajes, 'monto_cobro_usd') + baseCobro;
-  const pago = suma(viajes.filter(esExtra), 'monto_pago_conductor_usd') + baseChof;
-  const gastos = (g.data || []).reduce((s, x) => s + Number(x.monto_usd), 0);
-  const adel = (a.data || []).reduce((s, x) => s + Number(x.neto_usd), 0);   // facturas guardadas sin pagar
-  const margen = cobro - pago - gastos;
-  // Servicios extra: por quincena (1–15 y 16–fin de mes), no por semana
+  // Quincena: 1–15 y 16–fin de mes
   const [qa, qm] = hoy().split('-'), qd = Number(hoy().slice(8, 10));
   const qDesde = qa + '-' + qm + '-' + (qd <= 15 ? '01' : '16');
   const qHasta = qd <= 15 ? qa + '-' + qm + '-15' : new Date(Date.UTC(Number(qa), Number(qm), 0)).toISOString().slice(0, 10);
-  const { data: extQ } = await db.from('viajes').select('monto_cobro_usd, monto_pago_conductor_usd').eq('es_viaje_extra', true).neq('estado', 'Cancelado').gte('fecha', qDesde).lte('fecha', qHasta);
+  const [v, vAnt, vq, g, a, veh, emps, chs, sinPrecioQ] = await Promise.all([
+    db.from('viajes').select('estado, es_viaje_extra, empresas(nombre)').gte('fecha', desde),
+    db.from('viajes').select('estado, es_viaje_extra, empresas(nombre)').gte('fecha', desdeAnt).lte('fecha', hastaAnt),
+    db.from('viajes').select('monto_cobro_usd, monto_pago_conductor_usd, es_viaje_extra, empresas(nombre)').eq('estado', 'Completado').gte('fecha', qDesde).lte('fecha', qHasta),
+    db.from('gastos_flota').select('monto_usd').gte('fecha', qDesde).lte('fecha', qHasta),
+    db.from('facturas_conductores').select('neto_usd').eq('pagada', false),
+    db.from('vehiculos').select('placa, marca_modelo, kilometraje_actual, proximo_cambio_aceite_km').eq('activo', true),
+    db.from('empresas').select('nombre, tarifa_base_mensual_usd').eq('activa', true),
+    db.from('conductores').select('base_botinfy_usd').eq('activo', true),
+    db.from('solicitudes').select('id', { count: 'exact', head: true }).eq('tipo', 'servicio_extra').not('servicio_finalizado_en', 'is', null).is('viaje_id', null),
+  ]);
+  const suma = (filas, k) => (filas || []).reduce((s, x) => s + Number(x[k] || 0), 0);
+  // Al chofer solo se le paga por viaje lo extra (Evolve o viaje extra); lo demás lo cubre su base. Misma regla que las facturas.
+  const esExtra = x => x.es_viaje_extra || /evolve/i.test(x.empresas?.nombre || '');
+  const nExtra = q => (q.data || []).filter(x => x.estado !== 'Cancelado' && esExtra(x)).length;
+  const adel = suma(a.data, 'neto_usd');   // facturas guardadas sin pagar
   const conBase = (emps.data || []).filter(e => Number(e.tarifa_base_mensual_usd) > 0);   // empresas con monto fijo
-  const baseFijaQ = conBase.reduce((t, e) => t + Number(e.tarifa_base_mensual_usd) / 2, 0);   // monto fijo de la quincena
+  const baseFijaQ = suma(conBase, 'tarifa_base_mensual_usd') / 2;
   const baseFijaNota = conBase.length ? 'Monto fijo: ' + conBase.map(e => e.nombre + ' ' + usd(Number(e.tarifa_base_mensual_usd) / 2)).join(' · ') : 'Ninguna empresa tiene monto fijo';
-  const extras = extQ || [];
-  const extCobro = suma(extras, 'monto_cobro_usd'), extPago = suma(extras, 'monto_pago_conductor_usd'), extN = extras.length, extSin = sinPrecioQ.count || 0;
-  // Margen de la quincena: base fija + extras por cobrar - extras por pagar - facturas por liquidar.
-  // Las facturas sin liquidar ya traen los extras del chofer de esta quincena: se descuentan de "por pagar" para no restarlos dos veces.
-  const extEnFacturas = (a.data || []).filter(f => f.desde === qDesde).reduce((t, f) => t + Number(f.extras_usd || 0), 0);
-  const extPagarAparte = Math.max(0, extPago - extEnFacturas);
-  const margenQ = baseFijaQ + extCobro - extPagarAparte - adel;
+  const extCobro = suma(vq.data, 'monto_cobro_usd'), extPago = suma((vq.data || []).filter(esExtra), 'monto_pago_conductor_usd'), extSin = sinPrecioQ.count || 0;
+  // Margen de la quincena completa = lo que se cobra − lo que ganan los choferes − gastos de los carros.
+  // No mira las facturas: guardarlas o pagarlas no cambia lo que cuesta el servicio.
+  const baseChofQ = suma(chs.data, 'base_botinfy_usd') / 2, gastosQ = suma(g.data, 'monto_usd');
+  const margenQ = baseFijaQ + extCobro - baseChofQ - extPago - gastosQ;
+  const margenMal = [vq, g, emps, chs].some(q => q.error);   // con un dato de menos, el margen saldría falso
 
-  // Misma cuenta para la semana anterior (las bases prorrateadas son iguales: dependen de los mismos días)
-  const viajesAnt = (vAnt.data || []).filter(x => x.estado !== 'Cancelado');
-  const cobroAnt = suma(viajesAnt, 'monto_cobro_usd') + baseCobro;
-  const pagoAnt = suma(viajesAnt.filter(esExtra), 'monto_pago_conductor_usd') + baseChof;
-  const gastosAnt = (gAnt.data || []).reduce((s, x) => s + Number(x.monto_usd), 0);
-  const margenAnt = cobroAnt - pagoAnt - gastosAnt;
   // Diferencia contra la semana anterior (solo el número y la flecha, sin juzgar si es bueno o malo)
   const vs = (act, ant, fmt = usd) => {
-    if (vAnt.error || gAnt.error) return '';
+    if (v.error || vAnt.error) return '';
     const d = act - ant;
     if (Math.abs(d) < 0.005) return 'igual que la semana anterior';
     return `${d > 0 ? '▲ +' : '▼ −'}${fmt(Math.abs(d))} vs. semana anterior`;
@@ -1436,21 +1471,23 @@ async function cargarInicio() {
 
   // El margen va primero y más grande (CSS: #kpis > :first-child): es lo que el dueño quiere ver antes que nada
   $('kpis').innerHTML =
-    tarjeta('Margen (quincena)', usd(margenQ), 'Base fija ' + usd(baseFijaQ) + ' + extras por cobrar ' + usd(extCobro) + ' − extras por pagar ' + usd(extPagarAparte) + ' − facturas por liquidar ' + usd(adel), margenQ >= 0 ? 'text-emerald-300' : 'text-rose-300') +
-    tarjeta('Viajes extra esta semana', viajes.filter(esExtra).length, vs(viajes.filter(esExtra).length, viajesAnt.filter(esExtra).length, n => String(n)), 'text-white', 'viajes') +   // sin las rutas diarias
+    tarjeta('Margen (quincena)', margenMal ? '—' : usd(margenQ), margenMal ? 'No se pudieron cargar todos los datos. Recarga la página.' : 'Cobras ' + usd(baseFijaQ + extCobro) + ' (base ' + usd(baseFijaQ) + ' + extras ' + usd(extCobro) + ') − choferes ' + usd(baseChofQ + extPago) + ' (base ' + usd(baseChofQ) + ' + extras ' + usd(extPago) + ') − gastos de los carros ' + usd(gastosQ), margenQ >= 0 ? 'text-emerald-300' : 'text-rose-300') +
+    tarjeta('Viajes extra esta semana', nExtra(v), vs(nExtra(v), nExtra(vAnt), n => String(n)), 'text-white', 'viajes') +   // sin las rutas diarias
     tarjeta('Facturas sin liquidar', usd(adel), '', 'text-amber-300', 'adelantos') +
     tarjeta('Extras por cobrar (quincena)', usd(extCobro), nota('Lo que pagan las empresas por servicios extra', extSin ? extSin + ' finalizado' + (extSin > 1 ? 's' : '') + ' sin precio' : ''), 'text-emerald-300', 'gastos') +
     tarjeta('Extras por pagar (quincena)', usd(extPago), 'Lo que cobran los choferes por servicios extra', 'text-rose-300', 'gastos') +
     tarjeta('Total ganado (quincena)', usd(baseFijaQ), baseFijaNota, 'text-emerald-300', 'empresas');
 
-  const alertas = (veh.data || [])
+  const kmRaros = (veh.data || []).filter(kmDudoso).length;   // esos salen en "Por resolver"
+  const alertas = (veh.data || []).filter(x => !kmDudoso(x))
     .map(x => ({ ...x, falta: x.proximo_cambio_aceite_km - x.kilometraje_actual }))
     .filter(x => x.falta <= 500)
     .sort((a, b) => a.falta - b.falta);
   $('alertas-aceite').innerHTML = alertas.length
     ? alertas.map(x => `<li class="${x.falta <= 0 ? 'text-rose-300' : 'text-amber-300'}">
         ${esc(x.placa)} (${esc(x.marca_modelo)}): ${x.falta <= 0 ? 'vencido por ' + Number(-x.falta).toLocaleString('es-VE') + ' km' : 'faltan ' + Number(x.falta).toLocaleString('es-VE') + ' km'}</li>`).join('')
-    : '<li class="text-slate-400">Ningún vehículo cerca del cambio de aceite.</li>';
+    : kmRaros ? '' : '<li class="text-slate-400">Ningún vehículo cerca del cambio de aceite.</li>';
+  if (kmRaros) $('alertas-aceite').innerHTML += `<li class="text-slate-400">${kmRaros} carro${kmRaros > 1 ? 's' : ''} sin calcular: revisa su kilometraje en "Por resolver".</li>`;
 }
 
 /* ---------- Rutas por empresa ---------- */
@@ -3342,15 +3379,6 @@ async function cambiarClaveC(ev) {
 
 /* ---------- Administrador: solicitudes de las empresas y acceso de clientes ---------- */
 let solFiltro = 'Pendiente';
-
-async function pintarAlertaSolicitudes() {
-  const { count } = await db.from('solicitudes').select('id', { count: 'exact', head: true }).eq('estado', 'Pendiente');
-  const el = $('alerta-solicitudes');
-  el.classList.toggle('hidden', !count);
-  el.innerHTML = count ? `<button type="button" onclick="mostrar('solicitudes')" class="tarjeta-link text-left bg-slate-900 border border-slate-800 rounded-xl p-4" style="border-left:4px solid var(--ambar) !important">
-      <p class="font-semibold text-amber-300">${count} solicitud${count > 1 ? 'es' : ''} pendiente${count > 1 ? 's' : ''} de las empresas <span aria-hidden="true">→</span></p>
-      <p class="text-xs text-slate-400 mt-1">Servicios extra, avisos y reportes esperando respuesta.</p></button>` : '';
-}
 
 async function pintarRutasDeAvisos() {
   const marcas = [...document.querySelectorAll('[data-aviso-rutas]')];
