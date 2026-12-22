@@ -1423,7 +1423,7 @@ async function cargarInicio() {
   // El margen va primero y más grande (CSS: #kpis > :first-child): es lo que el dueño quiere ver antes que nada
   $('kpis').innerHTML =
     tarjeta('Margen (quincena)', usd(margenQ), 'Base fija ' + usd(baseFijaQ) + ' + extras por cobrar ' + usd(extCobro) + ' − extras por pagar ' + usd(extPagarAparte) + ' − facturas por liquidar ' + usd(adel), margenQ >= 0 ? 'text-emerald-300' : 'text-rose-300') +
-    tarjeta('Viajes esta semana', viajes.length, vs(viajes.length, viajesAnt.length, n => String(n)), 'text-white', 'viajes') +
+    tarjeta('Viajes extra esta semana', viajes.filter(esExtra).length, vs(viajes.filter(esExtra).length, viajesAnt.filter(esExtra).length, n => String(n)), 'text-white', 'viajes') +   // sin las rutas diarias
     tarjeta('Facturas sin liquidar', usd(adel), '', 'text-amber-300', 'adelantos') +
     tarjeta('Extras por cobrar (quincena)', usd(extCobro), nota('Lo que pagan las empresas por servicios extra', extSin ? extSin + ' finalizado' + (extSin > 1 ? 's' : '') + ' sin precio' : ''), 'text-emerald-300', 'gastos') +
     tarjeta('Extras por pagar (quincena)', usd(extPago), 'Lo que cobran los choferes por servicios extra', 'text-rose-300', 'gastos') +
@@ -2794,7 +2794,7 @@ async function cargarEstadoRutasC() {
 function pintarKpisC(nVivo) {
   $('c-kpis').innerHTML =
     tarjeta('Carros en vivo', String(nVivo), 'rutas y servicios extra en curso', nVivo ? 'text-emerald-300' : 'text-white') +
-    tarjeta('Viajes esta semana', kpiC.viajes ?? '-', '', 'text-white', 'c-viajes') +
+    tarjeta('Viajes extra esta semana', kpiC.viajes ?? '-', 'sin contar las rutas diarias', 'text-white', 'c-viajes') +
     tarjeta('Cobro estimado (semana)', usd(kpiC.cobro), 'Viajes + base prorrateada', 'text-emerald-300', 'c-cobros') +
     tarjeta('Solicitudes pendientes', kpiC.pend ?? '-', 'esperan respuesta de Fino', (kpiC.pend ? 'text-amber-300' : 'text-white'), 'c-extra');
 }
@@ -2809,7 +2809,8 @@ async function cargarInicioC() {
       db.from('solicitudes').select('id', { count: 'exact', head: true }).eq('estado', 'Pendiente'),
     ]);
     const viajes = (vj.data || []).filter(x => x.estado !== 'Cancelado');
-    kpiC = { viajes: viajes.length, cobro: sumaCobroC(viajes) + baseC() * diasSemanaC() / 30, pend: pend.count ?? 0 };
+    const esExtra = x => x.es_viaje_extra || /evolve/i.test(empresaC?.nombre || '');   // misma regla que en el panel del administrador
+    kpiC = { viajes: viajes.filter(esExtra).length, cobro: sumaCobroC(viajes) + baseC() * diasSemanaC() / 30, pend: pend.count ?? 0 };
     pintarKpisC(0);
     pintarRutasMapaC();
     pintarRutasHoyC();
