@@ -6,6 +6,7 @@
   <title>Fino Transportes — Ubicar pasajeros</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" integrity="sha384-c6Rcwz4e4CITMbu/NBmnNS8yN2sC3cUElMEMfP3vqqKFp7GOYaaBBCqmaWBjmkjb" crossorigin="anonymous" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha384-NElt3Op+9NBMCYaef5HxeJmU4Xeard/Lku8ek6hoPTvYkQPh3zLIrJP7KiRocsxO" crossorigin="anonymous"></script>
+  <script src="mapa-base.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
   <style>
     * { box-sizing: border-box; }
@@ -46,7 +47,7 @@
 <body>
   <header>
     <div>
-      <h1>Fino Transportes — Ubicar pasajeros</h1>
+      <h1 id="titulo">Fino Transportes — Ubicar pasajeros</h1>
       <small id="estado">Conectando...</small>
     </div>
     <button id="btn-salir" class="sec" style="display:none" onclick="salir()">Salir</button>
@@ -87,6 +88,11 @@
     const $ = id => document.getElementById(id);
     const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
+    // ?empresa=<id> muestra solo los pasajeros de esa empresa
+    const pedida = new URLSearchParams(location.search).get('empresa') || '';
+    const EMPRESA_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(pedida) ? pedida : null;
+    let nombreEmpresa = 'Empresa';
+
     let mapa = null, pasajeros = [], seleccionado = null, marcador = null, punto = null;
     const guardados = {};   // id -> marcador fijo ya guardado
 
@@ -113,16 +119,23 @@
     }
 
     function crearMapa() {
-      mapa = L.map('mapa').setView([10.19, -67.99], 11);
-      const calles = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Esri, HERE, Garmin, OpenStreetMap contributors' });
+      mapa = L.map('mapa', { maxZoom: 19 }).setView([10.19, -67.99], 11);
+      const calles = capaCalles();
       const satelite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Esri, Maxar, Earthstar Geographics' });
       calles.addTo(mapa);
-      L.control.layers({ 'Calles': calles, 'Satélite': satelite }).addTo(mapa);
+      L.control.layers({ 'Mapa': calles, 'Satélite': satelite }).addTo(mapa);
       mapa.on('click', e => { if (!seleccionado) { aviso('Primero selecciona un pasajero de la lista.'); return; } poner(e.latlng); });
     }
 
     async function cargar() {
-      const { data, error } = await db.from('pasajeros').select('id, nombre, zona, direccion, lat, lng, empresas(nombre)').order('zona').order('nombre');
+      let consulta = db.from('pasajeros').select('id, nombre, zona, direccion, lat, lng, empresas(nombre)').order('zona').order('nombre');
+      if (EMPRESA_ID) {
+        consulta = consulta.eq('empresa_id', EMPRESA_ID);
+        const { data: emp } = await db.from('empresas').select('nombre').eq('id', EMPRESA_ID).maybeSingle();
+        nombreEmpresa = emp?.nombre || 'Empresa';
+        document.title = $('titulo').textContent = `Fino Transportes — Pasajeros de ${nombreEmpresa}`;
+      }
+      const { data, error } = await consulta;
       if (error) { aviso('Error al cargar: ' + error.message); return; }
       pasajeros = data;
       Object.values(guardados).forEach(m => mapa.removeLayer(m));
@@ -146,9 +159,9 @@
           <div><div class="n">${esc(p.nombre)}</div><div class="d">${esc(p.direccion)}</div></div>
           <span class="${listo ? 'ok' : 'falta'}">${listo ? 'Ubicado' : 'Falta'}</span></div>`;
       });
-      $('lista').innerHTML = html;
+      $('lista').innerHTML = html || (EMPRESA_ID ? '<div class="zona">No hay pasajeros cargados.</div>' : '');
       const hechos = pasajeros.filter(p => p.lat != null).length;
-      $('estado').textContent = `Administrador conectado · ${hechos} de ${pasajeros.length} ubicados`;
+      $('estado').textContent = `${EMPRESA_ID ? nombreEmpresa : 'Administrador conectado'} · ${hechos} de ${pasajeros.length} ubicados`;
     }
 
     function elegir(id) {

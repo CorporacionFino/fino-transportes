@@ -8,6 +8,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
+  <script src="mapa-base.js"></script>
   <script src="https://unpkg.com/three@0.128.0/build/three.min.js" integrity="sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu" crossorigin="anonymous"></script>
   <script src="https://unpkg.com/three@0.128.0/examples/js/controls/OrbitControls.js" integrity="sha384-wagZhIFgY4hD+7awjQjR4e2E294y6J2HSnd8eTNc15ZubTeQeVRZwhQJ+W6hnBsf" crossorigin="anonymous"></script>
   <link rel="icon" href="logo.jpg" />
@@ -256,7 +257,9 @@
     button, a, input, select { transition: background-color .18s ease-out, border-color .18s ease-out, color .18s ease-out; }
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
 
-    .leaflet-container { background: #e5e3df; font: inherit; }
+    .leaflet-container { background: #eceef1; font: inherit; }
+    .leaflet-container .leaflet-control-attribution { font-size: 10px; line-height: 1.3; padding: 1px 5px; color: #4d5156; }
+    .leaflet-container .leaflet-control-attribution a { color: #4d5156; }
     /* Marcador tipo Google: gota con número (el 1 va en verde) */
     .pin-g { position:relative; width:30px; height:40px; }
     .pin-g::before { content:''; position:absolute; left:3px; top:2px; width:24px; height:24px; background:#ea4335;
@@ -404,7 +407,6 @@
         </div>
         <div id="enlaces-admin" class="hidden flex flex-wrap gap-2">
           <a href="mapa.html" class="text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition">Ubicar pasajeros (todos)</a>
-          <a href="mapa-evolve.html" class="text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition">Mapa Evolve</a>
         </div>
       </div>
 
@@ -533,6 +535,15 @@
         <div id="p-rutas" class="hidden bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
           <div class="px-4 pt-3 border-b border-slate-800">
             <div id="tabs-empresa" class="flex flex-wrap gap-1" role="tablist"></div>
+          </div>
+          <div id="empresa-mapa-bloque" class="hidden p-4 pb-0 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 id="em-titulo" class="font-semibold text-white"></h3>
+              <a id="em-ubicar" href="mapa.html" class="text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition"></a>
+            </div>
+            <div id="em-rutas" class="hidden flex flex-wrap gap-2" role="group" aria-label="Rutas en el mapa"></div>
+            <div id="mapa-empresa" class="h-[50vh] min-h-[300px] rounded-lg border border-slate-800"></div>
+            <p id="em-nota" role="status" class="text-xs text-slate-400 empty:hidden"></p>
           </div>
           <div id="empresa-contenido" class="p-4 space-y-5"></div>
           <div id="rutas-gestion" class="p-4 pt-0 space-y-5"></div>
@@ -668,13 +679,11 @@
                     <select id="ac-tipo" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
                       <option>Mineral 20W-50</option><option>Semisintético 15W-40</option><option>Semisintético 10W-40</option><option>Sintético 5W-30</option><option>Sintético 5W-40</option><option>Otro</option></select></div>
                   <div><label for="ac-intervalo" class="text-xs text-slate-400">Próximo cambio en (km)</label><input id="ac-intervalo" type="number" min="1" step="100" value="5000" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
-                  <div data-solo-admin><label for="ac-costo" class="text-xs text-slate-400">Costo (USD)</label><input id="ac-costo" type="number" min="0" step="0.01" value="0" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
-                  <div><label for="ac-taller" class="text-xs text-slate-400">Taller (opcional)</label><input id="ac-taller" type="text" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
+                  <div class="sm:col-span-2"><label for="ac-taller" class="text-xs text-slate-400">Taller (opcional)</label><input id="ac-taller" type="text" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
                   <div class="sm:col-span-2"><label for="ac-notas" class="text-xs text-slate-400">Notas (opcional)</label><input id="ac-notas" type="text" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
                 </div>
                 <div class="flex flex-wrap gap-x-6 gap-y-2">
                   <label class="flex items-center gap-2 text-sm text-slate-200"><input id="ac-filtro" type="checkbox" checked class="accent-blue-500" /> También se cambió el filtro</label>
-                  <label data-solo-admin class="flex items-center gap-2 text-sm text-slate-200"><input id="ac-gasto" type="checkbox" checked class="accent-blue-500" /> Registrar el costo en Extras</label>
                 </div>
                 <p id="ac-msg" class="text-sm text-slate-300"></p>
                 <button type="submit" id="btn-guardar-aceite" class="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg text-sm transition disabled:opacity-50">Guardar cambio de aceite</button>
@@ -1295,17 +1304,17 @@ const SECCIONES = {
       { k: 'activo', l: 'Activo', t: 'checkbox', def: true },
     ],
   },
-  gastos: {
-    titulo: 'Extras de flota', nuevo: 'extra', tabla: 'gastos_flota', select: '*, vehiculos(placa)', orden: ['fecha', false],
-    resumen: (f) => [['Extras', f.length], ['Monto total', usd(f.reduce((s, r) => s + Number(r.monto_usd || 0), 0)), '', 'text-rose-300']],
+  operativos: {
+    tituloForm: ['Nuevo gasto operativo', 'Editar gasto operativo'],
+    titulo: 'Gastos operativos', nuevo: 'gasto operativo', tabla: 'gastos_operativos', select: '*', orden: ['fecha', false],
+    resumen: (f) => [['Gastos', f.length], ['Monto total', usd(f.reduce((s, r) => s + Number(r.monto_usd || 0), 0)), '', 'text-rose-300']],
     columnas: [
-      ['Fecha', r => r.fecha], ['Vehículo', r => r.vehiculos?.placa], ['Categoría', r => r.categoria],
+      ['Fecha', r => r.fecha], ['Categoría', r => r.categoria],
       ['Descripción', r => r.descripcion], ['Monto', r => usd(r.monto_usd), r => Number(r.monto_usd || 0)],
     ],
     campos: [
       { k: 'fecha', l: 'Fecha', t: 'date', req: true },
-      { k: 'vehiculo_id', l: 'Vehículo', t: 'select', ops: () => cat.vehiculos, req: true },
-      { k: 'categoria', l: 'Categoría', t: 'select', ops: () => opciones(['Combustible/GNV','Aceite/Filtros','Repuestos','Mecanica','Otro']), req: true },
+      { k: 'categoria', l: 'Categoría', t: 'select', ops: () => opciones(['Publicidad','Internet y teléfono','Sistema y página web','Papelería','Comisiones bancarias','Otro']), req: true },
       { k: 'descripcion', l: 'Descripción', t: 'text', req: true },
       { k: 'monto_usd', l: 'Monto (USD)', t: 'number', req: true },
     ],
@@ -1332,7 +1341,7 @@ const SECCIONES = {
 const TABS = [
   ['inicio', 'Inicio'], ['viajes', 'Viajes'], ['rutas', 'Rutas por empresa'], ['tarde', 'Rutas de la tarde'], ['envivo', 'En vivo'], ['solicitudes', 'Solicitudes'],
   ['pasajeros', 'Pasajeros'], ['empresas', 'Empresas'], ['conductores', 'Conductores'],
-  ['vehiculos', 'Vehículos'], ['gastos', 'Extras'], ['adelantos', 'Factura'],
+  ['vehiculos', 'Vehículos'], ['gastos', 'Extras'], ['operativos', 'Gastos operativos'], ['adelantos', 'Factura'],
 ];
 const ICONOS = {
   inicio: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',
@@ -1342,6 +1351,7 @@ const ICONOS = {
   rutas: '<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>',
   tarde: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
   gastos: '<path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
+  operativos: '<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1z"/><path d="M8 8h8M8 12h8M8 16h5"/>',
   adelantos: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8"/>',
   pasajeros: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
   empresas: '<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4M8 6h.01M12 6h.01M16 6h.01M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14h.01"/>',
@@ -1351,7 +1361,7 @@ const ICONOS = {
 const conIcono = (k, texto) => `<span class="con-ico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICONOS[k]}</svg>${esc(texto)}</span>`;
 const GRUPOS_MENU = [
   ['Día a día', ['inicio', 'envivo', 'solicitudes', 'viajes', 'rutas', 'tarde']],
-  ['Dinero', ['gastos', 'adelantos']],
+  ['Dinero', ['gastos', 'operativos', 'adelantos']],
   ['Registros', ['pasajeros', 'empresas', 'conductores', 'vehiculos']],
 ];
 let actual = 'inicio';
@@ -1433,7 +1443,6 @@ async function mostrar(tab) {
   $('p-extras-empresas').classList.toggle('hidden', tab !== 'gastos');
   $('p-extras-precio').classList.toggle('hidden', tab !== 'gastos');
   $('p-extras-historial').classList.toggle('hidden', tab !== 'gastos');
-  if (tab === 'gastos') { cargarExtrasEmpresas(); cargarPreciosExtra(); cargarHistorialExtrasAdmin(); }   // sin await: la tabla de gastos carga a la vez
   $('garage').classList.toggle('hidden', tab !== 'vehiculos');
   $('factura-chofer').classList.toggle('hidden', tab !== 'adelantos');
   $('factura-empresa').classList.toggle('hidden', tab !== 'adelantos');
@@ -1445,6 +1454,7 @@ async function mostrar(tab) {
   if (tab === 'rutas') return cargarRutas();
   if (tab === 'tarde') { rt.cambios = false; return cargarTarde(); }
   if (tab === 'solicitudes') return cargarSolicitudes();
+  if (tab === 'gastos') { cargarExtrasEmpresas(); cargarPreciosExtra(); cargarHistorialExtrasAdmin(); return; }   // sin await: los tres bloques cargan a la vez
   limpiarForm();
   await cargarTabla();
   if (tab === 'vehiculos') await pintarGarage();
@@ -1601,7 +1611,7 @@ async function cargarInicio() {
     db.from('viajes').select('estado, es_viaje_extra, empresas(nombre)').gte('fecha', desde),
     db.from('viajes').select('estado, es_viaje_extra, empresas(nombre)').gte('fecha', desdeAnt).lte('fecha', hastaAnt),
     db.from('viajes').select('monto_cobro_usd, monto_pago_conductor_usd, es_viaje_extra, empresas(nombre)').eq('estado', 'Completado').gte('fecha', qDesde).lte('fecha', qHasta),
-    db.from('gastos_flota').select('monto_usd').gte('fecha', qDesde).lte('fecha', qHasta),
+    db.from('gastos_operativos').select('monto_usd').gte('fecha', qDesde).lte('fecha', qHasta),
     db.from('facturas_conductores').select('neto_usd').eq('pagada', false),
     db.from('empresas').select('nombre, tarifa_base_mensual_usd').eq('activa', true),
     db.from('conductores').select('base_botinfy_usd').eq('activo', true),
@@ -1614,7 +1624,7 @@ async function cargarInicio() {
   const conBase = (emps.data || []).filter(e => Number(e.tarifa_base_mensual_usd) > 0);   // empresas con monto fijo
   const baseFijaQ = suma(conBase, 'tarifa_base_mensual_usd') / 2;
   const extCobro = suma(vq.data, 'monto_cobro_usd'), extPago = suma((vq.data || []).filter(esExtra), 'monto_pago_conductor_usd');
-  // Margen de la quincena completa = lo que se cobra − lo que ganan los choferes − gastos de los carros.
+  // Margen de la quincena completa = lo que se cobra − lo que ganan los choferes − gastos operativos.
   // No mira las facturas: guardarlas o pagarlas no cambia lo que cuesta el servicio.
   const baseChofQ = suma(chs.data, 'base_botinfy_usd') / 2, gastosQ = suma(g.data, 'monto_usd');
   const margenQ = baseFijaQ + extCobro - baseChofQ - extPago - gastosQ;
@@ -1629,7 +1639,7 @@ async function cargarInicio() {
   };
   const nota = (base, cmp) => [base, cmp].filter(Boolean).join(' · ');
 
-  // Cuenta: Te queda = Por cobrar − choferes − gastos de los carros
+  // Cuenta: Te queda = Por cobrar − choferes − gastos operativos
   const NO_CARGO = 'No se pudieron cargar todos los datos. Recarga la página.';
   const cobroMal = [vq, emps].some(q => q.error), pagoMal = [vq, chs].some(q => q.error);
   const cobroQ = baseFijaQ + extCobro, pagoQ = baseChofQ + extPago;
@@ -1637,7 +1647,7 @@ async function cargarInicio() {
   const mesQ = new Date(qDesde + 'T12:00:00Z').toLocaleDateString('es-VE', { month: 'long', timeZone: 'UTC' });
   const dia1 = Number(qDesde.slice(8)), diaN = Number(qHasta.slice(8));
   // A dónde va cada dólar cobrado; solo tiene sentido si alcanza para cubrirlo todo
-  const partes = [['Choferes', pagoQ, '#5B6871'], ['Carros', gastosQ, '#AEB9BF'], ['Te queda', margenQ, '#23803A']].filter(p => p[1] > 0);
+  const partes = [['Choferes', pagoQ, '#5B6871'], ['Operativos', gastosQ, '#AEB9BF'], ['Te queda', margenQ, '#23803A']].filter(p => p[1] > 0);
   // enteros que siempre suman 100: lo que sobra al redondear va a la parte más grande
   const pcts = partes.map(p => Math.round(p[1] / cobroQ * 100));
   if (pcts.length) pcts[pcts.indexOf(Math.max(...pcts))] += 100 - pcts.reduce((s, x) => s + x, 0);
@@ -1651,19 +1661,24 @@ async function cargarInicio() {
       <p class="text-xs text-slate-400">Del ${dia1} al ${diaN} de ${esc(mesQ)} · día ${qd - dia1 + 1} de ${diaN - dia1 + 1}</p>
       <p class="cuentas-cifra ${!margenMal && margenQ < 0 ? 'text-rose-300' : ''}">${margenMal ? '—' : (margenQ < 0 ? '−' : '') + usd(Math.abs(margenQ))}</p>
       ${margenMal ? `<p class="text-sm text-rose-300">${NO_CARGO}</p>` : barra ? `<div class="cuentas-barra" aria-hidden="true">${partes.map(p => `<i style="flex:${p[1]} 0 0;--c:${p[2]}"></i>`).join('')}</div>
-      <p class="cuentas-clave">${partes.map((p, i) => `<span><i style="--c:${p[2]}"></i>${p[0]} ${pcts[i] || 'menos de 1'} %</span>`).join('')}</p>` : margenQ < 0 ? '<p class="text-sm text-rose-300">Lo que cobras no cubre los choferes y los carros.</p>' : ''}
+      <p class="cuentas-clave">${partes.map((p, i) => `<span><i style="--c:${p[2]}"></i>${p[0]} ${pcts[i] || 'menos de 1'} %</span>`).join('')}</p>` : margenQ < 0 ? '<p class="text-sm text-rose-300">Lo que cobras no cubre los choferes y los gastos operativos.</p>' : ''}
       ${v.error ? '' : `<p class="cuentas-extra"><button type="button" onclick="mostrar('viajes')">${nExtra(v)} ${nExtra(v) === 1 ? 'viaje extra' : 'viajes extra'} esta semana</button>${vsExtra ? ' · ' + esc(vsExtra) : ''}</p>`}
     </div>
     <div class="cuentas-filas">
       ${fila('Por cobrar', '', cobroMal ? null : cobroQ, cobroMal ? NO_CARGO : 'Base ' + usd(baseFijaQ) + ' + extras ' + usd(extCobro), 'gastos')}
       ${fila('Choferes', '− ', pagoMal ? null : pagoQ, pagoMal ? NO_CARGO : nota('Base ' + usd(baseChofQ) + ' + extras ' + usd(extPago), facturasNota), 'adelantos')}
-      ${fila('Gastos de los carros', '− ', g.error ? null : gastosQ, g.error ? NO_CARGO : gastosQ ? '' : 'Ninguno registrado', 'gastos')}
+      ${fila('Gastos operativos', '− ', g.error ? null : gastosQ, g.error ? NO_CARGO : gastosQ ? '' : 'Ninguno registrado', 'operativos')}
     </div></div>`;
 }
 
 /* ---------- Rutas por empresa ---------- */
 let adminEmp = null;
 let empSel = null;
+let mapaEmp = null;        // mapa de la empresa elegida
+let capasEmp = [];         // una capa por ruta: { id, nombre, color, puntos, capa }
+let grisesEmp = null;      // pasajeros con punto que no van en ninguna ruta: { puntos, capa }
+let rutaSelEmp = null;     // ruta elegida en ese mapa (null = todas)
+let notaEmp = '';          // aviso general bajo ese mapa (pasajeros sin ubicar)
 
 async function cargarRutas() {
   $('empresa-contenido').innerHTML = '<p class="text-sm text-slate-400">Cargando…</p>';
@@ -2004,7 +2019,80 @@ async function registrarRutaAdmin(rutaId, btn) {
   cargarRutas();
 }
 
-function elegirEmpresa(id) { empSel = id; renderEmpresa(); }
+function elegirEmpresa(id) { if (id !== empSel) rutaSelEmp = null; empSel = id; renderEmpresa(); }
+
+// Mapa de la empresa elegida, con los datos que ya están en adminEmp
+function pintarMapaEmpresa(emp) {
+  capasEmp.forEach(c => c.capa.remove());   // quita lo de antes; un trazo que llegue tarde cae en una capa ya descartada
+  grisesEmp?.capa.remove();
+  capasEmp = []; grisesEmp = null;
+  $('empresa-mapa-bloque').classList.toggle('hidden', !emp);
+  if (!emp) return;
+  $('em-titulo').textContent = 'Mapa de ' + emp.nombre;
+  $('em-ubicar').textContent = 'Ubicar pasajeros de ' + emp.nombre;
+  $('em-ubicar').href = 'mapa.html?empresa=' + encodeURIComponent(emp.id);
+  if (!mapaEmp) mapaEmp = crearMapa('mapa-empresa', false);
+
+  const conPunto = (p) => p && p.lat != null && p.lng != null;
+  const porId = new Map(adminEmp.pasajeros.map(p => [p.id, p]));
+  const misPas = adminEmp.pasajeros.filter(p => p.empresa_id === emp.id);
+  const misRutas = adminEmp.rutas.filter(r => r.empresa_id === emp.id);
+  if (!misRutas.some(r => r.id === rutaSelEmp)) rutaSelEmp = null;
+  const enRuta = new Set();
+  capasEmp = misRutas.map((r, i) => {
+    const puntos = (r.ruta_paradas || []).slice().sort((a, b) => a.orden - b.orden)
+      .map(x => porId.get(x.pasajero_id))
+      .filter(conPunto).map(p => ({ nombre: p.nombre, lat: p.lat, lng: p.lng }));
+    if (saleDeHesperia(r.turno)) puntos.unshift(HESPERIA_SALIDA);
+    else if (esHesperia(r.destino)) puntos.push({ lat: HESPERIA.lat, lng: HESPERIA.lng, nombre: HESPERIA.nombre });
+    const c = { id: r.id, nombre: nombreTurno(r), color: COLORES_RUTA[i % COLORES_RUTA.length], puntos: puntos.length >= 2 ? puntos : [], capa: L.layerGroup() };
+    if (c.puntos.length) {   // solo cuentan como "en ruta" los de una ruta que sí se traza
+      (r.ruta_paradas || []).forEach(x => enRuta.add(x.pasajero_id));
+      trazarEnCapa(c.capa, c.puntos, c.color);
+    }
+    return c;
+  });
+  const sueltos = misPas.filter(p => conPunto(p) && !enRuta.has(p.id));
+  grisesEmp = { puntos: sueltos, capa: L.layerGroup() };
+  sueltos.forEach(p => L.circleMarker([p.lat, p.lng], { radius: 6, color: '#fff', weight: 2, fillColor: '#5B6871', fillOpacity: 1 })
+    .bindTooltip(esc(p.nombre), { direction: 'top' }).addTo(grisesEmp.capa));
+
+  const sinPunto = misPas.filter(p => !conPunto(p)).length;
+  notaEmp = !misPas.length ? `${emp.nombre} todavía no tiene pasajeros cargados.`
+    : !sinPunto ? ''
+    : sinPunto === 1 ? '1 pasajero sin ubicar: no sale en el mapa.'
+    : `${sinPunto} pasajeros sin ubicar: no salen en el mapa.`;
+  mostrarRutasEmp();
+  setTimeout(() => { mapaEmp.mapa.invalidateSize(); encuadrarMapaEmp(); }, 80);   // el recuadro acaba de mostrarse
+}
+
+// Muestra u oculta las capas ya creadas y marca el botón elegido (no vuelve a pedir los trazos)
+function mostrarRutasEmp() {
+  const ver = (capa, si) => si ? capa.addTo(mapaEmp.mapa) : capa.remove();
+  capasEmp.forEach(c => ver(c.capa, !rutaSelEmp || rutaSelEmp === c.id));
+  ver(grisesEmp.capa, !rutaSelEmp);
+  // al volver a mostrar una capa sus líneas quedan encima: se suben los puntos
+  [...capasEmp, grisesEmp].forEach(c => c.capa.eachLayer(l => { if (l instanceof L.CircleMarker && mapaEmp.mapa.hasLayer(c.capa)) l.bringToFront(); }));
+
+  const chip = (id, texto, color) => {
+    const on = rutaSelEmp === id;
+    return `<button type="button" onclick="elegirRutaEmp(${id ? `'${esc(id)}'` : 'null'})" aria-pressed="${on}" class="chip-ruta inline-flex items-center gap-2 text-sm px-3 py-1 rounded-full border ${on ? 'chip-on' : ''}">
+      ${color ? `<span style="background:${color}" class="inline-block w-2.5 h-2.5 rounded-full"></span>` : ''}${esc(texto)}</button>`;
+  };
+  $('em-rutas').classList.toggle('hidden', capasEmp.length < 2);
+  $('em-rutas').innerHTML = capasEmp.length < 2 ? '' : chip(null, 'Todas') + capasEmp.map(c => chip(c.id, c.nombre, c.color)).join('');
+  const sinTrazo = capasEmp.some(c => c.id === rutaSelEmp && !c.puntos.length);
+  $('em-nota').textContent = sinTrazo ? 'Esta ruta todavía no tiene suficientes puntos para dibujarla.' : notaEmp;
+}
+
+function encuadrarMapaEmp() {
+  const pts = capasEmp.filter(c => !rutaSelEmp || c.id === rutaSelEmp).flatMap(c => c.puntos);
+  if (!rutaSelEmp && grisesEmp) pts.push(...grisesEmp.puntos);
+  if (rutaSelEmp && !pts.length) return;   // ruta sin trazo: el mapa se queda donde está
+  encuadrar(mapaEmp, pts);
+}
+
+function elegirRutaEmp(id) { rutaSelEmp = id; mostrarRutasEmp(); encuadrarMapaEmp(); }
 
 function renderEmpresa() {
   if (!adminEmp) return;
@@ -2017,7 +2105,7 @@ function renderEmpresa() {
   }).join('');
 
   const emp = empresas.find(e => e.id === empSel);
-  if (!emp) { $('empresa-contenido').innerHTML = '<p class="text-sm text-slate-400">No hay empresas activas.</p>'; return; }
+  if (!emp) { $('empresa-contenido').innerHTML = '<p class="text-sm text-slate-400">No hay empresas activas.</p>'; pintarMapaEmpresa(null); return; }
 
   const partes = [];
   if (emp.tarifa_base_mensual_usd != null) {
@@ -2099,6 +2187,7 @@ function renderEmpresa() {
         </table>
       </div>
     </div>`;
+  pintarMapaEmpresa(emp);
 }
 
 /* =====================================================================
@@ -2157,24 +2246,24 @@ function agregarBotonSeguir(mapa) {
   new Ctl().addTo(mapa);
 }
 
-function crearMapa(idDiv) {
-  const mapa = L.map(idDiv).setView(CENTRO_MAPA, 11);
-  const calles = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
-    maxZoom: 19, attribution: 'Esri, HERE, Garmin, OpenStreetMap',
-  }).addTo(mapa);
-  const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19, attribution: '&copy; OpenStreetMap',
-  });
+function crearMapa(idDiv, conSeguir = true) {
+  const mapa = L.map(idDiv, { maxZoom: 19 }).setView(CENTRO_MAPA, 11);
+  mapa.attributionControl.setPrefix(false);
+  const calles = capaCalles().addTo(mapa);
   const satelite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
     maxZoom: 19, attribution: 'Esri, Maxar, Earthstar Geographics',
   });
   const etiquetas = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 });
   const lugares = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 });
   const hibrido = L.layerGroup([L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Esri, Maxar, Earthstar Geographics' }), etiquetas, lugares]);
-  L.control.layers({ 'Calles': calles, 'OpenStreetMap': osm, 'Satélite': satelite, 'Satélite con calles': hibrido }).addTo(mapa);
+  L.control.layers({ 'Mapa': calles, 'Satélite': satelite, 'Satélite con calles': hibrido }).addTo(mapa);
+  // si el recuadro cambia de tamaño, el mapa lo llena sin dejar franjas grises
+  const medir = new ResizeObserver(() => { if (mapa.getContainer().offsetHeight) mapa.invalidateSize(); });
+  medir.observe(mapa.getContainer());
+  mapa.on('unload', () => medir.disconnect());
   agregarPantallaCompleta(mapa);
-  agregarBotonSeguir(mapa);
-  L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(mapa);
+  if (conSeguir) agregarBotonSeguir(mapa);
+  L.control.scale({ imperial: false, position: 'bottomright' }).addTo(mapa);
   mapa.on('dragstart', () => { if (mapa._seguir) { mapa._soltado = true; seguirCarro(mapa, null); } });   // el usuario manda: arrastrar suelta el seguimiento
   return { mapa, rutaCapa: L.layerGroup().addTo(mapa), capa: L.layerGroup().addTo(mapa), turno: 0 };
 }
@@ -2227,7 +2316,7 @@ function textoRuta(info) {
 
 function encuadrar(m, lista) {
   if (lista.length === 1) m.mapa.setView([lista[0].lat, lista[0].lng], 15);
-  else if (lista.length > 1) m.mapa.fitBounds(lista.map(p => [p.lat, p.lng]), { padding: [30, 30] });
+  else if (lista.length > 1) m.mapa.fitBounds(lista.map(p => [p.lat, p.lng]), { padding: [30, 30], maxZoom: 16 });
   else m.mapa.setView(CENTRO_MAPA, 11);
 }
 
@@ -2616,7 +2705,7 @@ function limpiarForm(fila = null, abrir = false) {
   const s = SECCIONES[actual];
   if (!s) return;
   editandoId = fila ? fila.id : null;
-  $('form-titulo').textContent = (fila ? 'Editar — ' : 'Nuevo — ') + s.titulo;
+  $('form-titulo').textContent = s.tituloForm?.[fila ? 1 : 0] ?? (fila ? 'Editar — ' : 'Nuevo — ') + s.titulo;
   $('form-crud').classList.toggle('hidden', !fila && !abrir);
   if (fila || abrir) $('form-crud').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   $('form-error').classList.add('hidden');
@@ -2737,6 +2826,7 @@ function aplicarFiltrosCrud() {
 
 async function cargarTabla() {
   const s = SECCIONES[actual], seccion = actual;
+  if (!s) return;                                 // la pestaña actual no tiene tabla
   prepararBarraCrud(s);
   $('tabla-cabeza').innerHTML = '<tr>' + colsVisibles(s).map(([t]) => `<th class="px-3 py-2 font-medium">${esc(t)}</th>`).join('') + '<th class="px-3 py-2"></th></tr>';
   $('tabla-cuerpo').innerHTML = `<tr><td class="px-3 py-4 text-slate-400" colspan="${s.columnas.length + 1}">Cargando…</td></tr>`;
@@ -4263,7 +4353,6 @@ function ubicarGaraje(paraChofer) {
   garajeSoloLectura = paraChofer;
   if (paraChofer) $('sec-chofer-vehiculo').appendChild(g);
   else garajeNido.padre.insertBefore(g, garajeNido.siguiente);
-  document.querySelectorAll('#garage [data-solo-admin]').forEach(el => el.classList.toggle('hidden', paraChofer));
   $('form-aceite').classList.add('hidden');
   garaje.sel = null;
 }
@@ -4363,7 +4452,6 @@ function pintarGarajeSel() {
     { t: 'Tipo de aceite', v: f => esc(f.tipo_aceite) },
     { t: 'Filtro', v: f => f.filtro_aceite ? 'Sí' : 'No' },
     { t: 'Próximo', der: true, v: f => num(f.km + f.intervalo_km) + ' km' },
-    ...(garajeSoloLectura ? [] : [{ t: 'Costo', der: true, v: f => usd(f.costo_usd) }]),
     { t: 'Taller / notas', v: f => escd([f.taller, f.notas].filter(Boolean).join(' · ')) },
     ...(garajeSoloLectura ? [] : [{ t: '', der: true, v: f => `<button onclick="borrarCambioAceite('${esc(f.id)}')" class="text-rose-400 hover:text-rose-300 text-xs">Borrar</button>` }]),
   ], propios, 'Este vehículo todavía no tiene cambios de aceite registrados.');
@@ -4391,12 +4479,12 @@ async function guardarCambioAceite(ev) {
   const msg = (t, c) => { const m = $('ac-msg'); m.className = 'text-sm ' + (c || 'text-slate-300'); m.textContent = t; };
   if (!v) { msg('Elige primero un vehículo.', 'text-rose-300'); return; }
   const km = parseInt($('ac-km').value, 10), intervalo = parseInt($('ac-intervalo').value, 10);
-  const costo = Number($('ac-costo').value || 0), fecha = $('ac-fecha').value;
+  const fecha = $('ac-fecha').value;
   if (!fecha || !(km >= 0) || !(intervalo > 0)) { msg('Revisa la fecha, el kilometraje y el intervalo.', 'text-rose-300'); return; }
   const tipo = $('ac-tipo').value, filtro = $('ac-filtro').checked;
   const btn = $('btn-guardar-aceite'); btn.disabled = true;
   try {
-    if (garajeSoloLectura) {                       // chofer: solo su vehículo, sin costos (lo valida la base de datos)
+    if (garajeSoloLectura) {                       // chofer: solo su vehículo (lo valida la base de datos)
       const { error } = await db.rpc('registrar_cambio_aceite_chofer', {
         p_fecha: fecha, p_km: km, p_tipo: tipo, p_filtro: filtro, p_intervalo: intervalo,
         p_taller: $('ac-taller').value.trim() || null, p_notas: $('ac-notas').value.trim() || null });
@@ -4408,17 +4496,11 @@ async function guardarCambioAceite(ev) {
     }
     const { error } = await db.from('cambios_aceite').insert({
       vehiculo_id: v.id, fecha, km, tipo_aceite: tipo, filtro_aceite: filtro, intervalo_km: intervalo,
-      costo_usd: costo, taller: $('ac-taller').value.trim() || null, notas: $('ac-notas').value.trim() || null });
+      taller: $('ac-taller').value.trim() || null, notas: $('ac-notas').value.trim() || null });
     if (error) { msg('No se guardó: ' + error.message, 'text-rose-300'); return; }
     const { error: e2 } = await db.from('vehiculos').update({
       kilometraje_actual: Math.max(Number(v.kilometraje_actual || 0), km), proximo_cambio_aceite_km: km + intervalo }).eq('id', v.id);
-    let aviso = e2 ? ' Pero no se pudo actualizar el próximo cambio del vehículo: ' + e2.message : '';
-    if (costo > 0 && $('ac-gasto').checked) {
-      const { error: e3 } = await db.from('gastos_flota').insert({
-        fecha, vehiculo_id: v.id, categoria: 'Aceite/Filtros',
-        descripcion: 'Cambio de aceite ' + tipo + (filtro ? ' + filtro' : ''), monto_usd: costo });
-      if (e3) aviso += ' El extra no se registró: ' + e3.message;
-    }
+    const aviso = e2 ? ' Pero no se pudo actualizar el próximo cambio del vehículo: ' + e2.message : '';
     $('form-aceite').classList.add('hidden');
     ['ac-taller', 'ac-notas'].forEach(id => { $(id).value = ''; });
     await pintarGarage();
