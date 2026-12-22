@@ -750,18 +750,12 @@
           <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
             <div class="px-4 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
               <div><h3 class="font-semibold text-white">Tus rutas en vivo</h3>
-                <p class="text-xs text-slate-400">Elige una ruta para ver su chofer, su mapa y sus paradas de hoy, o "Todas las rutas".</p></div>
+                <p class="text-xs text-slate-400">Elige una ruta para verla sola en el mapa, o "Todas las rutas".</p></div>
               <div class="flex flex-wrap items-center gap-3"><span id="c-vivo-estado" class="text-xs text-slate-400" role="status"></span>
                 <button type="button" onclick="encuadrarMapaC()" class="text-xs bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-lg transition">Centrar mapa</button></div>
             </div>
             <div id="c-leyenda" class="px-4 py-2 flex flex-wrap gap-2 border-b border-slate-800"></div>
-            <div id="c-ruta-ind" class="hidden px-4 py-3">
-              <h3 id="cr-titulo" class="font-semibold text-white"></h3>
-              <p id="cr-sub" class="text-xs text-slate-400"></p>
-              <div id="cr-cards" class="grid grid-cols-2 md:grid-cols-5 gap-3 mt-3"></div>
-            </div>
             <div id="mapa-cliente" class="h-[55vh] min-h-[300px]"></div>
-            <ol id="cr-paradas" class="hidden divide-y divide-slate-800"></ol>
             <ul id="c-lista-vivo" class="divide-y divide-slate-800 text-sm"></ul>
           </div>
         </div>
@@ -2783,7 +2777,6 @@ async function cargarEstadoRutasC() {
   estadoC = {}; (data || []).forEach(x => { estadoC[x.ruta_id] = x; });
   estadoCt = Date.now();
   pintarRutasHoyC();
-  pintarTarjetasRutaC();
 }
 
 function pintarKpisC(nVivo) {
@@ -2833,7 +2826,7 @@ function pintarRutasMapaC() {
   aplicarVistaRutaC();
 }
 
-/* ---------- Rutas individuales del cliente: un botón por ruta, con sus tarjetas, su mapa y sus paradas ---------- */
+/* ---------- Rutas individuales del cliente: un botón por ruta; el mapa muestra solo la elegida ---------- */
 const colorRutaC = (id) => COLORES_RUTA[Math.max(0, rutasC.findIndex(r => r.id === id)) % COLORES_RUTA.length];
 
 function pintarBotonesRutaC() {
@@ -2860,55 +2853,7 @@ function aplicarVistaRutaC() {
   Object.entries(trazosC).forEach(([id, capa]) => {
     if (!rutaSelC || id === rutaSelC) mapaC.mapa.addLayer(capa); else mapaC.mapa.removeLayer(capa);
   });
-  const r = rutasC.find(x => x.id === rutaSelC);
-  $('c-ruta-ind').classList.toggle('hidden', !r);
-  $('cr-paradas').classList.toggle('hidden', !r);
-  $('c-lista-vivo').classList.toggle('hidden', !!r);
-  if (!r) return;
-  const color = colorRutaC(r.id), regreso = saleDeHesperia(r.turno), conHesperia = !regreso && esHesperia(r.destino);
-  $('cr-titulo').innerHTML = `<span style="background:${color}" class="inline-block w-3 h-3 rounded-full mr-2"></span>${esc(r.nombre)} · ${esc(r.chofer || 'Sin chofer')}`;
-  $('cr-sub').textContent = [r.turno, 'salida ' + hora(r.hora_inicio), regreso ? 'sale de Hesperia' : 'destino ' + (r.destino || '-'), r.dias].filter(Boolean).join(' · ');
-  const paradas = r.paradas || [];
-  const hesperia = (marca, nota) => `<li class="px-4 py-3 flex items-center gap-3 bg-slate-950/40"><span class="w-6 h-6 shrink-0 rounded-full bg-emerald-600 text-white text-xs flex items-center justify-center">${marca}</span>
-      <div><p class="text-slate-100">Hesperia</p><p class="text-xs text-slate-400">${nota}</p></div></li>`;
-  let n = 0;   // solo se numeran los que viajan
-  const items = paradas.map(p => p.ausente
-    ? `<li class="px-4 py-3 flex items-center gap-3 bg-slate-950/40"><span class="w-6 h-6 shrink-0 rounded-full bg-slate-800 text-slate-500 text-xs flex items-center justify-center">–</span>
-        <div><p class="text-slate-500 line-through">${esc(p.nombre)}</p><p class="text-xs text-amber-300">No viaja hoy</p></div></li>`
-    : `<li class="px-4 py-3 flex items-center justify-between gap-3">
-        <div class="flex items-center gap-3"><span class="w-6 h-6 shrink-0 rounded-full text-white text-xs flex items-center justify-center" style="background:${color}">${++n}</span><p class="text-slate-100">${esc(p.nombre)}</p></div>
-        ${p.lat != null && p.lng != null
-          ? `<a href="https://www.google.com/maps/search/?api=1&query=${Number(p.lat)},${Number(p.lng)}" target="_blank" rel="noopener" class="text-xs text-blue-400 hover:text-blue-300 whitespace-nowrap">Ver punto</a>`
-          : '<span class="text-xs text-amber-300 whitespace-nowrap">Sin punto</span>'}</li>`).join('');
-  $('cr-paradas').innerHTML = (regreso ? hesperia('H', 'Punto de salida') : '')
-    + (items || '<li class="px-4 py-4 text-slate-400">Sin pasajeros cargados para hoy.</li>')
-    + (conHesperia ? hesperia(n + 1, 'Parada final') : '');
-  pintarTarjetasRutaC();
-}
-
-function pintarTarjetasRutaC() {
-  const r = rutasC.find(x => x.id === rutaSelC);
-  if (!r) return;
-  const e = estadoC[r.id], u = filasVivoC.find(x => x.ruta_id === r.id);
-  const activo = !!u && (Date.now() - new Date(u.actualizado_en).getTime()) / 1000 < SIN_SENAL_S;
-  const enCurso = e?.estado === 'en_curso';
-  const conHesperia = !saleDeHesperia(r.turno) && esHesperia(r.destino);
-  const km = u && conHesperia ? metrosEntre([u.lat, u.lng], [HESPERIA.lat, HESPERIA.lng]) / 1000 : null;
-  const [hoyT, hoyN, hoyC] = {
-    programada: ['Aún no sale', 'sale a las ' + hora(r.hora_inicio), 'text-slate-300'],
-    por_iniciar: ['Por salir', 'aún sin salida registrada', 'text-amber-300'],
-    no_iniciada: ['Sin salida', 'sin salida registrada hoy', 'text-amber-300'],
-    en_curso: ['En curso', 'desde las ' + horaLocal(e?.iniciada_en), 'text-emerald-300'],
-    finalizada: ['Finalizada', horaLocal(e?.iniciada_en) + ' a ' + horaLocal(e?.finalizada_en), 'text-white'],
-    no_opera_hoy: ['No sale hoy', '', 'text-slate-300'],
-  }[e?.estado] || ['-', '', 'text-slate-300'];
-  $('cr-cards').innerHTML =
-    tarjeta('Chofer', r.chofer || 'Sin asignar') +
-    tarjeta('Vehículo', r.placa || '-', r.vehiculo || '') +
-    tarjeta('Hoy', hoyT, hoyN, hoyC) +
-    tarjeta('Señal', activo ? 'En vivo' : u || enCurso ? 'Sin señal' : 'Fuera de ruta', u ? hace(u.actualizado_en) : enCurso ? 'sin ubicación reciente' : 'se ve cuando inicia la ruta',
-      activo ? 'text-emerald-300' : u || enCurso ? 'text-amber-300' : 'text-slate-300') +
-    tarjeta('Al Hesperia', km != null ? km.toFixed(1).replace('.', ',') + ' km' : '-', u?.velocidad_kmh != null ? Math.round(u.velocidad_kmh) + ' km/h' : 'en línea recta');
+  $('c-lista-vivo').classList.toggle('hidden', !!rutaSelC);   // con una ruta elegida queda solo el mapa
 }
 
 // Encuadra lo que se está viendo: la ruta elegida o todas, con sus carros
@@ -2964,7 +2909,6 @@ function pintarVivoC() {
     : '<li class="px-4 py-6 text-center text-slate-400">Ningún carro de tu empresa está en ruta ni en un servicio extra ahora mismo. Aparecen aquí cuando el chofer inicia la ruta o el servicio.</li>';
   $('c-vivo-estado').textContent = filas.length ? `${filas.length} en vivo · se actualiza solo` : 'Sin carros en vivo';
   pintarKpisC(filas.length);
-  pintarTarjetasRutaC();
 }
 
 function tablaViajesC(filas) {
