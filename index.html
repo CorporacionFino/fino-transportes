@@ -927,7 +927,7 @@
         </div>
 
         <div id="c-extra" class="hidden space-y-6">
-          <form class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3" onsubmit="enviarExtraC(event)">
+          <form id="cx-form" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3" onsubmit="enviarExtraC(event)">
             <h3 id="cx-titulo" class="font-semibold text-white">Pedir un servicio extra</h3>
             <p class="text-xs text-slate-400">Un traslado fuera de tus rutas fijas. Fino Transportes lo revisa y te responde aquí.</p>
             <p id="cx-aviso" role="status" class="hidden text-sm text-amber-300"></p>
@@ -951,13 +951,15 @@
             </div>
             <div class="flex flex-wrap items-center gap-3">
               <button type="submit" id="cx-enviar" class="text-sm bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg transition">Enviar solicitud</button>
-              <button type="button" id="cx-dejar" onclick="limpiarFormExtraC(true)" class="hidden min-h-[44px] sm:min-h-0 text-sm text-slate-300 hover:text-white underline">Dejar como estaba</button>
+              <button type="button" id="cx-dejar" onclick="salirEdicionExtraC()" class="hidden min-h-[44px] sm:min-h-0 text-sm text-slate-300 hover:text-white underline">Dejar como estaba</button>
+              <button type="button" id="cx-cerrar" onclick="cerrarFormExtraC()" class="hidden min-h-[44px] sm:min-h-0 text-sm text-slate-300 hover:text-white underline">Cerrar</button>
               <p id="cx-msg" role="status" class="text-sm"></p>
             </div>
           </form>
           <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
             <h3 class="font-semibold text-white mb-2">Tus solicitudes</h3>
-            <p id="cx-lista-msg" role="status" class="text-sm"></p>
+            <button type="button" id="cx-otro" onclick="abrirNuevoExtraC()" class="hidden mb-2 min-h-[44px] sm:min-h-0 text-sm bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-lg transition">Pedir otro servicio</button>
+            <p id="cx-lista-msg" role="status" tabindex="-1" class="text-sm"></p>
             <ul id="c-extra-lista" class="divide-y divide-slate-800 text-sm"></ul>
           </div>
           <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
@@ -3390,7 +3392,8 @@ function salirCliente() {
   trazosC = {}; marcasC = {}; primeraC = true; clienteCtx = null; estadoC = {}; estadoCt = 0; rutaSelC = null; filasVivoC = [];
   // el formulario de servicio extra no pasa de una cuenta a otra
   empresaC = null; pasExtraC = { hay: false, manual: false, puesto: false };
-  editExtraC = null; solExtraC = {}; pintarEdicionExtraC(); $('cx-lista-msg').textContent = ''; $('c-extra-lista').innerHTML = '';
+  editExtraC = null; solExtraC = {}; abiertoExtraC = false; notaExtraC = null; pintarEdicionExtraC(); pintarFormExtraC();
+  $('cx-lista-msg').textContent = ''; $('c-extra-lista').innerHTML = '';
   $('cx-lista').innerHTML = ''; $('c-extra').querySelector('form').reset(); $('cx-msg').textContent = ''; pintarModoExtraC();
 }
 
@@ -3421,6 +3424,7 @@ async function mostrarC(tab) {
     // refresca solo para ver cuándo un chofer acepta (solo con la pestaña del navegador visible)
     relojExtraC = setInterval(() => { if (document.visibilityState === 'visible') cargarSolicitudesC(['servicio_extra'], 'c-extra-lista'); }, 60000);
     cargarHistorialExtrasC();   // sin await: carga a la vez que la lista
+    if (!$('c-extra-lista').innerHTML) $('c-extra-lista').innerHTML = '<li class="py-4 text-slate-400">Cargando…</li>';
     return cargarSolicitudesC(['servicio_extra'], 'c-extra-lista');
   }
   if (tab === 'c-avisos') {
@@ -3778,8 +3782,10 @@ function aceptacionExtraHtml(s, conEmpresa) {
 async function cargarSolicitudesC(tipos, ulId) {
   const { data, error } = await db.from('solicitudes').select('*').in('tipo', tipos).order('creado_en', { ascending: false }).limit(30);
   $(ulId).innerHTML = error ? `<li class="py-3 text-rose-400">No se pudo cargar: ${esc(error.message)}</li>`
-    : (data || []).length ? data.map(s => itemSolicitud(s)).join('') : '<li class="py-4 text-slate-400">Todavía no has enviado nada.</li>';
+    : (data || []).length ? data.map(s => ulId === 'c-extra-lista' ? tarjetaExtraC(s) : itemSolicitud(s)).join('') : '<li class="py-4 text-slate-400">Todavía no has enviado nada.</li>';
   if (!error && ulId === 'c-extra-lista') revisarEdicionExtraC(data || []);
+  // sin haber podido cargar nunca, el formulario sale como siempre
+  if (error && ulId === 'c-extra-lista' && !Object.keys(solExtraC).length) { abiertoExtraC = true; pintarFormExtraC(); }
   if (!error) chatInsignias((data || []).filter(s => s.tipo === 'servicio_extra' && s.aceptada_chofer).map(s => s.id));
 }
 
@@ -3848,6 +3854,58 @@ function marcarEdicionExtraC() {
   e.marcada = true;
 }
 
+/* El formulario de pedir solo está a la vista si no hay nada que cambiar, o si se abre a propósito:
+   así no se llena otra vez creyendo que un cambio se perdió */
+let abiertoExtraC = false;
+let notaExtraC = null;   // «Cambios guardados» en la tarjeta; sobrevive a la recarga de la lista
+const hayCambiablesC = () => Object.values(solExtraC).some(puedeCambiarExtraC);
+const cuandoServicioC = (fecha, h) => (fecha === hoy() ? 'hoy' : 'el ' + fechaC(fecha)) + (h ? ' a las ' + hora(h) : '');
+
+function pintarFormExtraC() {
+  const ver = abiertoExtraC || !!editExtraC, hay = hayCambiablesC();
+  $('cx-form').classList.toggle('hidden', !ver);
+  $('cx-otro').classList.toggle('hidden', ver || !hay);
+  $('cx-cerrar').classList.toggle('hidden', !hay || !!editExtraC);
+}
+
+function tarjetaExtraC(s) {
+  const nota = notaExtraC?.id === s.id ? `<p id="cx-nota" role="status" class="text-sm font-semibold text-emerald-300">${esc(notaExtraC.texto)}</p>` : '';
+  return itemSolicitud(s).replace('<li class="py-4 space-y-2">', () => `<li id="sol-${esc(s.id)}" tabindex="-1" class="py-4 space-y-2">${nota}`);
+}
+
+function quitarNotaExtraC() {
+  notaExtraC = null;
+  $('cx-nota')?.remove?.();
+  $('cx-lista-msg').textContent = '';
+}
+
+function irAExtraC(el) {
+  el.style.scrollMarginTop = '80px';   // la barra de arriba es fija
+  el.scrollIntoView({ block: 'start' });
+  el.focus({ preventScroll: true });
+}
+
+function abrirNuevoExtraC() {
+  quitarNotaExtraC();
+  limpiarFormExtraC(true);
+  abiertoExtraC = true;
+  pintarFormExtraC();
+  irAExtraC($('cx-form'));
+  $('cx-fecha').focus({ preventScroll: true });
+}
+
+function cerrarFormExtraC() {
+  limpiarFormExtraC(true);
+  $('cx-otro').focus();
+}
+
+function salirEdicionExtraC() {
+  const id = editExtraC?.id;
+  limpiarFormExtraC(true);
+  const tarjeta = $('sol-' + id);
+  if (tarjeta) irAExtraC(tarjeta);
+}
+
 function modificarExtraC(id) {
   const s = solExtraC[id];
   if (!s || enviandoExtraC || !puedeCambiarExtraC(s)) return;
@@ -3855,38 +3913,39 @@ function modificarExtraC(id) {
   $('cx-fecha').value = s.fecha; $('cx-hora').value = String(s.hora || '').slice(0, 5);
   $('cx-origen').value = s.origen || ''; $('cx-destino').value = s.destino || '';
   $('cx-notas').value = s.mensaje || ''; $('cx-pas').value = s.num_pasajeros || '';
-  $('cx-msg').textContent = ''; $('cx-lista-msg').textContent = '';
+  $('cx-msg').textContent = ''; quitarNotaExtraC();
   document.querySelectorAll('#cx-lista input').forEach(x => { x.checked = false; });
   pasExtraC.manual = !s.pasajero_ids;
-  marcarEdicionExtraC(); pintarEdicionExtraC(); pintarModoExtraC();
-  const form = $('c-extra').querySelector('form');
-  form.style.scrollMarginTop = '80px';   // la barra de arriba es fija
-  form.scrollIntoView({ block: 'start' });
+  marcarEdicionExtraC(); pintarEdicionExtraC(); pintarModoExtraC(); pintarFormExtraC();
+  irAExtraC($('cx-form'));
   $('cx-fecha').focus({ preventScroll: true });
 }
 
-// Vuelve al formulario de pedir; al salir de una modificación la fecha vuelve a hoy
+// Cierra el formulario y lo deja como para pedir; al salir de una modificación la fecha vuelve a hoy
 function limpiarFormExtraC(salir) {
   editExtraC = null;
+  abiertoExtraC = false;
   ['cx-destino', 'cx-pas', 'cx-notas'].forEach(id => { $(id).value = ''; });
   if (salir) { $('cx-fecha').value = hoy(); $('cx-msg').textContent = ''; }
   predeterminadosExtraC(false);
   document.querySelectorAll('#cx-lista input').forEach(x => { x.checked = false; });
   pasExtraC.manual = false;
-  pintarEdicionExtraC(); pintarModoExtraC();
+  pintarEdicionExtraC(); pintarModoExtraC(); pintarFormExtraC();
 }
 
 // Tras recargar la lista: si lo que se edita se canceló o ya empezó, se sale; si un chofer lo aceptó, se avisa
 function revisarEdicionExtraC(filas) {
   solExtraC = Object.fromEntries(filas.map(s => [s.id, s]));
-  const s = editExtraC && solExtraC[editExtraC.id];
-  if (!editExtraC) return;
-  if (!s || !puedeCambiarExtraC(s)) {
-    limpiarFormExtraC(true);
-    return mensajeForm('cx-msg', 'Esa solicitud ya no se puede modificar.', false);
+  if (editExtraC) {
+    const s = solExtraC[editExtraC.id];
+    if (!s || !puedeCambiarExtraC(s)) {
+      limpiarFormExtraC(true);
+      mensajeForm('cx-lista-msg', 'Esa solicitud ya no se puede modificar.', false);
+    } else { editExtraC.chofer = s.aceptada_chofer || ''; pintarEdicionExtraC(); }
   }
-  editExtraC.chofer = s.aceptada_chofer || '';
-  pintarEdicionExtraC();
+  // sin nada que cambiar el formulario queda a la vista; una vez abierto, recargar no lo cierra
+  if (!hayCambiablesC()) abiertoExtraC = true;
+  pintarFormExtraC();
 }
 
 let cancelandoExtraC = false;
@@ -3899,7 +3958,9 @@ async function cancelarExtraC(id, boton) {
   try {
     const { error } = await db.rpc('cliente_cancelar_extra', { p_id: id });
     if (!error && editExtraC?.id === id) limpiarFormExtraC(true);
+    quitarNotaExtraC();
     mensajeForm('cx-lista-msg', error ? 'No se pudo cancelar: ' + error.message : 'Solicitud cancelada.', !error);
+    $('cx-lista-msg').focus?.();
     await cargarSolicitudesC(['servicio_extra'], 'c-extra-lista');
   } finally {
     cancelandoExtraC = false; boton.disabled = false;
@@ -3942,18 +4003,32 @@ async function enviarExtraC(ev) {
   if (edit?.ids && !pasExtraC.hay) return mensajeForm('cx-msg', 'Todavía no cargó la lista de personas. Espera un momento o recarga la página.', false);
   enviandoExtraC = true; $('cx-enviar').disabled = true; $('cx-dejar').disabled = true;
   try {
-    let q = db.from('solicitudes').select('id, respuesta')
+    // una nueva avisa si ya hay otra ese día; al modificar, solo si queda otra a la misma hora
+    const { data: otras } = await db.from('solicitudes').select('id, hora, respuesta, servicio_iniciado_en')
       .eq('tipo', 'servicio_extra').eq('empresa_id', fila.empresa_id).eq('fecha', fila.fecha).neq('estado', 'Rechazada');
-    q = fila.hora ? q.eq('hora', fila.hora) : q.is('hora', null);
-    const { data: otras } = await q;
-    const choca = (otras || []).some(x => x.id !== edit?.id && x.respuesta !== CANCELADA_C);
-    if (choca && !confirm('Ya pediste un servicio extra para esa fecha y hora. ¿' + (edit ? 'Guardar de todas formas?' : 'Enviar otro?'))) return;
+    const hhmm = (h) => String(h || '').slice(0, 5);
+    const choca = (otras || []).find(x => x.id !== edit?.id && x.respuesta !== CANCELADA_C
+      && (edit ? hhmm(x.hora) === hhmm(fila.hora) : !x.servicio_iniciado_en));
+    if (choca && !confirm(edit ? 'Ya pediste un servicio extra para esa fecha y hora. ¿Guardar de todas formas?'
+      : 'Ya tienes un servicio para ' + cuandoServicioC(fila.fecha, choca.hora) + '. ¿Pedir OTRO además de ese? Para cambiar el que ya tienes, pulsa Cancelar y usa Modificar.')) return;
     if (editExtraC !== edit) return;   // mientras tanto se canceló o cambió lo que se editaba
     const { error } = edit ? await db.rpc('cliente_modificar_extra', cambioExtraC(edit.id, fila)) : await db.from('solicitudes').insert(fila);
     if (error) return mensajeForm('cx-msg', (edit ? 'No se pudo guardar: ' : 'No se pudo enviar: ') + error.message, false);
+    quitarNotaExtraC();
     limpiarFormExtraC(!!edit);
-    mensajeForm('cx-msg', edit ? 'Cambios guardados.' : 'Solicitud enviada. Fino Transportes la revisará y te responderá aquí.', true);
-    cargarSolicitudesC(['servicio_extra'], 'c-extra-lista');
+    $('cx-msg').textContent = '';
+    if (!edit) {
+      mensajeForm('cx-lista-msg', 'Solicitud enviada. Fino Transportes la revisará y te responderá aquí.', true);
+      $('cx-lista-msg').focus?.();
+      await cargarSolicitudesC(['servicio_extra'], 'c-extra-lista');
+      return;
+    }
+    const personas = ids.length && lista ? ids.length : n;
+    const texto = 'Cambios guardados: ' + cuandoServicioC(fila.fecha, fila.hora) + ', ' + personas + ' pasajero' + (personas === 1 ? '' : 's') + '.';
+    notaExtraC = { id: edit.id, texto };
+    await cargarSolicitudesC(['servicio_extra'], 'c-extra-lista');
+    const tarjeta = $('sol-' + edit.id);
+    if (tarjeta) irAExtraC(tarjeta); else mensajeForm('cx-lista-msg', texto, true);
   } finally {
     enviandoExtraC = false; $('cx-enviar').disabled = false; $('cx-dejar').disabled = false;
   }
@@ -6092,7 +6167,8 @@ async function panelChofer() {
   $('tarjetas-chofer').innerHTML =
     tarjeta('Mis viajes', data.length) + tarjeta('Kilómetros', km) + tarjeta('Pago por extras', usd(pago), 'aparte de tu base');
   pintarTabla('chofer-head', 'chofer-body', [
-    { t: 'Fecha', v: f => esc(fechaC(f.fecha)) },
+    { t: 'Fecha', v: f => { const e = etiquetaViaje(f);
+      return esc(fechaC(f.fecha)) + (e ? `<span class="block whitespace-nowrap text-xs ${f.turno === 'Mañana' ? 'text-amber-300' : f.turno === 'Tarde' ? 'text-sky-300' : 'text-slate-400'}">${esc(e)}</span>` : ''); } },
     { t: 'Pasajeros', v: f => escd(f.pasajeros) },
     { t: 'Ruta', v: f => esc(f.origen) + ' → ' + esc(f.destino) },
     { t: 'Km', der: true, v: f => esc(f.distancia_km) },
@@ -6110,6 +6186,11 @@ async function panelChofer() {
         <span>${esc(fechaC(x.fecha))} · ${esc(x.concepto)}</span>
         <span class="${x.liquidado ? 'text-slate-500 line-through' : 'text-amber-300'}">${usd(x.monto_usd)}</span></li>`).join('')
     : '<li class="py-2 text-slate-400">No tienes facturas registradas.</li>';
+}
+
+// «Tarde · 6:04 pm»: en qué turno fue el viaje y a qué hora
+function etiquetaViaje(v) {
+  return [v.turno || (v.es_viaje_extra ? 'Servicio extra' : ''), v.hora ? hora(v.hora) : ''].filter(Boolean).join(' · ');
 }
 
 // Mapa con los puntos que el administrador cargó en cada viaje
@@ -6130,7 +6211,7 @@ async function mapaDeMisViajes(viajes) {
   if (!mapaChofer) mapaChofer = crearMapa('mapa-chofer');
   const sel = $('selector-viaje');
   sel.innerHTML = viajesChofer.map((v, i) =>
-    `<option value="${i}">${esc(fechaC(v.fecha))}${v.hora ? ' ' + esc(hora(v.hora)) : ''} · ${esc(v.origen)} → ${esc(v.destino)}${v.estado === 'Pendiente' ? ' (pendiente)' : ''}</option>`).join('');
+    `<option value="${i}">${esc(fechaC(v.fecha))}${etiquetaViaje(v) ? ' · ' + esc(etiquetaViaje(v)) : ''} · ${esc(v.origen)} → ${esc(v.destino)}${v.estado === 'Pendiente' ? ' (pendiente)' : ''}</option>`).join('');
   const pend = viajesChofer.map((v, i) => [v, i]).filter(([v]) => v.estado === 'Pendiente');
   const inicial = pend.length ? pend[pend.length - 1][1] : 0;
   sel.value = String(inicial);
