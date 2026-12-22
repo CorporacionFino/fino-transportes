@@ -173,6 +173,7 @@
     .tarjeta-link:hover { border-color: var(--verde-marca) !important; box-shadow: 0 1px 0 var(--verde-marca); }
     .tarjeta-link:active { transform: scale(.985); }
     /* Inicio: el margen manda (doble ancho, barra lima y cifra mayor) */
+    .plegada > li:not(:first-child):not([data-fijo]) { display: none; }   /* bloques del Inicio: solo la primera línea */
     #kpis > :first-child { grid-column: 1 / -1; border-left: 4px solid var(--lima) !important; }
     @media (max-width: 767px) { #kpis > :last-child { grid-column: 1 / -1; } }   /* sin hueco: la primera y la última ocupan la fila */
     #kpis > :first-child .text-2xl { font-size: 2.6rem !important; line-height: 1; }
@@ -1346,6 +1347,7 @@ async function cargarRutasSinSalida() {
         <p class="text-xs text-slate-400">${esc(r.conductor)}</p>
         ${r.aviso_chofer ? `<p class="text-xs text-emerald-300">El chofer avisó que sí la hizo${r.aviso_mensaje ? ': “' + esc(r.aviso_mensaje) + '”' : ''}</p>` : ''}</div>
       <button type="button" onclick="registrarSinSalida('${esc(r.ruta_id)}', '${esc(r.fecha)}', this)" class="text-xs bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white px-3 py-1.5 rounded-lg transition">Registrar como realizada</button></li>`).join('');
+  plegar('ss-lista');
 }
 async function registrarSinSalida(rutaId, fecha, btn) {
   if (!confirm('¿Registrar esta ruta como realizada el ' + fechaC(fecha) + '? Se creará el viaje. El cobro del chofer no cambia: las rutas van incluidas en su base.')) return;
@@ -1353,6 +1355,24 @@ async function registrarSinSalida(rutaId, fecha, btn) {
   const { error } = await db.rpc('admin_registrar_ruta', { p_ruta_id: rutaId, p_fecha: fecha });
   if (error) { btn.disabled = false; alert('No se pudo registrar: ' + error.message); return; }
   cargarRutasSinSalida(); cargarRutasHoyAdmin(); cargarPorResolver();
+}
+
+/* ---------- Inicio: bloques minimizados (se ve la primera línea; "Ver más" abre el resto) ---------- */
+const bloqueAbierto = {};   // por lista; se conserva cuando el bloque se repinta cada minuto
+function plegar(ulId, abrir) {
+  const ul = $(ulId);
+  if (abrir !== undefined) bloqueAbierto[ulId] = abrir;
+  const abierto = !!bloqueAbierto[ulId];
+  const resto = Math.max(0, ul.querySelectorAll(':scope > li:not([data-fijo])').length - 1);
+  let b = $(ulId + '-mas');
+  if (!b) {
+    ul.insertAdjacentHTML('afterend', `<button type="button" id="${ulId}-mas" aria-controls="${ulId}" onclick="plegar('${ulId}', !bloqueAbierto['${ulId}'])" class="w-full text-left px-4 py-3 text-sm text-blue-400 hover:text-blue-300 border-t border-slate-800"></button>`);
+    b = $(ulId + '-mas');
+  }
+  ul.classList.toggle('plegada', !abierto);
+  b.classList.toggle('hidden', !resto);
+  b.setAttribute('aria-expanded', String(abierto));
+  b.innerHTML = abierto ? 'Ver menos <span aria-hidden="true">▴</span>' : 'Ver ' + resto + ' más <span aria-hidden="true">▾</span>';
 }
 
 /* ---------- Inicio: lo que necesita que el admin haga algo ---------- */
@@ -1383,7 +1403,7 @@ async function cargarPorResolver() {
   if (sol.count) items.push([pl(sol.count, 'solicitud de las empresas sin responder', 'solicitudes de las empresas sin responder'), 'Servicios extra, avisos y reportes.', 'Responder', "mostrar('solicitudes')"]);
   if (ru.data?.length) items.push([pl(ru.data.length, 'ruta sin chofer', 'rutas sin chofer'), ru.data.map(r => (r.empresas?.nombre ? r.empresas.nombre + ' · ' : '') + nomRuta(r)).join(', '), 'Asignar chofer', "mostrar('rutas')"]);
   if (sp.count) items.push([pl(sp.count, 'servicio extra terminado sin precio', 'servicios extra terminados sin precio'), 'Sin precio no entran en lo que cobras ni en lo que te queda.', 'Poner precio', "spFiltro='sin'; mostrar('gastos')"]);
-  if (nSS) items.push([pl(nSS, 'ruta sin salida registrada', 'rutas sin salida registrada'), 'De los últimos 7 días. Si se hizo, regístrala.', 'Ver cuáles', "$('ss-bloque').scrollIntoView({ block: 'start' })"]);
+  if (nSS) items.push([pl(nSS, 'ruta sin salida registrada', 'rutas sin salida registrada'), 'De los últimos 7 días. Si se hizo, regístrala.', 'Ver cuáles', "plegar('ss-lista', true); $('ss-bloque').scrollIntoView({ block: 'start' })"]);
   if (fa.data?.length) items.push([pl(fa.data.length, 'factura de chofer vencida sin pagar', 'facturas de chofer vencidas sin pagar'), 'De quincenas que ya cerraron: ' + usd(fa.data.reduce((s, x) => s + Number(x.neto_usd || 0), 0)) + '.', 'Ver facturas', "mostrar('adelantos')"]);
   const raros = (ve.data || []).filter(kmDudoso);
   if (raros.length) items.push([pl(raros.length, 'carro con el kilometraje por revisar', 'carros con el kilometraje por revisar'), raros.map(x => x.marca_modelo + ' (' + x.placa + '): tiene ' + km(x.kilometraje_actual) + ', próximo aceite ' + km(x.proximo_cambio_aceite_km)).join(' · '), 'Corregir', "mostrar('vehiculos')"]);
@@ -1397,14 +1417,15 @@ async function cargarPorResolver() {
   $('pr-lista').innerHTML = items.map(([t, d, b, acc]) => `<li class="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
       <div class="min-w-0 flex-1" style="min-width:14rem"><p class="${b ? 'text-amber-300 font-semibold' : 'text-slate-100'}">${esc(t)}</p><p class="text-xs text-slate-400">${esc(d)}</p></div>
       ${b ? `<button type="button" onclick="${acc}" class="text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition">${b}</button>` : ''}</li>`).join('')
-    + (fallo ? '<li class="px-4 py-3 text-rose-400">No se pudo revisar todo. Puede faltar algo en esta lista; recarga la página.</li>'
+    + (fallo ? '<li data-fijo class="px-4 py-3 text-rose-400">No se pudo revisar todo. Puede faltar algo en esta lista; recarga la página.</li>'
       : items.length ? '' : '<li class="px-4 py-4 text-slate-400">Nada pendiente.</li>');
+  plegar('pr-lista');
 }
 
 async function cargarRutasHoyAdmin() {
   if (!$('rh-lista')) return;
   const { data, error } = await db.rpc('admin_estado_rutas');
-  if (error) { $('rh-lista').innerHTML = `<li class="px-4 py-3 text-rose-400">No se pudieron cargar las rutas de hoy: ${esc(error.message)}</li>`; return; }
+  if (error) { $('rh-lista').innerHTML = `<li data-fijo class="px-4 py-3 text-rose-400">No se pudieron cargar las rutas de hoy: ${esc(error.message)}</li>`; plegar('rh-lista'); return; }
   const filas = data || [];
   $('rh-fecha').textContent = fechaC(hoy());
   const cuenta = (e) => filas.filter(r => r.estado === e).length;
@@ -1418,6 +1439,7 @@ async function cargarRutasHoyAdmin() {
         <p class="text-xs text-slate-400">${r.conductor ? esc(r.conductor) : '<span class="text-amber-300">Sin chofer asignado</span>'} · ${esc(r.pasajeros)} pasajero${r.pasajeros === 1 ? '' : 's'}${aus ? ' · <span class="text-amber-300">' + aus + ' no viaja' + (aus > 1 ? 'n' : '') + ' hoy</span>' : ''}</p></div>
       ${insigniaRutaHoyA(r)}</li>`;
   }).join('') : '<li class="px-4 py-4 text-slate-400">No hay rutas activas.</li>';
+  plegar('rh-lista');
 }
 
 async function cargarInicio() {
