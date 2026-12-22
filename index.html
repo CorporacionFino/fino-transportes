@@ -25,20 +25,21 @@
     /* ===== Rediseño visual: señalización vial. Solo estilos; la estructura y los datos no cambian. =====
        Asfalto (cabecera) · concreto (fondo) · amarillo de línea de calzada (único acento) */
     :root {
-      --concreto: #E8EEEA; --superficie: #FFFFFF; --superficie-2: #E3E8EC;
+      --concreto: #F7F9F8; --superficie: #FFFFFF; --superficie-2: #EAEFEC;
       --asfalto: #1A2027; --tinta: #161C22; --tinta-2: #2A333B; --tinta-3: #3D4852; --tinta-mute: #55616C;
-      --linea: #D2D9DF; --linea-fuerte: #B5BFC8;
+      --linea: #DDE4E0; --linea-fuerte: #B9C4BE;
       --lima: #8CCB3F; --verde-marca: #23803A; --verde-osc: #14532B; --azul: #1B5FA8;
       --verde: #17663B; --rojo: #A8281F; --ambar: #7F5400;
       --f-display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
       --f-texto: 'Barlow', system-ui, -apple-system, 'Segoe UI', sans-serif;
-      --radio: 6px;
+      --radio: 8px; --cabecera: 64px; --lateral: 14.5rem;
     }
     body { background: var(--concreto) !important; color: var(--tinta) !important; font-family: var(--f-texto) !important; font-size: 16px; line-height: 1.5; }
     h1, h2, h3, h4 { font-family: var(--f-display) !important; letter-spacing: .01em; }
     h2 { font-size: 1.6rem !important; line-height: 1.1; color: var(--tinta) !important; }
-    h3 { font-size: 1.25rem !important; line-height: 1.15; }
-    h4 { font-size: 1.1rem !important; }
+    h3, h4 { font-family: var(--f-texto) !important; font-weight: 600; letter-spacing: 0; }
+    h3 { font-size: 1.0625rem !important; line-height: 1.3; }
+    h4 { font-size: .975rem !important; }
     body .text-2xl { font-family: var(--f-display) !important; font-size: 2.1rem !important; line-height: 1 !important; font-variant-numeric: tabular-nums; }
     table { font-variant-numeric: tabular-nums; }
     :focus-visible { outline: 2px solid var(--azul) !important; outline-offset: 2px; }
@@ -78,13 +79,11 @@
 
     /* Cabecera: asfalto con la línea central amarilla como firma */
     header { background: #fff !important; border: 0 !important; position: sticky; }
-    header::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 5px;
-      background: repeating-linear-gradient(90deg, var(--lima) 0 34px, transparent 34px 46px, var(--verde-marca) 46px 58px, transparent 58px 70px); }
+    header::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--linea); }
     header h1 { color: var(--verde-osc) !important; font-size: 1.35rem !important; text-transform: uppercase; letter-spacing: .05em; line-height: 1; white-space: nowrap; }
     .logo-marca { height: 40px; width: 40px; object-fit: contain; mix-blend-mode: multiply; }
     header > div { padding-top: .5rem !important; padding-bottom: .6rem !important; flex-wrap: nowrap !important; }
-    header .datos-empresa { display: none; font-size: .7rem; }
-    @media (min-width: 768px) { header .datos-empresa { display: block; } header h1 { font-size: 1.6rem !important; } .logo-marca { height: 48px; width: 48px; } }
+    @media (min-width: 768px) { header h1 { font-size: 1.6rem !important; } .logo-marca { height: 48px; width: 48px; } }
 
     /* Botones */
     body .bg-blue-600 { background: var(--verde-marca) !important; color: #fff !important; font-weight: 600; }
@@ -92,8 +91,14 @@
     body .bg-slate-700 { background: var(--tinta-2) !important; color: #fff !important; }
     body .hover\:bg-slate-600:hover { background: var(--tinta) !important; }
     body .bg-slate-700.text-white { color: #fff !important; }
+    body button.bg-slate-700, body a.bg-slate-700, body button.bg-slate-700.text-white, body a.bg-slate-700.text-white { background: #fff !important; color: var(--tinta-2) !important; border: 1px solid var(--linea-fuerte) !important; font-weight: 600; }
+    body button.bg-slate-700:hover, body a.bg-slate-700:hover { background: #EEF3F0 !important; border-color: var(--tinta-mute) !important; }
     body .bg-emerald-600 { background: #1E7B4A !important; color: #fff !important; }
     body .hover\:bg-emerald-500:hover { background: #17663B !important; }
+    /* botones de color: letra blanca siempre legible */
+    body button.bg-amber-600 { background: #8A5A00 !important; color: #fff !important; }
+    body button.bg-amber-600:hover { background: #6B4700 !important; }
+    body button[class*='bg-emerald-7'], body button[class*='bg-sky-7'], body .bg-sky-700.text-white { color: #fff !important; }
     body .bg-rose-600 { background: #B3261E !important; color: #fff !important; }
     body .hover\:bg-rose-500:hover { background: #8F1D17 !important; }
     body button, body a.bg-slate-700, body a.bg-emerald-600 { font-family: var(--f-texto); }
@@ -113,7 +118,6 @@
     #vista-admin > #pestanas { grid-column: 1; grid-row: 1 / span 40; position: sticky; top: 5.5rem; flex-direction: column;
       overflow-x: visible; overflow-y: auto; max-height: calc(100vh - 7rem); padding: .5rem; gap: .15rem !important; }
     #vista-admin > #pestanas .tab { display: block; width: 100%; text-align: left; font-size: .9rem !important; padding: .6rem .85rem !important; }
-    #vista-admin > #pestanas .tab.bg-blue-600 { box-shadow: inset 3px 0 0 var(--lima); }
     #btn-menu, #velo-menu { display: none; }
     @media (max-width: 767px) {
       #vista-admin { display: block; }
@@ -141,7 +145,6 @@
     #vista-chofer > #pestanas-chofer { grid-column: 1; grid-row: 1 / span 40; position: sticky; top: 5.5rem; flex-direction: column;
       overflow-x: visible; overflow-y: auto; max-height: calc(100vh - 7rem); padding: .5rem; gap: .15rem !important; margin-top: 0 !important; }
     #vista-chofer > #pestanas-chofer .tab { display: flex; align-items: center; justify-content: space-between; gap: .5rem; width: 100%; text-align: left; font-size: .9rem !important; padding: .6rem .85rem !important; }
-    #vista-chofer > #pestanas-chofer .tab.bg-blue-600 { box-shadow: inset 3px 0 0 var(--lima); }
     #pestanas-chofer .insignia { font-size: .7rem; min-width: 1.25rem; text-align: center; padding: 0 .35rem; border-radius: 999px; background: #B45309; color: #fff; }
     .sec-chofer.hidden { display: none; }
     @media (max-width: 767px) {
@@ -155,12 +158,13 @@
     @media (prefers-reduced-motion: reduce) { #vista-chofer > #pestanas-chofer, body.menu-abierto #vista-chofer > #pestanas-chofer { transition: none; } }
     .tab { flex: 0 0 auto; white-space: nowrap; background: transparent; color: var(--tinta-3); border: 0 !important; border-radius: 8px !important;
       font-family: var(--f-texto); font-size: .85rem !important; font-weight: 600; padding: .45rem .8rem !important; }
+    .tab { transition: none !important; }   /* la sección marcada cambia al instante */
     .tab:hover { background: #EEF2F0 !important; }
-    .tab.bg-blue-600 { background: var(--verde-marca) !important; color: #fff; }
+    .tab.bg-blue-600 { background: #E0F0E3 !important; color: var(--verde-osc) !important; }
     body .border-blue-500 { border-color: var(--lima) !important; }
 
     /* Tablas */
-    thead th { font-family: var(--f-display); font-size: .95rem !important; font-weight: 600; text-transform: uppercase; letter-spacing: .07em; color: var(--tinta-3) !important; }
+    thead th { font-family: var(--f-texto); font-size: .8125rem !important; font-weight: 600; color: var(--tinta-mute) !important; }
     thead { border-color: var(--linea) !important; }
 
     /* Estados (insignias y avisos) */
@@ -172,13 +176,53 @@
     .tarjeta-link { display: flex; flex-direction: column; justify-content: flex-start; align-items: flex-start; width: 100%; font: inherit; cursor: pointer; transition: border-color .18s ease-out, box-shadow .18s ease-out; }
     .tarjeta-link:hover { border-color: var(--verde-marca) !important; box-shadow: 0 1px 0 var(--verde-marca); }
     .tarjeta-link:active { transform: scale(.985); }
-    /* Inicio: el margen manda (doble ancho, barra lima y cifra mayor) */
     .flecha::after { content: ' ▾'; color: var(--verde-marca); }   /* se abre y se cierra */
     details[open] > summary .flecha::after { content: ' ▴'; }
     .plegada > li:not(:first-child):not([data-fijo]) { display: none; }   /* bloques del Inicio: solo la primera línea */
-    #kpis > :first-child { grid-column: 1 / -1; border-left: 4px solid var(--lima) !important; }
-    @media (max-width: 767px) { #kpis > :last-child { grid-column: 1 / -1; } }   /* sin hueco: la primera y la última ocupan la fila */
-    #kpis > :first-child .text-2xl { font-size: 2.6rem !important; line-height: 1; }
+    #pestanas .tab:not(.bg-blue-600), #pestanas-chofer .tab:not(.bg-blue-600) { font-weight: 500; }
+    .grupo-menu { font-size: .75rem; font-weight: 500; color: var(--tinta-mute); padding: 1rem .85rem .3rem; }
+    .grupo-menu:first-child { padding-top: .25rem; }
+    /* En PC el menú va pegado a la izquierda, a todo el alto, y el contenido ocupa el resto */
+    @media (min-width: 768px) {
+      header > div { max-width: none !important; height: var(--cabecera); padding: 0 1.25rem 3px !important; }
+      #vista-admin, #vista-chofer { display: block; }
+      #vista-admin > * + *, #vista-chofer > * + * { margin-top: 1.25rem !important; }
+      #vista-admin > #pestanas, #vista-chofer > #pestanas-chofer { position: fixed; top: var(--cabecera); left: 0; bottom: 0; width: var(--lateral); max-height: none; margin: 0 !important;
+        padding: 1rem .75rem; border: 0; border-right: 1px solid var(--linea); border-radius: 0; z-index: 900; }
+      #vista-admin > #pestanas .tab, #vista-chofer > #pestanas-chofer .tab { padding: .5rem .85rem !important; }
+      body:has(#vista-admin:not(.hidden)) main, body:has(#vista-chofer:not(.hidden)) main { margin-left: var(--lateral) !important; margin-right: 0 !important; padding: 1.5rem 2rem 3rem !important; max-width: 78rem !important; }
+      body:has(#vista-app.hidden) main { margin-left: auto !important; margin-right: auto !important; }
+    }
+    /* Inicio: las cuentas de la quincena, leídas como una resta */
+    .cuentas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
+    .cuentas-queda { padding: 1.5rem; }
+    .cuentas-extra { margin-top: .9rem; font-size: .875rem; color: var(--tinta-mute); }
+    .cuentas-extra button { color: var(--azul); font-weight: 500; }
+    .cuentas-extra button:hover { text-decoration: underline; }
+    .cuentas-cifra { font-family: var(--f-display); font-weight: 600; font-size: 3.25rem; line-height: 1; font-variant-numeric: tabular-nums; margin: .35rem 0 .9rem; }
+    .cuentas-barra { display: flex; gap: 2px; height: 8px; border-radius: 4px; overflow: hidden; }
+    .cuentas-barra i, .cuentas-clave i { background: var(--c); }
+    .cuentas-clave { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin-top: .6rem; font-size: .8125rem; color: var(--tinta-3); }
+    .cuentas-clave i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: .4rem; }
+    .cuentas-filas { border-left: 1px solid var(--linea); display: flex; flex-direction: column; }
+    .cuenta { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .1rem 1rem; padding: 1rem 1.5rem; text-align: left; width: 100%; }
+    .cuenta + .cuenta { border-top: 1px solid var(--linea); }
+    button.cuenta:hover { background: #F3F8F4; }
+    button.cuenta:hover b { text-decoration: underline; text-underline-offset: 3px; }
+    .cuenta b { font-weight: 600; }
+    .cuenta .monto { font-family: var(--f-display); font-weight: 600; font-size: 1.6rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+    .cuenta small { display: block; font-size: .8125rem; color: var(--tinta-mute); }
+    .ini-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; align-items: start; }
+    .ruta-hora { width: 5rem; flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .cuenta-num { display: inline-block; min-width: 1.5rem; padding: 0 .45rem; margin-left: .35rem; border-radius: 999px; background: #FBEBB8; color: #6B4700; font-size: .8125rem; font-weight: 600; text-align: center; }
+    .cuenta-num:empty { display: none; }
+    @media (max-width: 1179px) { .ini-cols { grid-template-columns: minmax(0, 1fr); } }
+    @media (max-width: 767px) {
+      .cuentas { grid-template-columns: minmax(0, 1fr); }
+      .cuentas-queda { padding: 1rem; } .cuenta { padding: .75rem 1rem; } .cuentas-cifra { font-size: 2.75rem; }
+      .cuentas-filas { border-left: 0; border-top: 1px solid var(--linea); }
+      #atajos-inicio button { min-height: 44px; }
+    }
     /* Textos de ayuda: 13 px en lugar de 12 */
     #vista-app p.text-xs, #vista-app label.text-xs, #vista-app span.text-xs { font-size: .8125rem !important; }
     /* Transiciones sobrias */
@@ -224,9 +268,9 @@
     @media (max-width: 640px) {
       main { padding-left: .75rem !important; padding-right: .75rem !important; }
       /* Tarjetas de resumen más compactas para ver todo de un vistazo */
-      #kpis > div, #kpis > button, #crud-resumen > div, #tarjetas-chofer > div { padding: .55rem .75rem !important; }
-      #kpis .text-2xl, #crud-resumen .text-2xl, #tarjetas-chofer .text-2xl { font-size: 1.55rem !important; margin-top: 0 !important; }
-      #kpis, #crud-resumen { gap: .5rem !important; }
+      #crud-resumen > div, #tarjetas-chofer > div { padding: .55rem .75rem !important; }
+      #crud-resumen .text-2xl, #tarjetas-chofer .text-2xl { font-size: 1.55rem !important; margin-top: 0 !important; }
+      #crud-resumen { gap: .5rem !important; }
       body #p-crud > .overflow-x-auto { background: transparent !important; border: 0 !important; }
       #crud-resumen { grid-template-columns: repeat(3, minmax(0, 1fr)); }
       #tabla-cabeza { display:none; }
@@ -274,7 +318,6 @@
         <img src="logo.jpg" alt="Logo de Fino Transportes" class="logo-marca" width="64" height="64" />
         <div>
           <h1 class="text-xl font-bold tracking-tight text-white">Fino Transportes</h1>
-          <p class="datos-empresa text-xs text-slate-400">RIF: 274321250 · 0412-8809811 · Finotransportes@finocorporation.com</p>
         </div>
       </div>
       <div class="flex items-center gap-2">
@@ -330,6 +373,10 @@
           <h2 id="saludo" class="text-lg font-semibold text-white"></h2>
           <p id="subtitulo" class="text-sm text-slate-400"></p>
         </div>
+        <div id="atajos-inicio" class="hidden flex flex-wrap gap-2" role="group" aria-label="Atajos">
+          <button type="button" onclick="mostrar('envivo')" class="text-sm bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition">Ver en vivo</button>
+          <button type="button" onclick="mostrar('adelantos')" class="text-sm bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-lg transition">Hacer factura</button>
+        </div>
         <div id="enlaces-admin" class="hidden flex flex-wrap gap-2">
           <a href="mapa.html" class="text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition">Ubicar pasajeros (todos)</a>
           <a href="mapa-evolve.html" class="text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition">Mapa Evolve</a>
@@ -342,39 +389,30 @@
 
         <!-- Inicio -->
         <div id="p-inicio" class="space-y-6">
+          <section id="kpis" class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden" aria-label="Cuentas de la quincena"><p class="p-4 text-slate-400">Cargando…</p></section>
+          <div class="ini-cols">
           <section class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden" aria-labelledby="pr-titulo">
             <div class="px-4 py-3 border-b border-slate-800">
-              <h3 id="pr-titulo" class="font-semibold text-white">Por resolver <span id="pr-cuenta" class="text-xs font-normal text-slate-400"></span></h3>
+              <h3 id="pr-titulo" tabindex="-1" class="font-semibold text-white">Por resolver <span id="pr-cuenta" class="cuenta-num"></span></h3>
             </div>
             <ul id="pr-lista" class="divide-y divide-slate-800"><li class="px-4 py-4 text-slate-400">Cargando…</li></ul>
           </section>
           <section class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden" aria-labelledby="rh-titulo">
             <div class="px-4 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
-              <h3 id="rh-titulo" class="font-semibold text-white">Rutas de hoy <span id="rh-fecha" class="text-xs font-normal text-slate-400"></span></h3>
+              <h3 id="rh-titulo" class="font-semibold text-white">Rutas de hoy</h3>
               <p id="rh-resumen" class="text-xs text-slate-400"></p>
             </div>
             <ul id="rh-lista" class="divide-y divide-slate-800"><li class="px-4 py-4 text-slate-400">Cargando…</li></ul>
           </section>
+          </div>
           <section id="ss-bloque" style="scroll-margin-top:6rem" class="hidden bg-slate-900 border border-slate-800 rounded-xl overflow-hidden" aria-labelledby="ss-titulo">
             <div class="px-4 py-3 border-b border-slate-800">
-              <h3 id="ss-titulo" class="font-semibold text-white">Rutas sin salida registrada <span class="text-xs font-normal text-slate-400">· últimos 7 días</span></h3>
+              <div class="flex items-center justify-between gap-2"><h3 id="ss-titulo" tabindex="-1" class="font-semibold text-white">Rutas sin salida registrada <span class="text-xs font-normal text-slate-400">· últimos 7 días</span></h3>
+              <button type="button" onclick="verSinSalida(false)" class="text-sm text-blue-400 hover:text-blue-300 px-2 py-1">Cerrar</button></div>
               <p class="text-xs text-slate-400 mt-1">Si el chofer sí hizo la ruta, regístrala aquí: se crea el viaje y queda como hecha. No cambia lo que cobra, porque va en su base. Si fue feriado o no hubo servicio, déjala.</p>
             </div>
             <ul id="ss-lista" class="divide-y divide-slate-800"></ul>
           </section>
-          <div class="flex flex-wrap gap-2" aria-label="Atajos">
-            <button type="button" onclick="mostrar('adelantos')" class="text-sm bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-lg transition">Facturas</button>
-            <button type="button" onclick="mostrar('envivo')" class="text-sm bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-lg transition">Ver en vivo</button>
-            <button type="button" onclick="mostrar('viajes'); viajeAbrir(true)" class="text-sm text-blue-400 hover:text-blue-300 px-2 py-2">Registrar viaje a mano</button>
-          </div>
-          <div class="grid grid-cols-2 md:grid-cols-3 gap-3" id="kpis"></div>
-          <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
-            <div class="flex items-center justify-between mb-3 gap-2">
-              <h3 class="font-semibold text-white">Alertas de cambio de aceite</h3>
-              <button type="button" onclick="mostrar('vehiculos')" class="text-xs text-blue-400 hover:text-blue-300">Ver vehículos →</button>
-            </div>
-            <ul id="alertas-aceite" class="space-y-1 text-sm"></ul>
-          </div>
         </div>
 
         <!-- Viajes -->
@@ -447,7 +485,7 @@
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div><h3 class="font-semibold text-white">Servicios extra pedidos esta semana</h3>
                 <p id="vx-resumen" class="text-xs text-slate-400"></p></div>
-              <button onclick="cargarExtrasSemana()" class="text-xs bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-lg transition">Actualizar</button>
+              <button onclick="cargarExtrasSemana()" class="text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition">Actualizar</button>
             </div>
             <ul id="vx-lista" class="divide-y divide-slate-800 text-sm"></ul>
           </div>
@@ -455,7 +493,7 @@
           <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
             <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
               <h3 class="font-semibold text-white">Últimos viajes / servicios</h3>
-              <button onclick="cargarViajes()" class="text-xs bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-lg transition">Actualizar</button>
+              <button onclick="cargarViajes()" class="text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition">Actualizar</button>
             </div>
             <div class="overflow-x-auto">
               <table class="w-full text-sm text-left">
@@ -666,7 +704,7 @@
             </div>
             <div class="flex flex-wrap gap-2">
               <button type="button" onclick="generarFactura()" class="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg text-sm transition">Generar factura</button>
-              <button type="button" onclick="crearFacturasQuincena()" class="bg-amber-600 hover:bg-amber-500 text-white px-4 py-2 rounded-lg text-sm transition">Crear facturas de la quincena (todos los choferes)</button>
+              <button type="button" onclick="crearFacturasQuincena()" class="bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-lg text-sm transition">Crear facturas de la quincena (todos los choferes)</button>
               <button type="button" id="fc-guardar" onclick="guardarFactura()" class="hidden bg-emerald-700 hover:bg-emerald-600 text-white px-4 py-2 rounded-lg text-sm transition">Guardar factura (queda sin liquidar)</button>
               <button type="button" id="fc-imprimir" onclick="window.print()" class="hidden bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-lg text-sm transition">Imprimir / guardar PDF</button>
             </div>
@@ -1267,12 +1305,17 @@ const TABS = [
   ['pasajeros', 'Pasajeros'], ['empresas', 'Empresas'], ['conductores', 'Conductores'],
   ['vehiculos', 'Vehículos'], ['gastos', 'Extras'], ['adelantos', 'Factura'],
 ];
+const GRUPOS_MENU = [
+  ['Día a día', ['inicio', 'envivo', 'solicitudes', 'viajes', 'rutas', 'tarde']],
+  ['Dinero', ['gastos', 'adelantos']],
+  ['Registros', ['pasajeros', 'empresas', 'conductores', 'vehiculos']],
+];
 let actual = 'inicio';
 
 function pintarPestanas() {
-  $('pestanas').innerHTML = TABS.map(([k, t]) =>
-    `<button data-tab="${k}" onclick="cerrarMenu(true); mostrar('${k}')" class="tab text-sm px-3 py-1.5 rounded-lg transition">${esc(t)}</button>`
-  ).join('');
+  $('pestanas').innerHTML = GRUPOS_MENU.map(([g, claves]) => `<p class="grupo-menu">${g}</p>` + claves.map(k =>
+    `<button type="button" data-tab="${k}" onclick="cerrarMenu(true); mostrar('${k}')" class="tab text-sm px-3 py-1.5 rounded-lg transition">${esc(TABS.find(t => t[0] === k)[1])}</button>`
+  ).join('')).join('');
 }
 
 /* Barra lateral del conductor: Mi ruta (mapa y rutas) al entrar; el resto, aparte */
@@ -1324,7 +1367,9 @@ async function mostrar(tab) {
   // El título de la página es la sección en la que estás; los atajos a mapas solo salen donde sirven
   const nombreTab = (TABS.find(t => t[0] === tab) || [])[1];
   if (nombreTab) $('saludo').textContent = nombreTab;
-  $('subtitulo').classList.add('hidden');
+  $('subtitulo').classList.toggle('hidden', tab !== 'inicio');
+  if (tab === 'inicio') { const f = new Date(hoy() + 'T12:00:00Z').toLocaleDateString('es-VE', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }); $('subtitulo').textContent = f[0].toUpperCase() + f.slice(1); }
+  $('atajos-inicio').classList.toggle('hidden', tab !== 'inicio');
   $('enlaces-admin').classList.toggle('hidden', !['pasajeros', 'rutas', 'envivo'].includes(tab));
   document.querySelectorAll('.tab').forEach(b => {
     const on = b.dataset.tab === tab;
@@ -1376,10 +1421,19 @@ function insigniaRutaHoyA(r) {
   }[r.estado];
   return op ? `<span class="text-xs px-2 py-0.5 rounded-full border ${op[0]}">${esc(op[1])}</span>` : '';
 }
+let ssAbierto = false;   // el bloque solo sale al tocar "Ver cuáles" en Por resolver
+async function verSinSalida(abrir) {
+  ssAbierto = abrir;
+  if (!abrir) { $('ss-bloque').classList.add('hidden'); $('pr-titulo').focus(); return; }
+  bloqueAbierto['ss-lista'] = true;
+  await cargarRutasSinSalida();
+  $('ss-bloque').scrollIntoView({ block: 'start' }); $('ss-titulo').focus({ preventScroll: true });
+}
 async function cargarRutasSinSalida() {
   const { data, error } = await db.rpc('admin_rutas_sin_salida');
   const filas = data || [];
-  $('ss-bloque').classList.toggle('hidden', !!error || !filas.length);
+  if (ssAbierto && error) alert('No se pudieron cargar las rutas: ' + error.message);
+  $('ss-bloque').classList.toggle('hidden', !ssAbierto || !!error || !filas.length);
   $('ss-lista').innerHTML = filas.map(r => `<li class="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
       <div><p class="text-slate-100">${esc(fechaC(r.fecha))}${r.fecha === hoy() ? ' <span class="text-xs text-amber-300">(hoy)</span>' : ''} · ${esc(r.empresa)} · ${esc(r.ruta)} <span class="text-xs text-slate-400">${esc(r.turno)} · ${esc(hora(r.hora_inicio))}</span></p>
         <p class="text-xs text-slate-400">${esc(r.conductor)}</p>
@@ -1437,23 +1491,26 @@ async function cargarPorResolver() {
   const km = n => Number(n).toLocaleString('es-VE') + ' km';
   const nomRuta = r => (r?.nombre || 'Ruta') + ' ' + (r?.turno || '').toLowerCase();
   const items = [];   // [título, detalle, texto del botón, acción]
-  const nSS = (ss.data || []).length;
+  const nSS = (ss.data || []).length, avisadas = (ss.data || []).filter(r => r.aviso_chofer).length;
   if (sol.count) items.push([pl(sol.count, 'solicitud de las empresas sin responder', 'solicitudes de las empresas sin responder'), 'Servicios extra, avisos y reportes.', 'Responder', "mostrar('solicitudes')"]);
   if (ru.data?.length) items.push([pl(ru.data.length, 'ruta sin chofer', 'rutas sin chofer'), ru.data.map(r => (r.empresas?.nombre ? r.empresas.nombre + ' · ' : '') + nomRuta(r)).join(', '), 'Asignar chofer', "mostrar('rutas')"]);
   if (sp.count) items.push([pl(sp.count, 'servicio extra terminado sin precio', 'servicios extra terminados sin precio'), 'Sin precio no entran en lo que cobras ni en lo que te queda.', 'Poner precio', "spFiltro='sin'; mostrar('gastos')"]);
-  if (nSS) items.push([pl(nSS, 'ruta sin salida registrada', 'rutas sin salida registrada'), 'De los últimos 7 días. Si se hizo, regístrala.', 'Ver cuáles', "plegar('ss-lista', true); $('ss-bloque').scrollIntoView({ block: 'start' })"]);
+  if (nSS) items.push([pl(nSS, 'ruta sin salida registrada', 'rutas sin salida registrada'), 'De los últimos 7 días.' + (avisadas ? ' El chofer avisó que sí hizo ' + avisadas + '.' : ' Si se hizo, regístrala.'), 'Ver cuáles', 'verSinSalida(true)']);
   if (fa.data?.length) items.push([pl(fa.data.length, 'factura de chofer vencida sin pagar', 'facturas de chofer vencidas sin pagar'), 'De quincenas que ya cerraron: ' + usd(fa.data.reduce((s, x) => s + Number(x.neto_usd || 0), 0)) + '.', 'Ver facturas', "mostrar('adelantos')"]);
   const raros = (ve.data || []).filter(kmDudoso);
   if (raros.length) items.push([pl(raros.length, 'carro con el kilometraje por revisar', 'carros con el kilometraje por revisar'), raros.map(x => x.marca_modelo + ' (' + x.placa + '): tiene ' + km(x.kilometraje_actual) + ', próximo aceite ' + km(x.proximo_cambio_aceite_km)).join(' · '), 'Corregir', "mostrar('vehiculos')"]);
+  const aceite = (ve.data || []).filter(x => !kmDudoso(x) && x.proximo_cambio_aceite_km != null && x.kilometraje_actual != null)
+    .map(x => ({ ...x, falta: x.proximo_cambio_aceite_km - x.kilometraje_actual })).filter(x => x.falta <= 500).sort((a, b) => a.falta - b.falta);
+  if (aceite.length) items.push([pl(aceite.length, 'carro necesita cambio de aceite', 'carros necesitan cambio de aceite'), aceite.map(x => x.marca_modelo + ' (' + x.placa + '): ' + (x.falta < 0 ? 'vencido por ' + km(-x.falta) : x.falta === 0 ? 'le toca ya' : 'faltan ' + km(x.falta))).join(' · '), 'Ver carros', "mostrar('vehiculos')"]);
   // solo informa: no hay nada que tocar en el panel, se habla con el chofer
   (ej.data || []).forEach(e => {
     const s = Math.round((new Date(e.finalizada_en) - new Date(e.iniciada_en)) / 1000);
     if (s < RUTA_CORTA_MIN * 60) items.push([nomRuta(e.rutas) + ' duró ' + (s < 60 ? pl(s, 'segundo', 'segundos') : pl(Math.floor(s / 60), 'minuto', 'minutos')) + ' el ' + fechaC(e.fecha), (e.conductores?.nombre || 'El chofer') + ' la inició y la finalizó casi seguido. Recuérdale finalizarla al llegar.', '', '']);
   });
   const fallo = [sol, sp, ru, ss, fa, ej, ve].some(q => q.error);
-  $('pr-cuenta').textContent = items.length ? '· ' + items.length : '';
+  $('pr-cuenta').textContent = items.length || '';
   $('pr-lista').innerHTML = items.map(([t, d, b, acc]) => `<li class="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-      <div class="min-w-0 flex-1" style="min-width:14rem"><p class="${b ? 'text-amber-300 font-semibold' : 'text-slate-100'}">${esc(t)}</p><p class="text-xs text-slate-400">${esc(d)}</p></div>
+      <div class="min-w-0 flex-1" style="min-width:14rem"><p class="text-slate-100 font-semibold">${esc(t)}</p><p class="text-xs text-slate-400">${esc(d)}</p></div>
       ${b ? `<button type="button" onclick="${acc}" class="text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition">${b}</button>` : ''}</li>`).join('')
     + (fallo ? '<li data-fijo class="px-4 py-3 text-rose-400">No se pudo revisar todo. Puede faltar algo en esta lista; recarga la página.</li>'
       : items.length ? '' : '<li class="px-4 py-4 text-slate-400">Nada pendiente.</li>');
@@ -1465,7 +1522,6 @@ async function cargarRutasHoyAdmin() {
   const { data, error } = await db.rpc('admin_estado_rutas');
   if (error) { $('rh-lista').innerHTML = `<li data-fijo class="px-4 py-3 text-rose-400">No se pudieron cargar las rutas de hoy: ${esc(error.message)}</li>`; plegar('rh-lista'); return; }
   const filas = data || [];
-  $('rh-fecha').textContent = fechaC(hoy());
   const cuenta = (e) => filas.filter(r => r.estado === e).length;
   const partes = [['en_curso', 'en curso'], ['finalizada', 'finalizadas'], ['no_iniciada', 'sin salida'], ['por_iniciar', 'por iniciar'], ['programada', 'por salir']]
     .map(([e, t]) => [cuenta(e), t]).filter(([n]) => n);
@@ -1473,8 +1529,8 @@ async function cargarRutasHoyAdmin() {
   $('rh-lista').innerHTML = filas.length ? filas.map(r => {
     const aus = Number(r.ausentes || 0);
     return `<li class="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-      <div><p class="text-slate-100">${esc(r.empresa || '-')} · ${esc(r.ruta)} <span class="text-xs text-slate-400">${esc(r.turno)} · ${esc(hora(r.hora_inicio))}</span></p>
-        <p class="text-xs text-slate-400">${r.conductor ? esc(r.conductor) : '<span class="text-amber-300">Sin chofer asignado</span>'} · ${esc(r.pasajeros)} pasajero${r.pasajeros === 1 ? '' : 's'}${aus ? ' · <span class="text-amber-300">' + aus + ' no viaja' + (aus > 1 ? 'n' : '') + ' hoy</span>' : ''}</p></div>
+      <div class="flex gap-3 min-w-0"><p class="ruta-hora">${esc(hora(r.hora_inicio))}</p><div class="min-w-0"><p class="text-slate-100 font-semibold">${esc(r.ruta)} <span class="text-xs font-normal text-slate-400">${esc(r.empresa || '-')} · ${esc((r.turno || '').toLowerCase())}</span></p>
+        <p class="text-xs text-slate-400">${r.conductor ? esc(r.conductor) : '<span class="text-amber-300">Sin chofer asignado</span>'} · ${esc(r.pasajeros)} pasajero${r.pasajeros === 1 ? '' : 's'}${aus ? ' · <span class="text-amber-300">' + aus + ' no viaja' + (aus > 1 ? 'n' : '') + ' hoy</span>' : ''}</p></div></div>
       ${insigniaRutaHoyA(r)}</li>`;
   }).join('') : '<li class="px-4 py-4 text-slate-400">No hay rutas activas.</li>';
   plegar('rh-lista');
@@ -1495,16 +1551,14 @@ async function cargarInicio() {
   const [qa, qm] = hoy().split('-'), qd = Number(hoy().slice(8, 10));
   const qDesde = qa + '-' + qm + '-' + (qd <= 15 ? '01' : '16');
   const qHasta = qd <= 15 ? qa + '-' + qm + '-15' : new Date(Date.UTC(Number(qa), Number(qm), 0)).toISOString().slice(0, 10);
-  const [v, vAnt, vq, g, a, veh, emps, chs, sinPrecioQ] = await Promise.all([
+  const [v, vAnt, vq, g, a, emps, chs] = await Promise.all([
     db.from('viajes').select('estado, es_viaje_extra, empresas(nombre)').gte('fecha', desde),
     db.from('viajes').select('estado, es_viaje_extra, empresas(nombre)').gte('fecha', desdeAnt).lte('fecha', hastaAnt),
     db.from('viajes').select('monto_cobro_usd, monto_pago_conductor_usd, es_viaje_extra, empresas(nombre)').eq('estado', 'Completado').gte('fecha', qDesde).lte('fecha', qHasta),
     db.from('gastos_flota').select('monto_usd').gte('fecha', qDesde).lte('fecha', qHasta),
     db.from('facturas_conductores').select('neto_usd').eq('pagada', false),
-    db.from('vehiculos').select('placa, marca_modelo, kilometraje_actual, proximo_cambio_aceite_km').eq('activo', true),
     db.from('empresas').select('nombre, tarifa_base_mensual_usd').eq('activa', true),
     db.from('conductores').select('base_botinfy_usd').eq('activo', true),
-    db.from('solicitudes').select('id', { count: 'exact', head: true }).eq('tipo', 'servicio_extra').not('servicio_finalizado_en', 'is', null).is('viaje_id', null),
   ]);
   const suma = (filas, k) => (filas || []).reduce((s, x) => s + Number(x[k] || 0), 0);
   // Al chofer solo se le paga por viaje lo extra (Evolve o viaje extra); lo demás lo cubre su base. Misma regla que las facturas.
@@ -1513,7 +1567,7 @@ async function cargarInicio() {
   const adel = suma(a.data, 'neto_usd');   // facturas guardadas sin pagar
   const conBase = (emps.data || []).filter(e => Number(e.tarifa_base_mensual_usd) > 0);   // empresas con monto fijo
   const baseFijaQ = suma(conBase, 'tarifa_base_mensual_usd') / 2;
-  const extCobro = suma(vq.data, 'monto_cobro_usd'), extPago = suma((vq.data || []).filter(esExtra), 'monto_pago_conductor_usd'), extSin = sinPrecioQ.count || 0;
+  const extCobro = suma(vq.data, 'monto_cobro_usd'), extPago = suma((vq.data || []).filter(esExtra), 'monto_pago_conductor_usd');
   // Margen de la quincena completa = lo que se cobra − lo que ganan los choferes − gastos de los carros.
   // No mira las facturas: guardarlas o pagarlas no cambia lo que cuesta el servicio.
   const baseChofQ = suma(chs.data, 'base_botinfy_usd') / 2, gastosQ = suma(g.data, 'monto_usd');
@@ -1529,27 +1583,36 @@ async function cargarInicio() {
   };
   const nota = (base, cmp) => [base, cmp].filter(Boolean).join(' · ');
 
-  // El margen va primero y más grande (CSS: #kpis > :first-child): es lo que el dueño quiere ver antes que nada
-  // Cuenta: Te queda = Por cobrar − Pago a choferes − gastos de los carros
+  // Cuenta: Te queda = Por cobrar − choferes − gastos de los carros
   const NO_CARGO = 'No se pudieron cargar todos los datos. Recarga la página.';
   const cobroMal = [vq, emps].some(q => q.error), pagoMal = [vq, chs].some(q => q.error);
-  const facturasNota = a.error ? '' : adel ? 'Facturas sin pagar: ' + usd(adel) : 'Sin facturas por pagar';
-  $('kpis').innerHTML =
-    tarjeta('Te queda (quincena)', margenMal ? '—' : usd(margenQ), margenMal ? NO_CARGO : 'Por cobrar ' + usd(baseFijaQ + extCobro) + ' − choferes ' + usd(baseChofQ + extPago) + ' − gastos de los carros ' + usd(gastosQ), margenQ >= 0 ? 'text-emerald-300' : 'text-rose-300') +
-    tarjeta('Por cobrar (quincena)', cobroMal ? '—' : usd(baseFijaQ + extCobro), cobroMal ? NO_CARGO : nota('Base fija ' + usd(baseFijaQ) + ' + extras ' + usd(extCobro), extSin ? extSin + ' servicio' + (extSin > 1 ? 's' : '') + ' sin precio' : ''), 'text-emerald-300', 'gastos') +
-    tarjeta('Pago a choferes (quincena)', pagoMal ? '—' : usd(baseChofQ + extPago), pagoMal ? NO_CARGO : nota('Bases ' + usd(baseChofQ) + ' + extras ' + usd(extPago), facturasNota), 'text-amber-300', 'adelantos') +
-    tarjeta('Viajes extra esta semana', v.error ? '—' : nExtra(v), v.error ? NO_CARGO : vs(nExtra(v), nExtra(vAnt), n => String(n)), 'text-white', 'viajes');   // sin las rutas diarias
-
-  const kmRaros = (veh.data || []).filter(kmDudoso).length;   // esos salen en "Por resolver"
-  const alertas = (veh.data || []).filter(x => !kmDudoso(x))
-    .map(x => ({ ...x, falta: x.proximo_cambio_aceite_km - x.kilometraje_actual }))
-    .filter(x => x.falta <= 500)
-    .sort((a, b) => a.falta - b.falta);
-  $('alertas-aceite').innerHTML = alertas.length
-    ? alertas.map(x => `<li class="${x.falta <= 0 ? 'text-rose-300' : 'text-amber-300'}">
-        ${esc(x.placa)} (${esc(x.marca_modelo)}): ${x.falta <= 0 ? 'vencido por ' + Number(-x.falta).toLocaleString('es-VE') + ' km' : 'faltan ' + Number(x.falta).toLocaleString('es-VE') + ' km'}</li>`).join('')
-    : kmRaros ? '' : '<li class="text-slate-400">Ningún vehículo cerca del cambio de aceite.</li>';
-  if (kmRaros) $('alertas-aceite').innerHTML += `<li class="text-slate-400">${kmRaros} carro${kmRaros > 1 ? 's' : ''} sin calcular: revisa su kilometraje en "Por resolver".</li>`;
+  const cobroQ = baseFijaQ + extCobro, pagoQ = baseChofQ + extPago;
+  const facturasNota = a.error ? '' : adel ? 'facturas por pagar ' + usd(adel) : '';
+  const mesQ = new Date(qDesde + 'T12:00:00Z').toLocaleDateString('es-VE', { month: 'long', timeZone: 'UTC' });
+  const dia1 = Number(qDesde.slice(8)), diaN = Number(qHasta.slice(8));
+  // A dónde va cada dólar cobrado; solo tiene sentido si alcanza para cubrirlo todo
+  const partes = [['Choferes', pagoQ, '#5B6871'], ['Carros', gastosQ, '#AEB9BF'], ['Te queda', margenQ, '#23803A']].filter(p => p[1] > 0);
+  // enteros que siempre suman 100: lo que sobra al redondear va a la parte más grande
+  const pcts = partes.map(p => Math.round(p[1] / cobroQ * 100));
+  if (pcts.length) pcts[pcts.indexOf(Math.max(...pcts))] += 100 - pcts.reduce((s, x) => s + x, 0);
+  const barra = !margenMal && cobroQ > 0 && margenQ >= 0;
+  const vsExtra = vs(nExtra(v), nExtra(vAnt), n => String(n));   // sin las rutas diarias
+  const fila = (titulo, signo, monto, detalle, destino) => `<button type="button" class="cuenta" onclick="mostrar('${destino}')">
+      <span><b>${titulo}</b>${detalle ? '<small>' + esc(detalle) + '</small>' : ''}</span><span class="monto">${monto === null ? '—' : signo + usd(monto)}</span></button>`;
+  $('kpis').innerHTML = `<div class="cuentas">
+    <div class="cuentas-queda">
+      <h3 class="font-semibold">Te queda esta quincena</h3>
+      <p class="text-xs text-slate-400">Del ${dia1} al ${diaN} de ${esc(mesQ)} · día ${qd - dia1 + 1} de ${diaN - dia1 + 1}</p>
+      <p class="cuentas-cifra ${!margenMal && margenQ < 0 ? 'text-rose-300' : ''}">${margenMal ? '—' : (margenQ < 0 ? '−' : '') + usd(Math.abs(margenQ))}</p>
+      ${margenMal ? `<p class="text-sm text-rose-300">${NO_CARGO}</p>` : barra ? `<div class="cuentas-barra" aria-hidden="true">${partes.map(p => `<i style="flex:${p[1]} 0 0;--c:${p[2]}"></i>`).join('')}</div>
+      <p class="cuentas-clave">${partes.map((p, i) => `<span><i style="--c:${p[2]}"></i>${p[0]} ${pcts[i] || 'menos de 1'} %</span>`).join('')}</p>` : margenQ < 0 ? '<p class="text-sm text-rose-300">Lo que cobras no cubre los choferes y los carros.</p>' : ''}
+      ${v.error ? '' : `<p class="cuentas-extra"><button type="button" onclick="mostrar('viajes')">${nExtra(v)} ${nExtra(v) === 1 ? 'viaje extra' : 'viajes extra'} esta semana</button>${vsExtra ? ' · ' + esc(vsExtra) : ''}</p>`}
+    </div>
+    <div class="cuentas-filas">
+      ${fila('Por cobrar', '', cobroMal ? null : cobroQ, cobroMal ? NO_CARGO : 'Base ' + usd(baseFijaQ) + ' + extras ' + usd(extCobro), 'gastos')}
+      ${fila('Choferes', '− ', pagoMal ? null : pagoQ, pagoMal ? NO_CARGO : nota('Base ' + usd(baseChofQ) + ' + extras ' + usd(extPago), facturasNota), 'adelantos')}
+      ${fila('Gastos de los carros', '− ', g.error ? null : gastosQ, g.error ? NO_CARGO : gastosQ ? '' : 'Ninguno registrado', 'gastos')}
+    </div></div>`;
 }
 
 /* ---------- Rutas por empresa ---------- */
@@ -2450,7 +2513,7 @@ async function cargarViajes() {
   }
   viajesFilas = data || [];
   pintarTabla('viajes-head', 'viajes-body', [
-    { t: 'Fecha', v: f => esc(f.fecha) + (f.hora ? ' ' + esc(String(f.hora).slice(0, 5)) : '') },
+    { t: 'Fecha', v: f => esc(fechaC(f.fecha)) + (f.hora ? ' ' + esc(hora(f.hora)) : '') },
     { t: 'Cliente', v: f => escd(f.empresas?.nombre) },
     { t: 'Ruta', v: f => esc(f.origen) + ' → ' + esc(f.destino) },
     { t: 'Chofer', v: f => escd(f.conductores?.nombre) },
@@ -2466,7 +2529,7 @@ async function cargarViajes() {
 
 async function borrarViaje(i) {
   const v = viajesFilas[i];
-  if (!confirm(`¿Borrar el viaje del ${v.fecha} (${v.origen} → ${v.destino})? No se puede deshacer.`)) return;
+  if (!confirm(`¿Borrar el viaje del ${fechaC(v.fecha)} (${v.origen} → ${v.destino})? No se puede deshacer.`)) return;
   await db.from('viaje_pasajeros').delete().eq('viaje_id', v.id);
   const { error } = await db.from('viajes').delete().eq('id', v.id);
   if (error) { alert('No se pudo borrar: ' + error.message); return; }
@@ -4249,7 +4312,7 @@ function pintarGarajeSel() {
 
   const propios = garaje.cambios.filter(c => c.vehiculo_id === v.id);
   pintarTabla('aceite-head', 'aceite-body', [
-    { t: 'Fecha', v: f => esc(f.fecha) },
+    { t: 'Fecha', v: f => esc(fechaC(f.fecha)) },
     { t: 'Km', der: true, v: f => num(f.km) },
     { t: 'Tipo de aceite', v: f => esc(f.tipo_aceite) },
     { t: 'Filtro', v: f => f.filtro_aceite ? 'Sí' : 'No' },
@@ -5301,7 +5364,7 @@ async function panelChofer() {
   $('tarjetas-chofer').innerHTML =
     tarjeta('Mis viajes', data.length) + tarjeta('Kilómetros', km) + tarjeta('Pago por extras', usd(pago), 'aparte de tu base');
   pintarTabla('chofer-head', 'chofer-body', [
-    { t: 'Fecha', v: f => esc(f.fecha) },
+    { t: 'Fecha', v: f => esc(fechaC(f.fecha)) },
     { t: 'Pasajeros', v: f => escd(f.pasajeros) },
     { t: 'Ruta', v: f => esc(f.origen) + ' → ' + esc(f.destino) },
     { t: 'Km', der: true, v: f => esc(f.distancia_km) },
