@@ -670,6 +670,7 @@
         <nav id="pestanas-chofer" class="flex gap-2" aria-label="Secciones del conductor"></nav>
         <p id="gps-estado" class="hidden text-sm rounded-lg px-3 py-2 border"></p>
         <p id="ruta-msg" class="hidden text-sm text-rose-300 bg-rose-500/10 border border-rose-500/30 rounded-lg px-3 py-2"></p>
+        <p id="ruta-novedad" role="status" class="hidden text-sm text-amber-200 bg-amber-500/10 border border-amber-500/30 rounded-lg px-3 py-2"></p>
         <div id="sec-chofer-ruta" class="sec-chofer space-y-6">
         <div id="bloque-mi-ruta" class="space-y-4"></div>
         </div>
@@ -4657,7 +4658,36 @@ async function pintarHistorialExtras() {
   sec.classList.remove('hidden');
 }
 
+/* La lista de la ruta se actualiza sola: si un pasajero avisó que no viaja (o la oficina cambió la lista), el chofer lo ve sin recargar */
+let firmaMiRuta = null, relojMiRuta = null, ocultarNovedad = null;
+const firmaRutaChofer = (filas) => JSON.stringify((filas || []).map(f => [f.ruta_id, f.orden, f.pasajero, !!f.ausente, f.lat, f.lng]));
+async function refrescarMiRuta() {
+  if (document.hidden || $('vista-chofer').classList.contains('hidden') || secChofer !== 'ruta' || firmaMiRuta === null) return;
+  const [rt, ej] = await Promise.all([
+    db.from('mi_ruta').select('*').order('orden'),
+    db.from('ruta_ejecuciones').select('id, ruta_id, iniciada_en, finalizada_en').eq('fecha', hoy()),
+  ]);
+  if (rt.error || ej.error) return;   // sin conexión: se queda con lo que tiene
+  const filas = rt.data || [], f = firmaRutaChofer(filas);
+  if (f === firmaMiRuta) return;
+  const antes = new Set((rutasChofer || []).flat().filter(p => p.ausente).map(p => p.ruta_id + '|' + p.pasajero));
+  const nuevos = filas.filter(p => p.ausente && !antes.has(p.ruta_id + '|' + p.pasajero)).map(p => p.pasajero);
+  const vuelven = [...antes].filter(k => !filas.some(p => p.ausente && p.ruta_id + '|' + p.pasajero === k)).map(k => k.split('|')[1]);
+  firmaMiRuta = f;
+  pintarMiRuta(filas, ej.data || []);
+  const partes = [];
+  if (nuevos.length) partes.push([...new Set(nuevos)].join(', ') + ' no viaja hoy');
+  if (vuelven.length) partes.push([...new Set(vuelven)].join(', ') + ' sí viaja');
+  const n = $('ruta-novedad');
+  n.textContent = 'Tu lista se actualizó' + (partes.length ? ': ' + partes.join(' · ') : '') + '.';
+  n.classList.remove('hidden');
+  clearTimeout(ocultarNovedad);
+  ocultarNovedad = setTimeout(() => n.classList.add('hidden'), 30000);
+}
+
 async function panelChofer() {
+  clearInterval(relojMiRuta);
+  relojMiRuta = setInterval(refrescarMiRuta, 60000);
   const [rt, vj, ej, ad] = await Promise.all([
     db.from('mi_ruta').select('*').order('orden'),
     db.from('mis_viajes').select('*').order('fecha', { ascending: false }).limit(50),
@@ -4669,6 +4699,7 @@ async function panelChofer() {
     mapasRuta.forEach(m => m.mapa.remove()); mapasRuta = [];
     $('bloque-mi-ruta').innerHTML = `<div class="bg-slate-900 border border-slate-800 rounded-xl p-5 text-rose-400">No se pudo cargar tu ruta: ${esc(rt.error.message)}</div>`;
   } else {
+    firmaMiRuta = firmaRutaChofer(rt.data || []);
     pintarMiRuta(rt.data || [], ej.data || []);
   }
   await gestionarGPS(ej.data || []);
