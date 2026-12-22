@@ -928,8 +928,9 @@
 
         <div id="c-extra" class="hidden space-y-6">
           <form class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3" onsubmit="enviarExtraC(event)">
-            <h3 class="font-semibold text-white">Pedir un servicio extra</h3>
+            <h3 id="cx-titulo" class="font-semibold text-white">Pedir un servicio extra</h3>
             <p class="text-xs text-slate-400">Un traslado fuera de tus rutas fijas. Fino Transportes lo revisa y te responde aquí.</p>
+            <p id="cx-aviso" role="status" class="hidden text-sm text-amber-300"></p>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <fieldset id="cx-pas-fila" class="hidden sm:col-span-2" aria-label="Pasajeros del servicio">
                 <div id="cx-lista-caja">
@@ -950,11 +951,13 @@
             </div>
             <div class="flex flex-wrap items-center gap-3">
               <button type="submit" id="cx-enviar" class="text-sm bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg transition">Enviar solicitud</button>
+              <button type="button" id="cx-dejar" onclick="limpiarFormExtraC(true)" class="hidden min-h-[44px] sm:min-h-0 text-sm text-slate-300 hover:text-white underline">Dejar como estaba</button>
               <p id="cx-msg" role="status" class="text-sm"></p>
             </div>
           </form>
           <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
             <h3 class="font-semibold text-white mb-2">Tus solicitudes</h3>
+            <p id="cx-lista-msg" role="status" class="text-sm"></p>
             <ul id="c-extra-lista" class="divide-y divide-slate-800 text-sm"></ul>
           </div>
           <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
@@ -2796,12 +2799,12 @@ function cancelarEdicionPuntos() {
 async function cargarExtrasSemana() {
   const desde = inicioSemana();
   const { data, error } = await db.from('solicitudes')
-    .select('id, fecha, hora, origen, destino, num_pasajeros, pasajeros_nombres, estado, creado_en, aceptada_chofer, aceptada_placa, servicio_iniciado_en, servicio_finalizado_en, km_recorridos, viaje_id, empresas(nombre), viajes(monto_cobro_usd, monto_pago_conductor_usd)')
+    .select('id, fecha, hora, origen, destino, num_pasajeros, pasajeros_nombres, estado, respuesta, creado_en, aceptada_chofer, aceptada_placa, servicio_iniciado_en, servicio_finalizado_en, km_recorridos, viaje_id, empresas(nombre), viajes(monto_cobro_usd, monto_pago_conductor_usd)')
     .eq('tipo', 'servicio_extra').or('fecha.gte.' + desde + ',creado_en.gte.' + desde + 'T00:00:00')
     .order('fecha', { ascending: false, nullsFirst: false }).order('creado_en', { ascending: false }).limit(200);
   const ul = $('vx-lista');
   if (error) { ul.innerHTML = '<li class="py-2 text-rose-400">No se pudo cargar: ' + esc(error.message) + '</li>'; return; }
-  const filas = (data || []).filter(s => s.estado !== 'Rechazada');
+  const filas = (data || []).filter(s => s.estado !== 'Rechazada' && s.respuesta !== CANCELADA_C);
   const nFin = filas.filter(s => s.servicio_finalizado_en).length, nCurso = filas.filter(s => s.servicio_iniciado_en && !s.servicio_finalizado_en).length;
   const nPend = filas.filter(s => !s.aceptada_chofer).length;
   $('vx-resumen').textContent = filas.length
@@ -3387,6 +3390,7 @@ function salirCliente() {
   trazosC = {}; marcasC = {}; primeraC = true; clienteCtx = null; estadoC = {}; estadoCt = 0; rutaSelC = null; filasVivoC = [];
   // el formulario de servicio extra no pasa de una cuenta a otra
   empresaC = null; pasExtraC = { hay: false, manual: false, puesto: false };
+  editExtraC = null; solExtraC = {}; pintarEdicionExtraC(); $('cx-lista-msg').textContent = ''; $('c-extra-lista').innerHTML = '';
   $('cx-lista').innerHTML = ''; $('c-extra').querySelector('form').reset(); $('cx-msg').textContent = ''; pintarModoExtraC();
 }
 
@@ -3722,11 +3726,23 @@ function itemSolicitud(s, conEmpresa = false) {
     ? [['Cuándo', esc(fechaC(s.fecha)) + (s.hora ? ', ' + esc(hora(s.hora)) : '')], ['Recorrido', esc(s.origen || '-') + ' → ' + esc(s.destino || '-')], ['Pasajeros', esc(s.num_pasajeros || '?') + (s.pasajeros_nombres ? ': ' + esc(s.pasajeros_nombres) : '')]]
     : (s.fecha ? [['Día', esc(fechaC(s.fecha))]] : []);
   if (s.mensaje) datos.push(['Mensaje', esc(s.mensaje)]);
+  const cambiable = !conEmpresa && puedeCambiarExtraC(s);
   return `<li class="py-4 space-y-2">
     <div class="flex flex-wrap items-center gap-2"><span class="font-semibold text-slate-100">${conEmpresa ? esc(s.empresas?.nombre || '') : esc(SOL_TIPO[s.tipo] || s.tipo)}</span>${conEmpresa ? `<span class="text-sm text-slate-300">${esc(SOL_TIPO[s.tipo] || s.tipo)}</span>` : ''}${s.respuesta === CANCELADA_C ? '<span class="text-xs px-2 py-0.5 rounded-full border border-slate-700 text-slate-300">Cancelada</span>' : s.respuesta === AUTO_C ? `<span class="text-xs px-2 py-0.5 rounded-full border ${OK}">Registrado</span>` : insigniaSol(s.estado)}<span class="sm:ml-auto text-xs text-slate-400">${conEmpresa ? 'Recibida' : 'Enviada'} ${esc(fechaHoraC(s.creado_en))}</span></div>
     ${datos.length ? `<dl class="sol-datos">${datos.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>` : ''}
+    ${s.tipo === 'servicio_extra' && s.modificada_en && s.respuesta !== CANCELADA_C ? `<p class="text-xs text-slate-400">Modificada ${esc(cuandoCambio(s.modificada_en))}</p>` : ''}
     ${conEmpresa && s.tipo === 'aviso_pasajero' && s.pasajero_id ? `<p class="text-xs text-slate-400" data-aviso-rutas="${esc(s.id)}">Buscando su ruta…</p>` : ''}
-    ${s.respuesta && s.respuesta !== CANCELADA_C && s.respuesta !== AUTO_C ? `<p class="text-sm"><span class="text-slate-400">Respuesta:</span> ${esc(s.respuesta)}</p>` : ''}${aceptacionExtraHtml(s, conEmpresa)}${!conEmpresa && s.tipo === 'aviso_pasajero' && (s.estado === 'Pendiente' || (s.respuesta === AUTO_C && s.fecha >= hoy())) ? `<div class="pt-1"><button type="button" onclick="cancelarAvisoC('${esc(s.id)}')" class="text-xs text-rose-300 hover:text-rose-200 underline">Cancelar este aviso</button></div>` : ''}</li>`;
+    ${s.respuesta && s.respuesta !== CANCELADA_C && s.respuesta !== AUTO_C ? `<p class="text-sm"><span class="text-slate-400">Respuesta:</span> ${esc(s.respuesta)}</p>` : ''}${aceptacionExtraHtml(s, conEmpresa)}${!conEmpresa && s.tipo === 'aviso_pasajero' && (s.estado === 'Pendiente' || (s.respuesta === AUTO_C && s.fecha >= hoy())) ? `<div class="pt-1"><button type="button" onclick="cancelarAvisoC('${esc(s.id)}')" class="text-xs text-rose-300 hover:text-rose-200 underline">Cancelar este aviso</button></div>` : ''}${cambiable ? `<div class="pt-1 flex flex-wrap items-center gap-3"><button type="button" onclick="modificarExtraC('${esc(s.id)}')" class="min-h-[44px] sm:min-h-0 text-sm bg-slate-700 hover:bg-slate-600 text-white px-4 py-1.5 rounded-lg transition">Modificar</button><button type="button" onclick="cancelarExtraC('${esc(s.id)}', this)" class="min-h-[44px] sm:min-h-0 text-xs text-rose-300 hover:text-rose-200 underline">Cancelar solicitud</button></div>` : ''}</li>`;
+}
+
+// «a las 5:40 pm», con la fecha delante si el cambio no fue hoy
+function cuandoCambio(iso) {
+  const dia = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Caracas' }).format(new Date(iso));
+  return (dia === hoy() ? '' : 'el ' + fechaC(dia) + ' ') + 'a las ' + horaLocal(iso);
+}
+// El cliente puede cambiar o cancelar su servicio extra mientras el chofer no lo haya iniciado
+function puedeCambiarExtraC(s) {
+  return s.tipo === 'servicio_extra' && (s.estado === 'Pendiente' || s.estado === 'Aprobada') && s.respuesta !== CANCELADA_C && !s.servicio_iniciado_en && s.fecha >= hoy();
 }
 
 // Estado del servicio extra según el chofer: sin iniciar, en curso o finalizado
@@ -3737,7 +3753,7 @@ function progresoServicioHtml(s) {
 }
 
 function aceptacionExtraHtml(s, conEmpresa) {
-  if (s.tipo !== 'servicio_extra') return '';
+  if (s.tipo !== 'servicio_extra' || s.respuesta === CANCELADA_C) return '';
   if (conEmpresa) {
     return s.aceptada_chofer
       ? progresoServicioHtml(s) + `<div class="flex flex-wrap items-center gap-2"><p class="text-sm text-emerald-300">Aceptado por ${esc(s.aceptada_chofer)}${s.aceptada_placa ? ' (' + esc(s.aceptada_placa) + ')' : ''}${s.aceptada_en ? ' a las ' + esc(horaLocal(s.aceptada_en)) : ''}</p>${chatBotonHtml(s.id, 'Ver chat', 'Servicio extra · ' + (s.empresas?.nombre || '') + ' · ' + fechaC(s.fecha))}</div>`
@@ -3761,6 +3777,7 @@ async function cargarSolicitudesC(tipos, ulId) {
   const { data, error } = await db.from('solicitudes').select('*').in('tipo', tipos).order('creado_en', { ascending: false }).limit(30);
   $(ulId).innerHTML = error ? `<li class="py-3 text-rose-400">No se pudo cargar: ${esc(error.message)}</li>`
     : (data || []).length ? data.map(s => itemSolicitud(s)).join('') : '<li class="py-4 text-slate-400">Todavía no has enviado nada.</li>';
+  if (!error && ulId === 'c-extra-lista') revisarEdicionExtraC(data || []);
   if (!error) chatInsignias((data || []).filter(s => s.tipo === 'servicio_extra' && s.aceptada_chofer).map(s => s.id));
 }
 
@@ -3794,13 +3811,97 @@ async function cargarFormExtraC() {
   pintarModoExtraC();
   const [pas] = await Promise.all([db.rpc('cliente_pasajeros'), empresaC ? null : cargarBaseC().catch(() => {})]);
   if (ctx !== clienteCtx) return;   // cambió la sesión mientras cargaba
-  if (empresaC && !pasExtraC.puesto) { predeterminadosExtraC(true); pasExtraC.puesto = true; }
+  if (empresaC && !pasExtraC.puesto && !editExtraC) { predeterminadosExtraC(true); pasExtraC.puesto = true; }
   if (!pas.error) {   // si falla, queda el formulario como estaba
     const antes = new Set(marcadosC('cx-lista').map(x => x.value));
     $('cx-lista').innerHTML = (pas.data || []).map(p => filaPasajeroC(p.id, p.nombre, antes.has(p.id))).join('');
     pasExtraC.hay = !!pas.data?.length;
+    marcarEdicionExtraC(); pintarEdicionExtraC();
   }
   pintarModoExtraC();
+}
+
+/* Modificar o cancelar: se edita en el mismo formulario de pedir */
+let editExtraC = null;   // solicitud que se está modificando
+let solExtraC = {};      // solicitudes de la lista, por id
+
+function pintarEdicionExtraC() {
+  const e = editExtraC;
+  $('cx-titulo').textContent = e ? 'Modificar solicitud' : 'Pedir un servicio extra';
+  $('cx-enviar').textContent = e ? 'Guardar cambios' : 'Enviar solicitud';
+  $('cx-dejar').classList.toggle('hidden', !e);
+  const aviso = [e?.chofer ? e.chofer + ' ya aceptó este servicio. Le llegará el cambio.' : '',
+    e?.faltan ? 'Alguien de esta solicitud ya no está en la lista: revisa quiénes van.' : ''].filter(Boolean).join(' ');
+  $('cx-aviso').textContent = aviso;
+  $('cx-aviso').classList.toggle('hidden', !aviso);
+}
+
+// Marca a quienes iban; si la lista aún no llegó, se hace cuando llegue (una sola vez)
+function marcarEdicionExtraC() {
+  const e = editExtraC;
+  if (!e?.ids || e.marcada || !pasExtraC.hay) return;
+  const cajas = [...document.querySelectorAll('#cx-lista input')];
+  cajas.forEach(x => { x.checked = e.ids.includes(x.value); });
+  e.faltan = e.ids.some(id => !cajas.some(x => x.value === id));
+  e.marcada = true;
+}
+
+function modificarExtraC(id) {
+  const s = solExtraC[id];
+  if (!s || enviandoExtraC || !puedeCambiarExtraC(s)) return;
+  editExtraC = { id: s.id, ids: s.pasajero_ids || null, chofer: s.aceptada_chofer || '' };
+  $('cx-fecha').value = s.fecha; $('cx-hora').value = String(s.hora || '').slice(0, 5);
+  $('cx-origen').value = s.origen || ''; $('cx-destino').value = s.destino || '';
+  $('cx-notas').value = s.mensaje || ''; $('cx-pas').value = s.num_pasajeros || '';
+  $('cx-msg').textContent = ''; $('cx-lista-msg').textContent = '';
+  document.querySelectorAll('#cx-lista input').forEach(x => { x.checked = false; });
+  pasExtraC.manual = !s.pasajero_ids;
+  marcarEdicionExtraC(); pintarEdicionExtraC(); pintarModoExtraC();
+  const form = $('c-extra').querySelector('form');
+  form.style.scrollMarginTop = '80px';   // la barra de arriba es fija
+  form.scrollIntoView({ block: 'start' });
+  $('cx-fecha').focus({ preventScroll: true });
+}
+
+// Vuelve al formulario de pedir; al salir de una modificación la fecha vuelve a hoy
+function limpiarFormExtraC(salir) {
+  editExtraC = null;
+  ['cx-destino', 'cx-pas', 'cx-notas'].forEach(id => { $(id).value = ''; });
+  if (salir) { $('cx-fecha').value = hoy(); $('cx-msg').textContent = ''; }
+  predeterminadosExtraC(false);
+  document.querySelectorAll('#cx-lista input').forEach(x => { x.checked = false; });
+  pasExtraC.manual = false;
+  pintarEdicionExtraC(); pintarModoExtraC();
+}
+
+// Tras recargar la lista: si lo que se edita se canceló o ya empezó, se sale; si un chofer lo aceptó, se avisa
+function revisarEdicionExtraC(filas) {
+  solExtraC = Object.fromEntries(filas.map(s => [s.id, s]));
+  const s = editExtraC && solExtraC[editExtraC.id];
+  if (!editExtraC) return;
+  if (!s || !puedeCambiarExtraC(s)) {
+    limpiarFormExtraC(true);
+    return mensajeForm('cx-msg', 'Esa solicitud ya no se puede modificar.', false);
+  }
+  editExtraC.chofer = s.aceptada_chofer || '';
+  pintarEdicionExtraC();
+}
+
+let cancelandoExtraC = false;
+async function cancelarExtraC(id, boton) {
+  const s = solExtraC[id];
+  if (!s || cancelandoExtraC || enviandoExtraC) return;
+  if (!confirm('¿Cancelar este servicio del ' + fechaC(s.fecha) + (s.hora ? ' a las ' + hora(s.hora) : '') + '?'
+    + (s.aceptada_chofer ? ' Se le avisará a ' + s.aceptada_chofer + '.' : ''))) return;
+  cancelandoExtraC = true; boton.disabled = true;
+  try {
+    const { error } = await db.rpc('cliente_cancelar_extra', { p_id: id });
+    if (!error && editExtraC?.id === id) limpiarFormExtraC(true);
+    mensajeForm('cx-lista-msg', error ? 'No se pudo cancelar: ' + error.message : 'Solicitud cancelada.', !error);
+    await cargarSolicitudesC(['servicio_extra'], 'c-extra-lista');
+  } finally {
+    cancelandoExtraC = false; boton.disabled = false;
+  }
 }
 
 // Si la empresa paga por pasajero (Evolve), muestra el costo estimado mientras marca o escribe los pasajeros
@@ -3817,6 +3918,12 @@ function filaExtraC({ empresaId, fecha, hora, origen, destino, notas, ids, numer
     mensaje: notas.trim() || null, ...(ids ? { pasajero_ids: ids } : { num_pasajeros: numero }) };
 }
 
+// Los mismos datos, como los pide la función que modifica una solicitud
+function cambioExtraC(id, f) {
+  return { p_id: id, p_fecha: f.fecha, p_hora: f.hora, p_origen: f.origen, p_destino: f.destino, p_mensaje: f.mensaje,
+    p_pasajeros: f.pasajero_ids || null, p_numero: f.pasajero_ids ? null : f.num_pasajeros };
+}
+
 let enviandoExtraC = false;
 async function enviarExtraC(ev) {
   ev.preventDefault();
@@ -3828,24 +3935,25 @@ async function enviarExtraC(ev) {
   if (!lista && !$('cx-destino').value.trim()) return mensajeForm('cx-msg', 'Escribe el destino.', false);
   const fila = filaExtraC({ empresaId: clienteCtx.empresaId, fecha: $('cx-fecha').value, hora: $('cx-hora').value,
     origen: $('cx-origen').value, destino: $('cx-destino').value, notas: $('cx-notas').value, ids: lista ? ids : null, numero: n });
-  enviandoExtraC = true; $('cx-enviar').disabled = true;
+  const edit = editExtraC;
+  // sin la lista no se sabe quiénes iban: guardar como número borraría los nombres
+  if (edit?.ids && !pasExtraC.hay) return mensajeForm('cx-msg', 'Todavía no cargó la lista de personas. Espera un momento o recarga la página.', false);
+  enviandoExtraC = true; $('cx-enviar').disabled = true; $('cx-dejar').disabled = true;
   try {
-    let q = db.from('solicitudes').select('id', { count: 'exact', head: true })
+    let q = db.from('solicitudes').select('id, respuesta')
       .eq('tipo', 'servicio_extra').eq('empresa_id', fila.empresa_id).eq('fecha', fila.fecha).neq('estado', 'Rechazada');
     q = fila.hora ? q.eq('hora', fila.hora) : q.is('hora', null);
-    const { count } = await q;
-    if (count && !confirm('Ya pediste un servicio extra para esa fecha y hora. ¿Enviar otro?')) return;
-    const { error } = await db.from('solicitudes').insert(fila);
-    if (error) return mensajeForm('cx-msg', 'No se pudo enviar: ' + error.message, false);
-    mensajeForm('cx-msg', 'Solicitud enviada. Fino Transportes la revisará y te responderá aquí.', true);
-    ['cx-destino', 'cx-pas', 'cx-notas'].forEach(id => { $(id).value = ''; });
-    predeterminadosExtraC(false);
-    document.querySelectorAll('#cx-lista input').forEach(x => { x.checked = false; });
-    pasExtraC.manual = false;
-    pintarModoExtraC();
+    const { data: otras } = await q;
+    const choca = (otras || []).some(x => x.id !== edit?.id && x.respuesta !== CANCELADA_C);
+    if (choca && !confirm('Ya pediste un servicio extra para esa fecha y hora. ¿' + (edit ? 'Guardar de todas formas?' : 'Enviar otro?'))) return;
+    if (editExtraC !== edit) return;   // mientras tanto se canceló o cambió lo que se editaba
+    const { error } = edit ? await db.rpc('cliente_modificar_extra', cambioExtraC(edit.id, fila)) : await db.from('solicitudes').insert(fila);
+    if (error) return mensajeForm('cx-msg', (edit ? 'No se pudo guardar: ' : 'No se pudo enviar: ') + error.message, false);
+    limpiarFormExtraC(!!edit);
+    mensajeForm('cx-msg', edit ? 'Cambios guardados.' : 'Solicitud enviada. Fino Transportes la revisará y te responderá aquí.', true);
     cargarSolicitudesC(['servicio_extra'], 'c-extra-lista');
   } finally {
-    enviandoExtraC = false; $('cx-enviar').disabled = false;
+    enviandoExtraC = false; $('cx-enviar').disabled = false; $('cx-dejar').disabled = false;
   }
 }
 
@@ -3994,7 +4102,7 @@ async function resolverSolicitud(id, estado) {
 
 // Una solicitud con sus botones de respuesta (si sigue pendiente)
 function solicitudConAcciones(s) {
-  const acciones = s.estado !== 'Pendiente' ? '' : `<div class="flex flex-wrap items-center gap-2 pt-1">
+  const acciones = s.estado !== 'Pendiente' || s.respuesta === CANCELADA_C ? '' : `<div class="flex flex-wrap items-center gap-2 pt-1">
     <label class="sr-only" for="sol-r-${esc(s.id)}">Respuesta para la empresa</label>
     <input id="sol-r-${esc(s.id)}" type="text" maxlength="1000" placeholder="Respuesta para la empresa (opcional)" class="flex-1 min-w-full sm:min-w-[12rem] bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm" />
     ${s.tipo === 'servicio_extra'
@@ -4145,11 +4253,13 @@ async function cargarExtrasEmpresas() {
   let q = db.from('solicitudes').select('*, empresas(nombre)').eq('tipo', 'servicio_extra')
     .order('fecha', { ascending: sxFiltro === 'proximos', nullsFirst: false }).order('creado_en', { ascending: false }).limit(100);
   if (sxFiltro === 'proximos') q = q.or(`estado.eq.Pendiente,fecha.gte.${hoy()}`).neq('estado', 'Rechazada');
-  const { data, error } = await q;
+  const res = await q, error = res.error;
   if (actual !== 'gastos') return;                 // cambió de pestaña mientras cargaba
+  // los cancelados por la empresa solo salen en «Todos»
+  const data = (res.data || []).filter(s => sxFiltro === 'todos' || s.respuesta !== CANCELADA_C);
   $('sx-lista').innerHTML = error ? `<li class="py-3 text-rose-400">No se pudo cargar: ${esc(error.message)}</li>`
     : (data || []).length ? liPorEmpresa('pedidos-' + sxFiltro, data, solicitudConAcciones, sxFiltro === 'proximos', fs => {
-        const p = fs.filter(x => x.estado === 'Pendiente').length;
+        const p = fs.filter(x => x.estado === 'Pendiente' && x.respuesta !== CANCELADA_C).length;
         return p ? `<span class="text-amber-300">${p} sin responder</span>` : '';
       })
     : `<li class="py-4 text-slate-400">${sxFiltro === 'proximos' ? 'No hay servicios extra pendientes ni próximos.' : 'Las empresas todavía no han pedido servicios extra.'}</li>`;
@@ -5468,7 +5578,7 @@ function detenerExtras() {
   if (extraTimer) { clearInterval(extraTimer); extraTimer = null; }
   if (kmTimer) { clearInterval(kmTimer); kmTimer = null; }
   extraUid = null; extraPrimera = true; extraNuevos = new Set(); extraVistosMem = new Set();
-  extraEnCurso = null; gpsEjecs = []; extraPas = {};
+  extraEnCurso = null; gpsEjecs = []; extraPas = {}; extraMios = [];
   chatNotifInit = false; chatNotifUltimo = 0;
   const b = $('bloque-extras');
   if (b) {
@@ -5477,6 +5587,7 @@ function detenerExtras() {
   }
 }
 var extraPas = {};   // pasajeros de cada servicio extra, por solicitud
+var extraMios = [];  // servicios que este chofer tiene aceptados
 // Enlace a Google Maps desde donde esté el chofer, con las paradas en orden. Maps admite 9 intermedias
 function enlaceParadasExtra(paradas) {
   const pts = paradas.filter(p => p.lat != null && p.lng != null).map(p => `${Number(p.lat)},${Number(p.lng)}`);
@@ -5648,6 +5759,10 @@ async function cargarExtras() {
     // Servicio extra en curso: mantiene la ubicación encendida (o la apaga si ya terminó)
     const enCurso = filas.find(s => s.aceptada_por_mi && s.servicio_iniciado_en && !s.servicio_finalizado_en);
     if ((enCurso?.id || null) !== extraEnCurso) { extraEnCurso = enCurso?.id || null; gestionarGPS(); }
+    // si cancelaron uno suyo, se cierra su chat
+    const mios = filas.filter(s => s.aceptada_por_mi).map(s => s.id);
+    if (chatId && extraMios.includes(chatId) && !mios.includes(chatId)) chatCerrar();
+    extraMios = mios;
 
     const n = filas.length;
     const porAceptar = filas.filter(s => !s.aceptada_chofer).length;
@@ -5683,6 +5798,7 @@ async function cargarExtras() {
           <span class="text-xs px-2 py-0.5 rounded-full border ${ok ? OK : WARN}">${esc(s.estado)}</span>
         </div>
         <p class="text-sm text-slate-200">${esc(extraFecha(s.fecha))}${s.hora ? ' · ' + esc(hora(s.hora)) : ''}${s.num_pasajeros != null ? ' · ' + esc(s.num_pasajeros) + ' pasajero' + (Number(s.num_pasajeros) === 1 ? '' : 's') : ''}</p>
+        ${s.modificada_en ? `<p class="text-sm font-semibold text-amber-300">La empresa lo cambió ${esc(cuandoCambio(s.modificada_en))} Revisa hora y pasajeros.</p>` : ''}
         ${ruta ? `<p class="text-sm text-slate-300">${ruta}</p>` : ''}
         ${pasajerosExtraHtml(extraPas[s.id] || [], s.aceptada_por_mi, !!s.servicio_finalizado_en)}
         ${s.mensaje ? `<p class="text-sm text-slate-400">${esc(s.mensaje)}</p>` : ''}
