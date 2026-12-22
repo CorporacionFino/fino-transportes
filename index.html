@@ -826,13 +826,16 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div><label for="ca-tipo" class="text-xs text-slate-400">¿Qué quieres avisar?</label>
                 <select id="ca-tipo" onchange="ajustarFormAvisoC()" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-                  <option value="aviso_pasajero">Un pasajero no viajará</option>
+                  <option value="aviso_pasajero">Uno o varios pasajeros no viajarán</option>
                   <option value="reporte">Un problema o reclamo</option>
                 </select></div>
-              <div id="ca-pas-fila" class="sm:col-span-2"><label for="ca-pas" class="text-xs text-slate-400">¿Quién no viajará?</label>
-                <select id="ca-pas" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"><option value="">Cargando…</option></select>
-                <p class="text-xs text-slate-400 mt-1">Ese día aparecerá como "no viaja" en la lista de su ruta.</p></div>
-              <div><label for="ca-fecha" class="text-xs text-slate-400">Fecha</label><input id="ca-fecha" type="date" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
+              <fieldset id="ca-pas-fila" class="sm:col-span-2" aria-label="Pasajeros que no viajarán">
+                <div class="flex flex-wrap items-center justify-between gap-2"><span class="text-xs text-slate-400">¿Quiénes no viajarán? Marca uno o varios</span>
+                  <span class="flex items-center gap-3"><span id="ca-pas-n" class="text-xs text-slate-400" role="status"></span>
+                    <button type="button" id="ca-pas-todos" onclick="marcarTodosAvisoC()" class="text-xs text-blue-400 hover:text-blue-300 underline">Marcar todos</button></span></div>
+                <div id="ca-pas" onchange="contarPasajerosAvisoC()" class="mt-1 max-h-64 overflow-y-auto rounded-lg border border-slate-700 divide-y divide-slate-800"><p class="px-3 py-3 text-sm text-slate-400">Cargando…</p></div>
+                <p class="text-xs text-slate-400 mt-1">Ese día aparecerán como "no viaja" en la lista de su ruta.</p></fieldset>
+              <div><label for="ca-fecha" class="text-xs text-slate-400">Fecha</label><input id="ca-fecha" type="date" onchange="cargarPasajerosAvisoC()" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
               <div class="sm:col-span-2"><label id="ca-msg-lbl" for="ca-msg" class="text-xs text-slate-400">Detalle (nombre del pasajero, ruta, qué pasó)</label><textarea id="ca-msg" required maxlength="1000" rows="3" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea></div>
             </div>
             <div class="flex flex-wrap items-center gap-3">
@@ -3076,18 +3079,38 @@ async function enviarExtraC(ev) {
 function ajustarFormAvisoC() {
   const esPas = $('ca-tipo').value === 'aviso_pasajero';
   $('ca-pas-fila').classList.toggle('hidden', !esPas);
-  $('ca-pas').required = esPas;
   $('ca-msg').required = !esPas;
   $('ca-msg-lbl').textContent = esPas ? 'Motivo (opcional)' : 'Cuéntanos qué pasó (ruta, pasajero, hora)';
 }
 
+let tokenPasC = 0;
+const marcadosAvisoC = () => [...document.querySelectorAll('#ca-pas input:checked:not(:disabled)')];
 async function cargarPasajerosAvisoC() {
-  const sel = $('ca-pas'), actual = sel.value;
-  const { data, error } = await db.rpc('cliente_pasajeros');
-  if (error) { sel.innerHTML = '<option value="">No se pudo cargar la lista</option>'; return; }
-  sel.innerHTML = '<option value="">Elige un pasajero…</option>' + (data || []).map(p =>
-    `<option value="${esc(p.id)}" data-nombre="${esc(p.nombre)}">${esc(p.nombre)}${p.rutas ? ' · ' + esc(p.rutas) : ''}</option>`).join('');
-  sel.value = actual;
+  const token = ++tokenPasC, fecha = $('ca-fecha').value;
+  const antes = new Set(marcadosAvisoC().map(x => x.value));
+  const [pas, av] = await Promise.all([db.rpc('cliente_pasajeros'),
+    fecha ? db.from('solicitudes').select('pasajero_id').eq('tipo', 'aviso_pasajero').eq('fecha', fecha).neq('estado', 'Rechazada') : Promise.resolve({ data: [] })]);
+  if (token !== tokenPasC) return;   // se cambió la fecha mientras cargaba
+  if (pas.error) { $('ca-pas').innerHTML = '<p class="px-3 py-3 text-sm text-rose-400">No se pudo cargar la lista</p>'; contarPasajerosAvisoC(); return; }
+  const ya = new Set((av.data || []).map(x => x.pasajero_id));   // los que ya tienen aviso para esa fecha no se repiten
+  $('ca-pas').innerHTML = (pas.data || []).map(p => `<label class="flex items-center gap-3 px-3 py-2 text-sm ${ya.has(p.id) ? '' : 'cursor-pointer'}">
+      <input type="checkbox" value="${esc(p.id)}" data-nombre="${esc(p.nombre)}" class="w-4 h-4 shrink-0" ${ya.has(p.id) ? 'disabled' : antes.has(p.id) ? 'checked' : ''} />
+      <span class="${ya.has(p.id) ? 'text-slate-500' : 'text-slate-100'}">${esc(p.nombre)}${p.rutas ? ' <span class="text-xs text-slate-400">' + esc(p.rutas) + '</span>' : ''}${ya.has(p.id) ? ' <span class="text-xs text-amber-300">Ya avisado</span>' : ''}</span></label>`).join('')
+    || '<p class="px-3 py-3 text-sm text-slate-400">Tu empresa no tiene pasajeros cargados.</p>';
+  contarPasajerosAvisoC();
+}
+
+function contarPasajerosAvisoC() {
+  const n = marcadosAvisoC().length, libres = document.querySelectorAll('#ca-pas input:not(:disabled)').length;
+  $('ca-pas-n').textContent = n ? n + ' marcado' + (n === 1 ? '' : 's') : '';
+  $('ca-pas-todos').textContent = libres && n === libres ? 'Quitar todos' : 'Marcar todos';
+  $('ca-pas-todos').classList.toggle('hidden', !libres);
+}
+
+function marcarTodosAvisoC() {
+  const cajas = [...document.querySelectorAll('#ca-pas input:not(:disabled)')], poner = !cajas.every(x => x.checked);
+  cajas.forEach(x => { x.checked = poner; });
+  contarPasajerosAvisoC();
 }
 
 // "3 pasajeros · 1 no viaja"
@@ -3100,6 +3123,7 @@ async function cancelarAvisoC(id) {
   if (!confirm('¿Cancelar este aviso? El pasajero volverá a aparecer como "viaja" en la lista de la ruta.')) return;
   const { error } = await db.rpc('cliente_cancelar_aviso', { p_id: id });
   mensajeForm('ca-msg-estado', error ? error.message : 'Aviso cancelado. El pasajero vuelve a la lista de su ruta.', !error);
+  if (!error) cargarPasajerosAvisoC();
   cargarSolicitudesC(['aviso_pasajero', 'reporte'], 'c-avisos-lista');
 }
 
@@ -3107,20 +3131,22 @@ async function enviarAvisoC(ev) {
   ev.preventDefault();
   const esPas = $('ca-tipo').value === 'aviso_pasajero';
   const nota = $('ca-msg').value.trim();
-  const fila = { empresa_id: clienteCtx.empresaId, tipo: $('ca-tipo').value, fecha: $('ca-fecha').value || null, mensaje: nota };
+  const base = { empresa_id: clienteCtx.empresaId, tipo: $('ca-tipo').value, fecha: $('ca-fecha').value || null, mensaje: nota };
+  let filas = [base];
   if (esPas) {
-    const sel = $('ca-pas');
-    if (!sel.value) return mensajeForm('ca-msg-estado', 'Elige el pasajero que no viajará.', false);
+    const marcados = marcadosAvisoC();
+    if (!marcados.length) return mensajeForm('ca-msg-estado', 'Marca al menos un pasajero que no viajará.', false);
     if (!$('ca-fecha').value || $('ca-fecha').value < hoy()) return mensajeForm('ca-msg-estado', 'Elige una fecha de hoy en adelante.', false);
-    fila.pasajero_id = sel.value;
-    fila.mensaje = sel.selectedOptions[0].dataset.nombre + ' no viajará' + (nota ? ' · ' + nota : '');
+    // un aviso por pasajero: así cada uno se puede cancelar por separado
+    filas = marcados.map(x => ({ ...base, pasajero_id: x.value, mensaje: (x.dataset.nombre + ' no viajará' + (nota ? ' · ' + nota : '')).slice(0, 1000) }));
   } else if (!nota) return mensajeForm('ca-msg-estado', 'Cuéntanos qué pasó.', false);
   $('ca-enviar').disabled = true;
-  const { error } = await db.from('solicitudes').insert(fila);
+  const { error } = await db.from('solicitudes').insert(filas);   // se guardan todos o ninguno
   $('ca-enviar').disabled = false;
   if (error) return mensajeForm('ca-msg-estado', 'No se pudo enviar: ' + error.message, false);
-  mensajeForm('ca-msg-estado', esPas ? 'Aviso enviado. Ese día aparecerá como "no viaja" en su ruta.' : 'Aviso enviado.', true);
-  $('ca-msg').value = ''; $('ca-pas').value = '';
+  mensajeForm('ca-msg-estado', !esPas ? 'Aviso enviado.' : filas.length === 1 ? 'Aviso enviado. Ese día aparecerá como "no viaja" en su ruta.' : filas.length + ' avisos enviados. Ese día aparecerán como "no viaja" en su ruta.', true);
+  $('ca-msg').value = '';
+  if (esPas) { marcadosAvisoC().forEach(x => { x.checked = false; }); cargarPasajerosAvisoC(); }
   if (esPas) cargarBaseC().then(() => { pintarRutasHoyC(); }).catch(() => {});
   cargarSolicitudesC(['aviso_pasajero', 'reporte'], 'c-avisos-lista');
 }
