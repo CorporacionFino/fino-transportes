@@ -173,6 +173,8 @@
     .tarjeta-link:hover { border-color: var(--verde-marca) !important; box-shadow: 0 1px 0 var(--verde-marca); }
     .tarjeta-link:active { transform: scale(.985); }
     /* Inicio: el margen manda (doble ancho, barra lima y cifra mayor) */
+    .flecha::after { content: ' ▾'; color: var(--verde-marca); }   /* se abre y se cierra */
+    details[open] > summary .flecha::after { content: ' ▴'; }
     .plegada > li:not(:first-child):not([data-fijo]) { display: none; }   /* bloques del Inicio: solo la primera línea */
     #kpis > :first-child { grid-column: 1 / -1; border-left: 4px solid var(--lima) !important; }
     @media (max-width: 767px) { #kpis > :last-child { grid-column: 1 / -1; } }   /* sin hueco: la primera y la última ocupan la fila */
@@ -199,7 +201,7 @@
     .pin-g.inicio::before { background:#34a853; border-color:#137333; }
     .pin-num { background:#ea4335; color:#fff; border:2px solid #fff; border-radius:9999px; width:28px; height:28px;
                display:flex; align-items:center; justify-content:center; font:600 12px sans-serif; box-shadow:0 1px 4px rgba(0,0,0,.6); }
-    .fdoc { background:#fff; color:#1b2420; border:1px solid var(--linea-fuerte); border-radius:12px; padding:24px; }
+    .fdoc { overflow-x:auto; background:#fff; color:#1b2420; border:1px solid var(--linea-fuerte); border-radius:12px; padding:24px; }
     .fdoc h4 { font-family:'Barlow Condensed',sans-serif; font-size:1.5rem; letter-spacing:.03em; text-transform:uppercase; color:var(--verde-osc); margin:0; }
     .fdoc table { width:100%; border-collapse:collapse; font-size:.85rem; margin-top:14px; }
     .fdoc th { text-align:left; background:#EAF3EC; color:var(--verde-osc); padding:6px 8px; border-bottom:2px solid var(--verde-marca); }
@@ -257,8 +259,9 @@
     }
     @media print {
       body * { visibility:hidden !important; }
-      #factura-doc, #factura-doc * { visibility:visible !important; }
-      #factura-doc { position:absolute; left:0; top:0; width:100%; border:0; border-radius:0; }
+      .fdoc.imprimir, .fdoc.imprimir * { visibility:visible !important; }
+      .fdoc:not(.imprimir) { display:none !important; }
+      .fdoc.imprimir { overflow:visible; position:absolute; left:0; top:0; width:100%; border:0; border-radius:0; }
     }
   </style>
 </head>
@@ -537,14 +540,14 @@
           </div>
         </div>
 
-        <div id="p-extras-precio" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4">
+        <div id="p-extras-precio" style="margin-bottom:1rem" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div><h3 class="font-semibold text-white">Servicios extra finalizados · precio</h3><p class="text-xs text-slate-400">Al guardar el precio se suma a los Cobros de la empresa como viaje extra.</p></div>
             <div class="flex gap-2" id="sp-filtros"></div>
           </div>
           <ul id="sp-lista" class="divide-y divide-slate-800 text-sm"></ul>
         </div>
-        <div id="p-extras-historial" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+        <div id="p-extras-historial" style="margin-bottom:1rem" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div><h3 class="font-semibold text-white">Historial de servicios extra por empresa</h3>
               <p class="text-xs text-slate-400">Servicios finalizados, por empresa y por mes: lo que se cobra a la empresa y lo que cobra el chofer.</p></div>
@@ -553,7 +556,7 @@
           </div>
           <div id="sh-lista" class="space-y-2"></div>
         </div>
-        <div id="p-extras-empresas" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4">
+        <div id="p-extras-empresas" style="margin-bottom:1rem" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <h3 class="font-semibold text-white">Servicios extra pedidos por las empresas</h3>
             <div class="flex gap-2" id="sx-filtros"></div>
@@ -620,6 +623,32 @@
               </div>
             </div>
           </div>
+          <details id="factura-empresa" class="hidden bg-slate-900 border border-slate-800 rounded-xl">
+            <summary class="cursor-pointer p-4 flex items-center justify-between gap-3">
+              <span><span class="font-semibold text-white">Factura para una empresa</span>
+                <span class="block text-xs text-slate-400 mt-1">Lo que le cobras: su base fija más los servicios extra del período.</span></span>
+              <span class="flecha text-sm text-slate-400"></span>
+            </summary>
+            <div class="px-4 pb-4 space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end" onchange="limpiarFacturaE()">
+                <div class="sm:col-span-2"><label for="fe-empresa" class="text-xs text-slate-400">Empresa</label>
+                  <select id="fe-empresa" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"></select></div>
+                <div><label for="fe-mes" class="text-xs text-slate-400">Mes</label><input id="fe-mes" type="month" onchange="fijarPeriodoE()" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" /></div>
+                <div><label for="fe-q" class="text-xs text-slate-400">Período</label>
+                  <select id="fe-q" onchange="fijarPeriodoE()" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+                    <option value="1">1ra quincena (del 1 al 15)</option><option value="2">2da quincena (del 16 al fin de mes)</option><option value="m">Mes completo</option></select></div>
+                <div><label for="fe-desde" class="text-xs text-slate-400">Desde</label><input id="fe-desde" type="date" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" /></div>
+                <div><label for="fe-hasta" class="text-xs text-slate-400">Hasta</label><input id="fe-hasta" type="date" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" /></div>
+                <div class="sm:col-span-2"><label for="fe-num" class="text-xs text-slate-400">N.º de factura (opcional)</label><input id="fe-num" type="text" maxlength="30" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" /></div>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" id="fe-generar" onclick="generarFacturaE()" class="bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-sm transition">Generar factura</button>
+                <button type="button" id="fe-imprimir" onclick="marcarImpresion('factura-doc-e'); window.print()" class="hidden bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-lg text-sm transition">Imprimir / guardar PDF</button>
+              </div>
+              <div id="fe-msg" role="status" class="text-sm text-amber-300 space-y-1"></div>
+              <div id="factura-doc-e" class="fdoc hidden"></div>
+            </div>
+          </details>
           <div id="factura-chofer" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4">
             <div>
               <h3 class="font-semibold text-white">Factura por chofer</h3>
@@ -1090,6 +1119,8 @@ const opciones = (lista) => lista.map(x => typeof x === 'string' ? { v: x, t: x 
 const SECCIONES = {
   pasajeros: {
     titulo: 'Pasajeros', nuevo: 'pasajero', activoKey: 'activo', tabla: 'pasajeros', select: '*, empresas(nombre)', orden: ['nombre', true],
+    grupo: { col: 'Empresa', de: r => r.empresas?.nombre || '', vacio: 'Sin empresa',      // la lista sale dividida por empresa
+      nota: f => { const n = f.filter(r => r.lat == null || r.lng == null).length; return n ? n + ' sin ubicar' : ''; } },
     resumen: (f) => [['Pasajeros', f.length], ['Activos', f.filter(r => r.activo).length], ['Inactivos', f.filter(r => !r.activo).length],
       ['Sin ubicar', f.filter(r => r.lat == null || r.lng == null).length, 'falta ubicación en el mapa', 'text-amber-300']],
     columnas: [
@@ -1315,6 +1346,7 @@ async function mostrar(tab) {
   if (tab === 'gastos') { cargarExtrasEmpresas(); cargarPreciosExtra(); cargarHistorialExtrasAdmin(); }   // sin await: la tabla de gastos carga a la vez
   $('garage').classList.toggle('hidden', tab !== 'vehiculos');
   $('factura-chofer').classList.toggle('hidden', tab !== 'adelantos');
+  $('factura-empresa').classList.toggle('hidden', tab !== 'adelantos');
   $('facturas-guardadas').classList.toggle('hidden', tab !== 'adelantos');
   if (tab !== 'envivo') { salirRutaInd(); salirEnVivo(); }
   if (tab === 'envivo') return entrarEnVivo();
@@ -1326,7 +1358,7 @@ async function mostrar(tab) {
   limpiarForm();
   await cargarTabla();
   if (tab === 'vehiculos') await pintarGarage();
-  if (tab === 'adelantos') { await prepararFactura(); await actualizarFacturasSinPagar(); await pintarFacturasGuardadas(); }
+  if (tab === 'adelantos') { prepararFacturaE(); await prepararFactura(); await actualizarFacturasSinPagar(); await pintarFacturasGuardadas(); }
 }
 
 /* ---------- Inicio ---------- */
@@ -2522,7 +2554,7 @@ function prepararBarraCrud(s) {
   $('btn-nuevo').textContent = '+ Agregar ' + s.nuevo;
   filtroEstado = 'todos'; ordenDir = 1; $('crud-dir').textContent = '↑';
   $('crud-orden').innerHTML = '<option value="-1">Orden original</option>' +
-    s.columnas.map(([t], i) => `<option value="${i}">${esc(t)}</option>`).join('');
+    s.columnas.map(([t], i) => t === s.grupo?.col ? '' : `<option value="${i}">${esc(t)}</option>`).join('');
   pintarChipsEstado(s);
 }
 
@@ -2539,6 +2571,27 @@ function alternarDirCrud() { ordenDir *= -1; $('crud-dir').textContent = ordenDi
 function pintarResumen(s) {
   const tarjetas = s.resumen ? s.resumen(filas, ctxTabla) : [['Registros', filas.length]];
   $('crud-resumen').innerHTML = tarjetas.map(([t, v, nota, color]) => tarjeta(t, v, nota || '', color || 'text-white')).join('');
+}
+
+// Listas divididas en grupos (pasajeros por empresa): cada grupo se abre y se cierra; al buscar o ver los inactivos se abren todos
+const grupoAbierto = {};
+const colsVisibles = (s) => s.columnas.filter(([t]) => t !== s.grupo?.col);   // el grupo ya dice la empresa
+function gruposHtml(s, lista, n, buscando, filaHtml) {
+  const grupos = new Map();
+  lista.forEach(x => { const k = s.grupo.de(x.r); if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(x); });
+  return [...grupos].sort(([a], [b]) => !a - !b || a.localeCompare(b, 'es')).map(([k, xs]) => {
+    const abierto = buscando || !!grupoAbierto[k], nota = s.grupo.nota?.(xs.map(x => x.r));
+    return `<tr class="fila-grupo border-b border-slate-800"><td colspan="${n}" class="p-0">
+        <button type="button" data-grupo="${esc(k)}" onclick="alternarGrupo(this.dataset.grupo)" aria-expanded="${abierto}" ${buscando ? 'disabled' : ''} class="w-full flex items-center justify-between gap-3 text-left px-3 py-3 hover:bg-slate-800/40">
+          <span><span class="font-semibold text-white">${esc(k || s.grupo.vacio)}</span> <span class="text-xs text-slate-400">· ${xs.length} ${esc(xs.length === 1 ? s.nuevo : s.titulo.toLowerCase())}</span>${nota ? ` <span class="text-xs text-amber-300">· ${esc(nota)}</span>` : ''}</span>
+          <span class="text-sm text-blue-400" aria-hidden="true">${buscando ? '' : abierto ? 'Cerrar ▴' : 'Abrir ▾'}</span></button></td></tr>`
+      + (abierto ? xs.map(filaHtml).join('') : '');
+  }).join('');
+}
+function alternarGrupo(k) {
+  grupoAbierto[k] = !grupoAbierto[k];
+  aplicarFiltrosCrud();
+  [...document.querySelectorAll('[data-grupo]')].find(b => b.dataset.grupo === k)?.focus();   // al repintar no se pierde el foco
 }
 
 function aplicarFiltrosCrud() {
@@ -2559,22 +2612,24 @@ function aplicarFiltrosCrud() {
       return d * ordenDir;
     });
   }
-  const n = s.columnas.length + 1;
-  $('tabla-cuerpo').innerHTML = lista.length
-    ? lista.map(({ r, i }) => `<tr class="border-b border-slate-800/60 hover:bg-slate-800/40">
-        ${s.columnas.map(([t, f]) => `<td data-label="${esc(t)}" class="px-3 py-2 whitespace-nowrap">${esc(f(r, ctxTabla))}</td>`).join('')}
+  const cols = colsVisibles(s), n = cols.length + 1;
+  const filaHtml = ({ r, i }) => `<tr class="border-b border-slate-800/60 hover:bg-slate-800/40">
+        ${cols.map(([t, f]) => `<td data-label="${esc(t)}" class="px-3 py-2 whitespace-nowrap">${esc(f(r, ctxTabla))}</td>`).join('')}
         <td class="acciones px-3 py-2 text-right whitespace-nowrap">
           <button onclick="editar(${i})" class="text-blue-400 hover:text-blue-300 text-xs mr-3">Editar</button>
           <button onclick="borrar(${i})" class="text-rose-400 hover:text-rose-300 text-xs">Borrar</button>
-        </td></tr>`).join('')
-    : `<tr><td class="px-3 py-4 text-slate-400" colspan="${n}">${filas.length ? 'Nada coincide con la búsqueda o el filtro.' : 'Sin registros todavía.'}</td></tr>`;
+        </td></tr>`;
+  $('tabla-cuerpo').innerHTML = !lista.length
+    ? `<tr><td class="px-3 py-4 text-slate-400" colspan="${n}">${filas.length ? 'Nada coincide con la búsqueda o el filtro.' : 'Sin registros todavía.'}</td></tr>`
+    : s.grupo ? gruposHtml(s, lista, n, !!q || filtroEstado === 'inactivos', filaHtml) : lista.map(filaHtml).join('');
+  $('tabla-cabeza').classList.toggle('hidden', !!s.grupo && !$('tabla-cuerpo').querySelector('td[data-label]'));   // con todo cerrado no hay columnas que titular
   $('crud-cuenta').textContent = `Mostrando ${lista.length} de ${filas.length}`;
 }
 
 async function cargarTabla() {
   const s = SECCIONES[actual], seccion = actual;
   prepararBarraCrud(s);
-  $('tabla-cabeza').innerHTML = '<tr>' + s.columnas.map(([t]) => `<th class="px-3 py-2 font-medium">${esc(t)}</th>`).join('') + '<th class="px-3 py-2"></th></tr>';
+  $('tabla-cabeza').innerHTML = '<tr>' + colsVisibles(s).map(([t]) => `<th class="px-3 py-2 font-medium">${esc(t)}</th>`).join('') + '<th class="px-3 py-2"></th></tr>';
   $('tabla-cuerpo').innerHTML = `<tr><td class="px-3 py-4 text-slate-400" colspan="${s.columnas.length + 1}">Cargando...</td></tr>`;
   const [{ data, error }, extra] = await Promise.all([
     db.from(s.tabla).select(s.select).order(s.orden[0], { ascending: s.orden[1] }).limit(500),
@@ -3491,6 +3546,21 @@ function solicitudConAcciones(s) {
 }
 
 /* ---------- Pestaña Extras: servicios extra finalizados, para ponerles el precio ---------- */
+// Divide una lista de servicios por empresa. Lo que falta atender sale abierto; el historial completo, cerrado.
+const empresaAbierta = {};   // lo que el admin abrió o cerró; se conserva al recargar la lista
+function liPorEmpresa(clave, filas, filaHtml, abierto, nota) {
+  const grupos = new Map();
+  filas.forEach(s => { const k = s.empresas?.nombre || ''; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(s); });
+  return [...grupos].sort(([a], [b]) => !a - !b || a.localeCompare(b, 'es')).map(([k, fs]) => {
+    const id = clave + '|' + k, n = nota?.(fs);
+    return `<li class="py-1.5"><details class="rounded-lg border border-slate-800" data-emp="${esc(id)}" ontoggle="empresaAbierta[this.dataset.emp] = this.open" ${(empresaAbierta[id] ?? abierto) ? 'open' : ''}>
+        <summary class="cursor-pointer px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+          <span class="font-semibold text-slate-100">${esc(k || 'Sin empresa')}</span>
+          <span class="flecha text-sm text-slate-400">${fs.length} servicio${fs.length > 1 ? 's' : ''}${n ? ' · ' + n : ''}</span>
+        </summary>
+        <ul class="divide-y divide-slate-800 border-t border-slate-800 px-3">${fs.map(filaHtml).join('')}</ul></details></li>`;
+  }).join('');
+}
 let spFiltro = 'sin';
 async function cargarPreciosExtra() {
   $('sp-filtros').innerHTML = [['sin', 'Sin precio'], ['todos', 'Todos']].map(([k, t]) =>
@@ -3506,9 +3576,9 @@ async function cargarPreciosExtra() {
   const filas = (data || []).map(x => ({ ...x, precio_usd: x.viaje_id && x.viajes ? x.viajes.monto_cobro_usd : null }));
   const total = filas.reduce((s, x) => s + Number(x.precio_usd || 0), 0);
   $('sp-lista').innerHTML = error ? `<li class="py-3 text-rose-400">No se pudo cargar: ${esc(error.message)}</li>`
-    : filas.length ? filas.map(s => `<li class="py-3 flex flex-wrap items-center justify-between gap-3">
+    : filas.length ? liPorEmpresa('precio-' + spFiltro, filas, s => `<li class="py-3 flex flex-wrap items-center justify-between gap-3">
         <div class="min-w-[14rem] flex-1">
-          <p class="font-semibold text-slate-100">${esc(s.empresas?.nombre || '')} · ${esc(fechaC(s.fecha))}</p>
+          <p class="font-semibold text-slate-100">${esc(fechaC(s.fecha))}</p>
           <p class="text-sm text-slate-300">${esc(s.origen || '-')} → ${esc(s.destino || '-')}${s.num_pasajeros != null ? ' · ' + esc(s.num_pasajeros) + ' pasajeros' : ''}</p>
           <p class="text-xs text-slate-400">${esc(s.aceptada_chofer || '')}${s.aceptada_placa ? ' (' + esc(s.aceptada_placa) + ')' : ''} · de ${esc(horaLocal(s.servicio_iniciado_en))} a ${esc(horaLocal(s.servicio_finalizado_en))}</p>
         </div>
@@ -3517,7 +3587,11 @@ async function cargarPreciosExtra() {
           <span class="text-slate-400 text-sm">$</span>
           <input id="sp-${esc(s.id)}" type="number" min="0" step="0.01" required value="${s.precio_usd ?? ''}" placeholder="Precio" class="w-28 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm" />
           <button type="submit" class="text-xs ${s.precio_usd == null ? 'bg-emerald-600 hover:bg-emerald-500' : 'bg-slate-700 hover:bg-slate-600'} text-white px-3 py-1.5 rounded-lg transition">${s.precio_usd == null ? 'Guardar' : 'Cambiar'}</button>
-        </form></li>`).join('')
+        </form></li>`, spFiltro === 'sin', fs => {
+          if (spFiltro === 'sin') return '';   // ya lo dice el filtro
+          const sin = fs.filter(x => x.precio_usd == null).length, suma = fs.reduce((t, x) => t + Number(x.precio_usd || 0), 0);
+          return [`cobrado <span class="text-emerald-300 font-semibold">${usd(suma)}</span>`, sin ? `<span class="text-amber-300">${sin} sin precio</span>` : ''].filter(Boolean).join(' · ');
+        })
       + (spFiltro === 'todos' ? `<li class="py-3 text-right text-sm text-slate-300">Total: <span class="font-semibold text-emerald-300">${usd(total)}</span></li>` : '')
     : `<li class="py-4 text-slate-400">${spFiltro === 'sin' ? 'No hay servicios finalizados sin precio.' : 'Todavía no hay servicios extra finalizados.'}</li>`;
 }
@@ -3587,7 +3661,7 @@ async function cargarHistorialExtrasAdmin() {
     return `<details class="rounded-lg border border-slate-800" ${(!sel.value && i > 0) ? '' : 'open'}>
       <summary class="cursor-pointer px-3 py-2 flex flex-wrap items-center justify-between gap-2">
         <span class="font-semibold text-slate-100">${esc(nombre)}</span>
-        <span class="text-sm text-slate-400">${fs.length} servicio${fs.length > 1 ? 's' : ''} · cobrado <span class="text-emerald-300 font-semibold">${usd(fs.reduce((t, s) => t + cobro(s), 0))}</span> · choferes <span class="text-slate-200">${usd(fs.reduce((t, s) => t + pago(s), 0))}</span>${sinPrecio ? ` · <span class="text-amber-300">${sinPrecio} sin precio</span>` : ''}</span>
+        <span class="flecha text-sm text-slate-400">${fs.length} servicio${fs.length > 1 ? 's' : ''} · cobrado <span class="text-emerald-300 font-semibold">${usd(fs.reduce((t, s) => t + cobro(s), 0))}</span> · choferes <span class="text-slate-200">${usd(fs.reduce((t, s) => t + pago(s), 0))}</span>${sinPrecio ? ` · <span class="text-amber-300">${sinPrecio} sin precio</span>` : ''}</span>
       </summary>
       ${meses.map(m => {
         const [a, mm] = m.k.split('-');
@@ -3615,7 +3689,10 @@ async function cargarExtrasEmpresas() {
   const { data, error } = await q;
   if (actual !== 'gastos') return;                 // cambió de pestaña mientras cargaba
   $('sx-lista').innerHTML = error ? `<li class="py-3 text-rose-400">No se pudo cargar: ${esc(error.message)}</li>`
-    : (data || []).length ? data.map(solicitudConAcciones).join('')
+    : (data || []).length ? liPorEmpresa('pedidos-' + sxFiltro, data, solicitudConAcciones, sxFiltro === 'proximos', fs => {
+        const p = fs.filter(x => x.estado === 'Pendiente').length;
+        return p ? `<span class="text-amber-300">${p} sin responder</span>` : '';
+      })
     : `<li class="py-4 text-slate-400">${sxFiltro === 'proximos' ? 'No hay servicios extra pendientes ni próximos.' : 'Las empresas todavía no han pedido servicios extra.'}</li>`;
   if (!error) chatInsignias((data || []).filter(s => s.aceptada_chofer).map(s => s.id));
 }
@@ -3777,11 +3854,101 @@ async function generarFactura() {
       <tr class="tot"><td>Menos facturas pendientes</td><td class="der">- ${usd(pend)}</td></tr>
       <tr class="neto"><td>NETO A PAGAR</td><td class="der">${usd(neto)}</td></tr></tbody></table>`;
   $('factura-doc').classList.remove('hidden');
+  marcarImpresion('factura-doc');
   $('fc-imprimir').classList.remove('hidden');
   $('fc-guardar').classList.remove('hidden');
   facturaActual = { conductor_id: id, desde, hasta, base_usd: round2(base), extras_usd: round2(extras),
     descuentos_usd: round2(pend), neto_usd: round2(neto), adelanto_ids: facs.map(x => x.id) };
   msg(neto < 0 ? 'Ojo: las facturas pendientes superan lo ganado en el período; el neto sale negativo.' : '');
+}
+
+/* ---------- Factura para una empresa: base fija del período + servicios extra con precio ---------- */
+let facturaEmpresas = [], turnoFE = 0;
+// Al imprimir sale solo la última factura generada (chofer o empresa)
+function marcarImpresion(id) { document.querySelectorAll('.fdoc').forEach(d => d.classList.toggle('imprimir', d.id === id)); }
+function limpiarFacturaE() {
+  turnoFE++;                                      // descarta una generación en curso con los datos anteriores
+  $('factura-doc-e').classList.add('hidden'); $('fe-imprimir').classList.add('hidden'); $('fe-msg').textContent = '';
+}
+async function prepararFacturaE() {
+  const { data, error } = await db.from('empresas').select('id, nombre, rif, persona_contacto, telefono, tarifa_base_mensual_usd').eq('activa', true).order('nombre');
+  if (error) { $('fe-msg').textContent = 'No se pudieron cargar las empresas: ' + error.message; return; }
+  facturaEmpresas = data || [];
+  const previo = $('fe-empresa').value;
+  $('fe-empresa').innerHTML = facturaEmpresas.map(e => `<option value="${esc(e.id)}">${esc(e.nombre)}</option>`).join('');
+  if (facturaEmpresas.some(e => e.id === previo)) $('fe-empresa').value = previo;
+  if (!$('fe-mes').value) {                       // por defecto: la quincena en curso
+    $('fe-mes').value = hoy().slice(0, 7);
+    $('fe-q').value = Number(hoy().slice(8, 10)) <= 15 ? '1' : '2';
+    fijarPeriodoE();
+  }
+}
+const ultimoDia = (mes) => { const [a, m] = mes.split('-').map(Number); return String(new Date(a, m, 0).getDate()).padStart(2, '0'); };
+function fijarPeriodoE() {
+  const mes = $('fe-mes').value, q = $('fe-q').value;
+  if (!mes) return;
+  $('fe-desde').value = mes + (q === '2' ? '-16' : '-01');
+  $('fe-hasta').value = mes + '-' + (q === '1' ? '15' : ultimoDia(mes));
+}
+function basePeriodoE(mensual, desde, hasta) {
+  const mes = desde.slice(0, 7);
+  if (desde === mes + '-01' && hasta === mes + '-' + ultimoDia(mes)) return { monto: mensual, nota: 'mes completo' };
+  const b = baseDelPeriodo(mensual, desde, hasta);
+  return { monto: b.monto, nota: b.nota.startsWith('quincena') ? 'quincena' : b.nota };   // la nota la lee el cliente
+}
+async function generarFacturaE() {
+  limpiarFacturaE();
+  const turno = turnoFE, avisos = [];
+  const decir = (l) => { $('fe-msg').innerHTML = l.map(x => `<p>${esc(x)}</p>`).join(''); };
+  const emp = facturaEmpresas.find(e => e.id === $('fe-empresa').value), desde = $('fe-desde').value, hasta = $('fe-hasta').value;
+  if (!emp) return decir(['Elige una empresa.']);
+  if (!desde || !hasta || desde > hasta) return decir(['Revisa las fechas: "Desde" no puede ser posterior a "Hasta".']);
+  $('fe-generar').disabled = true;
+  const [v, sp] = await Promise.all([
+    db.from('viajes').select('fecha, hora, pasajeros, origen, destino, monto_cobro_usd')
+      .eq('empresa_id', emp.id).eq('estado', 'Completado').gt('monto_cobro_usd', 0).gte('fecha', desde).lte('fecha', hasta).order('fecha').order('hora'),
+    db.from('solicitudes').select('id', { count: 'exact', head: true }).eq('empresa_id', emp.id).eq('tipo', 'servicio_extra')
+      .not('servicio_finalizado_en', 'is', null).is('viaje_id', null)
+      // un pedido sin fecha cuenta el día en que terminó, igual que al ponerle precio
+      .or(`and(fecha.gte.${desde},fecha.lte.${hasta}),and(fecha.is.null,servicio_finalizado_en.gte.${desde}T00:00:00-04:00,servicio_finalizado_en.lte.${hasta}T23:59:59-04:00)`),
+  ]);
+  $('fe-generar').disabled = false;
+  if (turno !== turnoFE) return;
+  if (v.error || sp.error) return decir(['No se pudo generar: ' + (v.error || sp.error).message]);
+  // Las rutas diarias van en la base (cobro 0): solo se listan los servicios que se cobran aparte
+  const viajes = v.data || [], mensual = Number(emp.tarifa_base_mensual_usd || 0);
+  const b = mensual > 0 ? basePeriodoE(mensual, desde, hasta) : null;
+  const base = b ? round2(b.monto) : 0, extras = round2(viajes.reduce((s, x) => s + Number(x.monto_cobro_usd), 0)), total = round2(base + extras);
+  if (sp.count) avisos.push(`Ojo: ${sp.count === 1 ? 'hay 1 servicio extra terminado sin precio, que no está' : 'hay ' + sp.count + ' servicios extra terminados sin precio, que no están'} en esta factura. Pon el precio en Extras y genérala otra vez.`);
+  if (!total) return decir([...avisos, emp.nombre + ' no tiene nada que cobrar en ese período.']);
+  if (hasta >= hoy()) avisos.push('El período todavía no termina: pueden faltar servicios.');
+  if (!emp.rif) avisos.push('Falta el RIF de ' + emp.nombre + '. Puedes ponerlo en Empresas.');
+  const num = $('fe-num').value.trim();
+  $('factura-doc-e').innerHTML = `
+    <div style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-start">
+      <div style="display:flex;gap:12px;align-items:center">
+        <img src="logo.jpg" alt="" style="height:56px;width:auto" />
+        <div><h4>Fino Transportes</h4><div style="font-size:.8rem;color:#55625b">RIF: 274321250 · 0412-8809811</div></div>
+      </div>
+      <div style="text-align:right"><h4>Factura de servicios${num ? ' N.º ' + esc(num) : ''}</h4>
+        <div style="font-size:.8rem;color:#55625b">Emitida: ${esc(fechaC(hoy()))}<br>Período: ${esc(fechaC(desde))} al ${esc(fechaC(hasta))}</div></div>
+    </div>
+    <div style="margin-top:14px;font-size:.9rem"><strong>Cliente:</strong> ${esc(emp.nombre)}
+      ${emp.rif ? ' · <strong>RIF:</strong> ' + esc(emp.rif) : ''}${emp.persona_contacto ? ' · <strong>Contacto:</strong> ' + esc(emp.persona_contacto) : ''}${emp.telefono ? ' · <strong>Tel.:</strong> ' + esc(emp.telefono) : ''}</div>
+    <table>
+      <thead><tr><th>Concepto</th><th class="der">Monto</th></tr></thead>
+      <tbody>${b ? `<tr><td>Transporte de personal, servicio fijo (base mensual ${usd(mensual)} · ${esc(b.nota)})</td><td class="der">${usd(base)}</td></tr>` : ''}
+      ${viajes.length ? `<tr><td>Servicios extra: ${viajes.length}</td><td class="der">${usd(extras)}</td></tr>` : ''}
+      <tr class="neto"><td>TOTAL A PAGAR</td><td class="der">${usd(total)}</td></tr></tbody>
+    </table>
+    ${viajes.length ? `<table>
+      <thead><tr><th>Fecha</th><th>Pasajeros</th><th>Recorrido</th><th class="der">Monto</th></tr></thead>
+      <tbody>${viajes.map(x => `<tr><td>${esc(fechaC(x.fecha))}${x.hora ? ' ' + esc(hora(x.hora)) : ''}</td><td>${escd(x.pasajeros)}</td><td>${esc(x.origen || '-')} → ${esc(x.destino || '-')}</td><td class="der">${usd(x.monto_cobro_usd)}</td></tr>`).join('')}
+      <tr class="tot"><td colspan="3">Total servicios extra</td><td class="der">${usd(extras)}</td></tr></tbody></table>` : ''}`;
+  $('factura-doc-e').classList.remove('hidden');
+  $('fe-imprimir').classList.remove('hidden');
+  marcarImpresion('factura-doc-e');
+  decir(avisos);
 }
 
 /* ---------- Facturas guardadas: sin liquidar / liquidadas ---------- */
