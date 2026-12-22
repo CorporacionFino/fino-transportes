@@ -739,7 +739,7 @@
             <button type="button" onclick="mostrarC('c-extra')" class="text-sm bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg transition">+ Pedir servicio extra</button>
             <button type="button" onclick="mostrarC('c-avisos')" class="text-sm bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-lg transition">Enviar un aviso</button>
           </div>
-          <div class="grid grid-cols-2 md:grid-cols-4 gap-3" id="c-kpis"></div>
+          <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3" id="c-kpis"></div>
           <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
             <div class="px-4 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
               <h3 class="font-semibold text-white">Rutas de hoy</h3>
@@ -777,7 +777,7 @@
         </div>
 
         <div id="c-cobros" class="hidden space-y-6">
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-3" id="c-cobros-kpis"></div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3" id="c-cobros-kpis"></div>
           <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
             <h3 class="font-semibold text-white mb-2">Condiciones del servicio</h3>
             <ul id="c-condiciones" class="text-sm space-y-1"></ul>
@@ -2754,8 +2754,25 @@ async function cargarBaseC() {
 }
 
 const sumaCobroC = (filas) => filas.filter(x => x.estado !== 'Cancelado').reduce((s, x) => s + Number(x.monto_cobro_usd || 0), 0);
-const diasSemanaC = () => ((new Date(hoy() + 'T00:00:00Z').getUTCDay() + 6) % 7) + 1;
 const baseC = () => Number(empresaC?.tarifa_base_mensual_usd || 0);
+const esExtraC = (x) => x.es_viaje_extra || /evolve/i.test(empresaC?.nombre || '');   // misma regla que en el panel del administrador
+
+// Quincena en curso (1–15 y 16–fin de mes), igual que en el panel del administrador
+function quincenaC() {
+  const [a, m, d] = hoy().split('-');
+  const fin = new Date(Date.UTC(Number(a), Number(m), 0)).toISOString().slice(8, 10);
+  return Number(d) <= 15 ? { desde: `${a}-${m}-01`, hasta: `${a}-${m}-15` } : { desde: `${a}-${m}-16`, hasta: `${a}-${m}-${fin}` };
+}
+// Pago quincenal = mitad de la base mensual + servicios extra de la quincena
+function pagoQuincenaC(viajes) {
+  const q = quincenaC();
+  const ext = viajes.filter(x => x.estado !== 'Cancelado' && x.fecha >= q.desde && x.fecha <= q.hasta && esExtraC(x));
+  const extras = sumaCobroC(ext), base = baseC() / 2;
+  return { n: ext.length, extras, base, total: base + extras, periodo: 'del ' + Number(q.desde.slice(8)) + ' al ' + Number(q.hasta.slice(8)) };
+}
+const tarjetasQuincenaC = (p, destino = '') =>
+  tarjeta('Servicios extra (quincena)', p ? usd(p.extras) : '-', p ? p.n + ' servicio' + (p.n === 1 ? '' : 's') + ' ' + p.periodo : '', 'text-emerald-300', destino) +
+  tarjeta('Pago quincenal', p ? usd(p.total) : '-', p ? 'Base fija ' + usd(p.base) + ' + extras ' + usd(p.extras) : '', 'text-emerald-300', destino);
 
 // Estado de cada ruta HOY (lo calcula el servidor con la hora de Caracas)
 function insigniaEstadoRutaC(r) {
@@ -2795,7 +2812,7 @@ function pintarKpisC(nVivo) {
   $('c-kpis').innerHTML =
     tarjeta('Carros en vivo', String(nVivo), 'rutas y servicios extra en curso', nVivo ? 'text-emerald-300' : 'text-white') +
     tarjeta('Viajes extra esta semana', kpiC.viajes ?? '-', 'sin contar las rutas diarias', 'text-white', 'c-viajes') +
-    tarjeta('Cobro estimado (semana)', usd(kpiC.cobro), 'Viajes + base prorrateada', 'text-emerald-300', 'c-cobros') +
+    tarjetasQuincenaC(kpiC.pago, 'c-cobros') +
     tarjeta('Solicitudes pendientes', kpiC.pend ?? '-', 'esperan respuesta de Fino', (kpiC.pend ? 'text-amber-300' : 'text-white'), 'c-extra');
 }
 
@@ -2805,12 +2822,12 @@ async function cargarInicioC() {
     setTimeout(() => mapaC.mapa.invalidateSize(), 80);
     const [, vj, pend] = await Promise.all([
       cargarBaseC(),
-      db.rpc('cliente_viajes', { p_desde: inicioSemana(), p_hasta: hoy() }),
+      db.rpc('cliente_viajes', { p_desde: [inicioSemana(), quincenaC().desde].sort()[0], p_hasta: quincenaC().hasta }),
       db.from('solicitudes').select('id', { count: 'exact', head: true }).eq('estado', 'Pendiente'),
     ]);
     const viajes = (vj.data || []).filter(x => x.estado !== 'Cancelado');
-    const esExtra = x => x.es_viaje_extra || /evolve/i.test(empresaC?.nombre || '');   // misma regla que en el panel del administrador
-    kpiC = { viajes: viajes.filter(esExtra).length, cobro: sumaCobroC(viajes) + baseC() * diasSemanaC() / 30, pend: pend.count ?? 0 };
+    const semana = viajes.filter(x => esExtraC(x) && x.fecha >= inicioSemana() && x.fecha <= hoy());
+    kpiC = { viajes: vj.error ? null : semana.length, pago: vj.error ? null : pagoQuincenaC(viajes), pend: pend.count ?? 0 };
     pintarKpisC(0);
     pintarRutasMapaC();
     pintarRutasHoyC();
@@ -2964,15 +2981,13 @@ async function cargarCobrosC() {
   try {
     await cargarBaseC();
     const mesDesde = hoy().slice(0, 8) + '01';
-    const { data, error } = await db.rpc('cliente_viajes', { p_desde: mesDesde < inicioSemana() ? mesDesde : inicioSemana(), p_hasta: hoy() });
+    const { data, error } = await db.rpc('cliente_viajes', { p_desde: mesDesde, p_hasta: quincenaC().hasta });
     if (error) throw new Error(error.message);
     const todos = data || [];
-    const delMes = todos.filter(x => x.fecha >= mesDesde);
-    const dSemana = todos.filter(x => x.fecha >= inicioSemana());
-    const semana = sumaCobroC(dSemana) + baseC() * diasSemanaC() / 30;
+    const delMes = todos.filter(x => x.fecha <= hoy());
     const mes = sumaCobroC(delMes) + baseC();
     $('c-cobros-kpis').innerHTML =
-      tarjeta('Cobro estimado (semana)', usd(semana), 'Viajes de la semana + base prorrateada', 'text-emerald-300') +
+      tarjetasQuincenaC(pagoQuincenaC(todos)) +
       tarjeta('Cobro estimado (mes)', usd(mes), 'Viajes del mes + base mensual completa', 'text-emerald-300');
     const e = empresaC;
     const li = (t, v) => v == null || v === '' ? '' : `<li><span class="text-slate-400">${esc(t)}:</span> <span class="text-slate-100">${esc(v)}</span></li>`;
