@@ -2906,6 +2906,7 @@ function itemSolicitud(s, conEmpresa = false) {
     <div class="flex flex-wrap items-center gap-2"><span class="font-semibold text-slate-100">${conEmpresa ? esc(s.empresas?.nombre || '') + ' · ' : ''}${esc(SOL_TIPO[s.tipo] || s.tipo)}</span>${s.respuesta === CANCELADA_C ? '<span class="text-xs px-2 py-0.5 rounded-full border border-slate-700 text-slate-300">Cancelada</span>' : insigniaSol(s.estado)}<span class="text-xs text-slate-400">${esc(fechaHoraC(s.creado_en))}</span></div>
     ${det ? `<p class="text-sm text-slate-300">${det}</p>` : ''}
     ${s.mensaje ? `<p class="text-sm text-slate-300">${esc(s.mensaje)}</p>` : ''}
+    ${conEmpresa && s.tipo === 'aviso_pasajero' && s.pasajero_id ? `<p class="text-xs text-slate-400" data-aviso-rutas="${esc(s.id)}">Buscando su ruta…</p>` : ''}
     ${s.respuesta && s.respuesta !== CANCELADA_C ? `<p class="text-sm"><span class="text-slate-400">Respuesta:</span> ${esc(s.respuesta)}</p>` : ''}${aceptacionExtraHtml(s, conEmpresa)}${!conEmpresa && s.tipo === 'aviso_pasajero' && s.estado === 'Pendiente' ? `<div class="pt-1"><button type="button" onclick="cancelarAvisoC('${esc(s.id)}')" class="text-xs text-rose-300 hover:text-rose-200 underline">Cancelar este aviso</button></div>` : ''}</li>`;
 }
 
@@ -3046,6 +3047,20 @@ async function pintarAlertaSolicitudes() {
       <p class="text-xs text-slate-400 mt-1">Servicios extra, avisos y reportes esperando respuesta.</p></button>` : '';
 }
 
+async function pintarRutasDeAvisos() {
+  const marcas = [...document.querySelectorAll('[data-aviso-rutas]')];
+  if (!marcas.length) return;
+  const { data, error } = await db.rpc('admin_avisos_rutas', { p_ids: marcas.map(m => m.dataset.avisoRutas) });
+  marcas.forEach(m => {
+    const filas = (data || []).filter(r => r.solicitud_id === m.dataset.avisoRutas);
+    if (error) { m.textContent = 'No se pudo buscar su ruta.'; return; }
+    m.innerHTML = filas.length
+      ? 'Afecta: ' + filas.map(r => esc(r.ruta) + ' ' + esc(r.turno === 'Tarde' ? 'tarde' : 'mañana') + ' (' + esc(hora(r.hora_inicio)) + ') · ' +
+          (r.chofer ? 'chofer ' + esc(r.chofer) : '<span class="text-amber-300">sin chofer asignado</span>')).join(' — ')
+      : 'Ese pasajero no está en ninguna ruta activa ese día.';
+  });
+}
+
 async function cargarSolicitudes() {
   $('sol-filtros').innerHTML = [['Pendiente', 'Pendientes'], ['todas', 'Todas']].map(([k, t]) =>
     `<button type="button" aria-pressed="${solFiltro === k}" onclick="solFiltro='${k}'; cargarSolicitudes()" class="chip-ruta text-sm px-3 py-1 rounded-full border ${solFiltro === k ? 'chip-on' : ''}">${t}</button>`).join('');
@@ -3061,6 +3076,7 @@ async function cargarSolicitudes() {
     : (data || []).length ? data.map(solicitudConAcciones).join('')
     : `<li class="py-4 text-slate-400">${solFiltro === 'Pendiente' ? 'No hay solicitudes pendientes.' : 'Todavía no hay solicitudes.'}</li>`;
   if (!error) chatInsignias((data || []).filter(s => s.tipo === 'servicio_extra' && s.aceptada_chofer).map(s => s.id));
+  if (!error) pintarRutasDeAvisos();
   $('vc-empresa').innerHTML = (emps.data || []).map(e => `<option value="${esc(e.id)}">${esc(e.nombre)}</option>`).join('');
   $('vc-lista').innerHTML = (cls.data || []).length
     ? cls.data.map(c => { const t = tarifaDe[c.id]; return `<li class="py-2 text-slate-200">
