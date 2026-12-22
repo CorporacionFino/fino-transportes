@@ -348,7 +348,7 @@
           <section id="ss-bloque" class="hidden bg-slate-900 border border-slate-800 rounded-xl overflow-hidden" aria-labelledby="ss-titulo">
             <div class="px-4 py-3 border-b border-slate-800">
               <h3 id="ss-titulo" class="font-semibold text-white">Rutas sin salida registrada <span class="text-xs font-normal text-slate-400">· últimos 7 días</span></h3>
-              <p class="text-xs text-slate-400 mt-1">Si el chofer sí hizo la ruta, regístrala aquí: se crea el viaje y se suma su pago. Si fue feriado o no hubo servicio, déjala.</p>
+              <p class="text-xs text-slate-400 mt-1">Si el chofer sí hizo la ruta, regístrala aquí: se crea el viaje y queda como hecha. No cambia lo que cobra, porque va en su base. Si fue feriado o no hubo servicio, déjala.</p>
             </div>
             <ul id="ss-lista" class="divide-y divide-slate-800"></ul>
           </section>
@@ -1326,7 +1326,7 @@ async function cargarRutasSinSalida() {
       <button type="button" onclick="registrarSinSalida('${esc(r.ruta_id)}', '${esc(r.fecha)}', this)" class="text-xs bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white px-3 py-1.5 rounded-lg transition">Registrar como realizada</button></li>`).join('');
 }
 async function registrarSinSalida(rutaId, fecha, btn) {
-  if (!confirm('¿Registrar esta ruta como realizada el ' + fechaC(fecha) + '? Se creará el viaje y se le sumará el pago por servicio al chofer.')) return;
+  if (!confirm('¿Registrar esta ruta como realizada el ' + fechaC(fecha) + '? Se creará el viaje. El cobro del chofer no cambia: las rutas van incluidas en su base.')) return;
   btn.disabled = true;
   const { error } = await db.rpc('admin_registrar_ruta', { p_ruta_id: rutaId, p_fecha: fecha });
   if (error) { btn.disabled = false; alert('No se pudo registrar: ' + error.message); return; }
@@ -1606,12 +1606,12 @@ async function grCrearRuta(ev) {
 async function registrarRutaAdmin(rutaId, btn) {
   const f = $('rg-' + rutaId)?.value;
   if (!f) { alert('Elige la fecha de la ruta.'); return; }
-  if (!confirm('¿Registrar esta ruta como realizada el ' + f.split('-').reverse().join('/') + '? Se creará el viaje y se le sumará el pago por servicio al chofer.')) return;
+  if (!confirm('¿Registrar esta ruta como realizada el ' + f.split('-').reverse().join('/') + '? Se creará el viaje. El cobro del chofer no cambia: las rutas van incluidas en su base.')) return;
   btn.disabled = true;
   const { error } = await db.rpc('admin_registrar_ruta', { p_ruta_id: rutaId, p_fecha: f });
   btn.disabled = false;
   if (error) { alert('No se pudo registrar: ' + error.message); return; }
-  alert('Ruta registrada. Ya aparece en Viajes y en la factura del chofer.');
+  alert('Ruta registrada. Ya aparece en Viajes.');
   cargarRutas();
 }
 
@@ -1670,7 +1670,7 @@ function renderEmpresa() {
                 <div class="mt-1 flex flex-wrap items-center gap-1">
                   <input type="date" id="rg-${esc(r.id)}" max="${hoy()}" value="${hoy()}" aria-label="Fecha de la ruta" class="bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-white">
                   <button type="button" onclick="registrarRutaAdmin('${esc(r.id)}', this)" class="text-xs bg-sky-700 hover:bg-sky-600 disabled:opacity-50 text-white px-2 py-1 rounded transition">Registrar</button>
-                </div><p class="text-[11px] text-slate-500 mt-1">Cuenta como hecha y le suma el pago por servicio al chofer.</p></details>` : ''}</td></tr>`;
+                </div><p class="text-[11px] text-slate-500 mt-1">Cuenta como hecha. No cambia el cobro del chofer: va en su base.</p></details>` : ''}</td></tr>`;
         }).join('');
 
   const filasPas = misPas.length
@@ -4622,9 +4622,24 @@ async function cargarExtras() {
 }
 
 // Lo que el chofer cobrará en la quincena actual (misma cuenta que su factura)
+// Desglose de la quincena, día por día. Las rutas diarias van en la base; suman los extras y restan los descuentos
+function detalleCobroHtml(filas, error) {
+  if (error) return '<p class="text-xs text-rose-400 mt-3">No se pudo cargar el detalle por día.</p>';
+  const dias = {};
+  filas.forEach(f => { (dias[f.fecha] ||= []).push(f); });
+  const rutas = filas.filter(f => f.tipo === 'base').length;
+  const monto = (f) => f.tipo === 'base' ? '<span class="text-xs text-slate-400">En tu base</span>'
+    : f.tipo === 'descuento' ? '<span class="text-amber-300">− ' + usd(Math.abs(f.monto_usd)) + '</span>'
+    : '<span class="text-emerald-300">+ ' + usd(f.monto_usd) + '</span>';
+  return `<details class="mt-3 border-t border-slate-800 pt-3"><summary class="cursor-pointer text-sm text-slate-100">Ver detalle por día <span class="text-xs text-slate-400">· ${rutas} ruta${rutas === 1 ? '' : 's'} hecha${rutas === 1 ? '' : 's'}</span></summary>
+    ${filas.length ? Object.keys(dias).sort().reverse().map(d => `<div class="mt-3"><p class="text-xs text-slate-400">${esc(fechaC(d))}</p>
+      <ul class="text-sm space-y-1 mt-1">${dias[d].map(f => `<li class="flex justify-between gap-3"><span class="text-slate-200">${esc(f.descripcion || (f.tipo === 'descuento' ? 'Descuento' : 'Viaje'))}${f.hora ? ' <span class="text-xs text-slate-400">' + esc(hora(f.hora)) + '</span>' : ''}</span><span class="whitespace-nowrap">${monto(f)}</span></li>`).join('')}</ul></div>`).join('')
+      : '<p class="text-sm text-slate-400 mt-2">Todavía no hay rutas ni servicios registrados en esta quincena.</p>'}</details>`;
+}
+
 async function pintarCobroChofer() {
   const el = $('cobro-chofer');
-  const { data, error } = await db.rpc('mi_cobro_quincena');
+  const [{ data, error }, det] = await Promise.all([db.rpc('mi_cobro_quincena'), db.rpc('mi_cobro_detalle')]);
   const c = Array.isArray(data) ? data[0] : data;
   if (error || !c) { el.classList.add('hidden'); return; }
   const fila = (t, v, cls = 'text-slate-100') => `<li class="flex justify-between gap-3"><span class="text-slate-400">${t}</span><span class="${cls}">${v}</span></li>`;
@@ -4638,7 +4653,8 @@ async function pintarCobroChofer() {
       ${Number(c.servicios_extra) ? fila(`&nbsp;&nbsp;de ellos, ${c.servicios_extra} servicio${c.servicios_extra > 1 ? 's' : ''} extra`, usd(c.servicios_extra_usd), 'text-slate-300') : ''}
       ${Number(c.descuentos_usd) ? fila('Adelantos y descuentos', '− ' + usd(c.descuentos_usd), 'text-amber-300') : ''}
     </ul>
-    <p class="text-xs text-slate-500 mt-2">Los servicios extra se suman cuando la oficina los registra después de finalizarlos.</p>`;
+    <p class="text-xs text-slate-500 mt-2">Los servicios extra se suman cuando la oficina los registra después de finalizarlos.</p>
+    ${detalleCobroHtml(det.data || [], det.error)}`;
   el.classList.remove('hidden');
 }
 
@@ -4764,16 +4780,16 @@ async function panelChofer() {
   const data = vj.data || [];
   const vigentes = data.filter(f => f.estado !== 'Cancelado');
   const km = vigentes.reduce((s, f) => s + Number(f.distancia_km || 0), 0);
-  const pago = vigentes.reduce((s, f) => s + Number(f.mi_pago_usd), 0);
+  const pago = vigentes.filter(f => !f.en_base).reduce((s, f) => s + Number(f.mi_pago_usd), 0);   // las rutas diarias van en la base
   $('tarjetas-chofer').innerHTML =
-    tarjeta('Mis viajes', data.length) + tarjeta('Kilómetros', km) + tarjeta('Mi pago', usd(pago), 'sin cancelados');
+    tarjeta('Mis viajes', data.length) + tarjeta('Kilómetros', km) + tarjeta('Pago por extras', usd(pago), 'aparte de tu base');
   pintarTabla('chofer-head', 'chofer-body', [
     { t: 'Fecha', v: f => esc(f.fecha) },
     { t: 'Pasajeros', v: f => escd(f.pasajeros) },
     { t: 'Ruta', v: f => esc(f.origen) + ' → ' + esc(f.destino) },
     { t: 'Km', der: true, v: f => esc(f.distancia_km) },
     { t: 'Estado', v: f => esc(f.estado) },
-    { t: 'Mi pago', der: true, v: f => usd(f.mi_pago_usd) },
+    { t: 'Mi pago', der: true, v: f => f.en_base ? '<span class="text-xs text-slate-400">En tu base</span>' : usd(f.mi_pago_usd) },
   ], data, 'Todavía no hay viajes registrados.');
 
   await mapaDeMisViajes(vigentes);
