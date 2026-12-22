@@ -1317,7 +1317,8 @@ async function cargarRutasSinSalida() {
   $('ss-bloque').classList.toggle('hidden', !!error || !filas.length);
   $('ss-lista').innerHTML = filas.map(r => `<li class="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
       <div><p class="text-slate-100">${esc(fechaC(r.fecha))}${r.fecha === hoy() ? ' <span class="text-xs text-amber-300">(hoy)</span>' : ''} · ${esc(r.empresa)} · ${esc(r.ruta)} <span class="text-xs text-slate-400">${esc(r.turno)} · ${esc(hora(r.hora_inicio))}</span></p>
-        <p class="text-xs text-slate-400">${esc(r.conductor)}</p></div>
+        <p class="text-xs text-slate-400">${esc(r.conductor)}</p>
+        ${r.aviso_chofer ? `<p class="text-xs text-emerald-300">El chofer avisó que sí la hizo${r.aviso_mensaje ? ': “' + esc(r.aviso_mensaje) + '”' : ''}</p>` : ''}</div>
       <button type="button" onclick="registrarSinSalida('${esc(r.ruta_id)}', '${esc(r.fecha)}', this)" class="text-xs bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white px-3 py-1.5 rounded-lg transition">Registrar como realizada</button></li>`).join('');
 }
 async function registrarSinSalida(rutaId, fecha, btn) {
@@ -4087,7 +4088,7 @@ function ventanaRuta(r) {
   if (/lunes a viernes/i.test(r.dias || '') && a.finDeSemana) return { ok: false, texto: 'Esta ruta no sale los fines de semana' };
   const desde = minDeHora(r.hora_inicio) - ANTICIPO_RUTA_MIN;
   if (a.min < desde) return { ok: false, texto: 'Se activa a las ' + horaDeMin(desde) };
-  if (a.min > minDeHora(r.hora_inicio) + LIMITE_RUTA_MIN) return { ok: false, vencida: true, texto: 'Se pasó la hora de inicio (límite 1 h después de la salida): no se registra ni se paga' };
+  if (a.min > minDeHora(r.hora_inicio) + LIMITE_RUTA_MIN) return { ok: false, vencida: true, texto: 'Se pasó la hora de inicio (límite 1 h después de la salida): ya no se registra sola. Si la hiciste, avisa a la oficina' };
   return { ok: true, texto: '' };
 }
 
@@ -4102,6 +4103,18 @@ function rutaDeTurno() {
   return (vigente || sinTerminar[sinTerminar.length - 1] || rutasChofer[rutasChofer.length - 1])[0].ruta_id;
 }
 
+let avisosRutaChofer = new Set();
+async function avisarOficinaRuta(rutaId, btn) {
+  const msg = prompt('Cuéntale a la oficina qué pasó (por ejemplo: "hice la ruta pero no pude iniciar a tiempo"). La oficina decide si la registra:', '');
+  if (msg === null) return;
+  btn.disabled = true;
+  const { error } = await db.rpc('chofer_avisar_ruta', { p_ruta_id: rutaId, p_mensaje: msg });
+  if (error) { msgRuta(error.message); btn.disabled = false; return; }
+  msgRuta('');
+  avisosRutaChofer.add(rutaId);
+  pintarEstadoRutaChofer();
+}
+
 function estadoRutaHtml(r, grande) {
   const e = ejecsChofer.find(x => x.ruta_id === r.ruta_id);
   const cls = grande ? 'text-base font-semibold px-5 py-3 rounded-xl shadow-lg' : 'text-sm px-4 py-2 rounded-lg';
@@ -4113,7 +4126,10 @@ function estadoRutaHtml(r, grande) {
     ? `<span class="text-sm text-slate-300">${grande ? '' : 'Ruta de las ' + esc(hora(r.hora_inicio)) + ' lista para iniciar'}</span>
        <button type="button" onclick="iniciarRuta('${esc(r.ruta_id)}', this)" class="${cls} bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white transition">Iniciar ruta</button>`
     : `<span class="text-sm text-amber-300">${esc(v.texto)}</span>
-       <button type="button" disabled aria-disabled="true" title="${esc(v.texto)}" class="${cls} bg-slate-600 text-slate-200 opacity-60 cursor-not-allowed">Iniciar ruta</button>`;
+       <button type="button" disabled aria-disabled="true" title="${esc(v.texto)}" class="${cls} bg-slate-600 text-slate-200 opacity-60 cursor-not-allowed">Iniciar ruta</button>
+       ${v.vencida ? (avisosRutaChofer.has(r.ruta_id)
+         ? '<span class="text-sm text-emerald-300">Ya avisaste a la oficina</span>'
+         : `<button type="button" onclick="avisarOficinaRuta('${esc(r.ruta_id)}', this)" class="${cls} bg-sky-700 hover:bg-sky-600 disabled:opacity-50 text-white transition">Avisar a la oficina</button>`) : ''}`;
 }
 
 function pintarEstadoRutaChofer() {
@@ -4700,6 +4716,8 @@ async function panelChofer() {
     $('bloque-mi-ruta').innerHTML = `<div class="bg-slate-900 border border-slate-800 rounded-xl p-5 text-rose-400">No se pudo cargar tu ruta: ${esc(rt.error.message)}</div>`;
   } else {
     firmaMiRuta = firmaRutaChofer(rt.data || []);
+    const av = await db.from('ruta_avisos_chofer').select('ruta_id').eq('fecha', hoy());
+    avisosRutaChofer = new Set((av.data || []).map(x => x.ruta_id));
     pintarMiRuta(rt.data || [], ej.data || []);
   }
   await gestionarGPS(ej.data || []);
