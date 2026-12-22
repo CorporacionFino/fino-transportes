@@ -180,6 +180,33 @@
     details[open] > summary .flecha::after { content: ' ▴'; }
     .plegada > li:not(:first-child):not([data-fijo]) { display: none; }   /* bloques del Inicio: solo la primera línea */
     #pestanas .tab:not(.bg-blue-600), #pestanas-chofer .tab:not(.bg-blue-600) { font-weight: 500; }
+    /* Resúmenes: una sola tira con divisiones, no tarjetas sueltas */
+    .tira { display: flex !important; flex-wrap: wrap; gap: 0 !important; background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--radio); overflow: hidden; }
+    .tira.hidden, .tira:empty { display: none !important; }
+    body .tira > .rounded-xl, body .tira > .rounded-lg { border-radius: 0 !important; }
+    body input.rounded-lg:not([type="checkbox"]):not([type="radio"]), body select.rounded-lg { min-height: 40px; }
+    .tira.tira.tira > * { background: transparent !important; flex: 1 1 10rem; width: auto !important; min-width: 0; border: 0 !important; border-radius: 0 !important; box-shadow: 1px 0 0 var(--linea), 0 1px 0 var(--linea) !important; padding: .9rem 1.25rem !important; }
+    .tira.tira.tira > button:hover { background: #F3F8F4 !important; }
+    .tira .text-2xl { font-size: 1.8rem !important; }
+    #fg-resumen { border: 0; border-radius: 0; border-block: 1px solid var(--linea); }
+    @media (max-width: 767px) { .tira.tira.tira > * { flex-basis: 34%; padding: .65rem .85rem !important; } }
+    /* Acciones que quitan o rechazan: contorno rojo; el rojo lleno queda para "Finalizar" del chofer */
+    #vista-admin button.bg-sky-700, body button[data-chat][data-chat] { background: #fff !important; color: var(--tinta-2) !important; border: 1px solid var(--linea-fuerte) !important; font-weight: 600; }
+    #vista-admin button.bg-sky-700:hover, body button[data-chat][data-chat]:hover { background: #EEF3F0 !important; }
+    #vista-admin button.bg-rose-600, #vista-admin button.bg-rose-700 { background: #fff !important; color: var(--rojo) !important; border: 1px solid #E2A29C !important; font-weight: 600; }
+    #vista-admin button.bg-rose-600:hover, #vista-admin button.bg-rose-700:hover { background: #FBEDEB !important; }
+    body thead.bg-slate-800\/60 { background: #F7F9F8 !important; }
+    #tabs-empresa [aria-selected="true"] { background: transparent !important; color: var(--verde-osc) !important; border-color: var(--verde-marca) !important; font-weight: 600; }
+    button, summary, a { touch-action: manipulation; }
+    input[type="date"], input[type="month"], input[type="time"] { line-height: 1.25rem; }
+    input::-webkit-datetime-edit { padding: 0; }
+    input::-webkit-calendar-picker-indicator { padding: 0; margin-block: 0; }
+    .sol-datos { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .15rem .9rem; font-size: .9rem; max-width: 65ch; }
+    .sol-datos dt { color: var(--tinta-3); }
+    .sol-datos dd { color: var(--tinta); overflow-wrap: anywhere; }
+    .ico { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; opacity: .75; }
+    .tab .con-ico { display: inline-flex; align-items: center; gap: .65rem; }
+    .tab.bg-blue-600 .ico { opacity: 1; }
     .grupo-menu { font-size: .75rem; font-weight: 500; color: var(--tinta-mute); padding: 1rem .85rem .3rem; }
     .grupo-menu:first-child { padding-top: .25rem; }
     /* En PC el menú va pegado a la izquierda, a todo el alto, y el contenido ocupa el resto */
@@ -268,11 +295,8 @@
     @media (max-width: 640px) {
       main { padding-left: .75rem !important; padding-right: .75rem !important; }
       /* Tarjetas de resumen más compactas para ver todo de un vistazo */
-      #crud-resumen > div, #tarjetas-chofer > div { padding: .55rem .75rem !important; }
       #crud-resumen .text-2xl, #tarjetas-chofer .text-2xl { font-size: 1.55rem !important; margin-top: 0 !important; }
-      #crud-resumen { gap: .5rem !important; }
       body #p-crud > .overflow-x-auto { background: transparent !important; border: 0 !important; }
-      #crud-resumen { grid-template-columns: repeat(3, minmax(0, 1fr)); }
       #tabla-cabeza { display:none; }
       #tabla-cuerpo, #tabla-cuerpo tr { display:block; width:100%; }
       #tabla-cuerpo tr { border:1px solid var(--linea) !important; border-radius:10px; margin:.5rem 0; padding:.35rem .25rem; background:#fff; }
@@ -293,6 +317,7 @@
       .fichas-emp td[data-label]::before { content:attr(data-label); color:var(--tinta-mute); font-size:.72rem; text-transform:uppercase; letter-spacing:.04em; }
       .fichas-emp td[data-label]:first-child { grid-column:1 / -1; font-family:var(--f-display); font-size:1.3rem; font-weight:600; line-height:1.15; border-bottom:1px solid var(--linea); padding-bottom:.35rem !important; margin-bottom:.15rem; }
       .fichas-emp td[data-label]:first-child::before { content:none; }
+      .fichas-emp td > .rounded-full { align-self:flex-start; }
       .fichas-emp td.ancho { grid-column:1 / -1; }
       .fichas-emp td[data-label]:empty { display:none; }
       .fichas-emp td[colspan] { display:block; }   /* campos sin dato (RIF, teléfono...) no ocupan espacio */
@@ -507,8 +532,7 @@
         <!-- Rutas por empresa (Botinfy, Evolve...) -->
         <div id="p-rutas" class="hidden bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
           <div class="px-4 pt-3 border-b border-slate-800">
-            <h3 class="font-semibold text-white">Rutas por empresa</h3>
-            <div id="tabs-empresa" class="mt-3 flex flex-wrap gap-1" role="tablist"></div>
+            <div id="tabs-empresa" class="flex flex-wrap gap-1" role="tablist"></div>
           </div>
           <div id="empresa-contenido" class="p-4 space-y-5"></div>
           <div id="rutas-gestion" class="p-4 pt-0 space-y-5"></div>
@@ -562,8 +586,9 @@
             </div>
             <ul id="sol-lista" class="divide-y divide-slate-800 text-sm"></ul>
           </div>
-          <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
-            <h3 class="font-semibold text-white">Acceso de clientes</h3>
+          <details class="bg-slate-900 border border-slate-800 rounded-xl">
+            <summary class="cursor-pointer p-4 flex items-center justify-between gap-3"><span class="font-semibold text-white">Acceso de clientes</span><span class="flecha text-sm text-slate-400"></span></summary>
+            <div class="px-4 pb-4 space-y-3">
             <p class="text-xs text-slate-400">1) Crea el usuario en Supabase (Authentication, Add user) con la clave que elijas y se la entregas tú. 2) Vincula aquí su correo con la empresa.</p>
             <form class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end" onsubmit="vincularClienteA(event)">
               <div><label for="vc-correo" class="text-xs text-slate-400">Correo del usuario</label><input id="vc-correo" type="email" required class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
@@ -575,12 +600,13 @@
               </div>
             </form>
             <div><p class="text-xs text-slate-400 mb-1">Clientes vinculados</p><ul id="vc-lista" class="text-sm divide-y divide-slate-800"></ul></div>
-          </div>
+            </div>
+          </details>
         </div>
 
         <div id="p-extras-precio" style="margin-bottom:1rem" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <div><h3 class="font-semibold text-white">Servicios extra finalizados · precio</h3><p class="text-xs text-slate-400">Al guardar el precio se suma a los Cobros de la empresa como viaje extra.</p></div>
+            <div><h3 class="font-semibold text-white">Poner precio a los servicios terminados</h3><p class="text-xs text-slate-400">Al guardar el precio se suma a los Cobros de la empresa como viaje extra.</p></div>
             <div class="flex gap-2" id="sp-filtros"></div>
           </div>
           <ul id="sp-lista" class="divide-y divide-slate-800 text-sm"></ul>
@@ -602,7 +628,7 @@
           <ul id="sx-lista" class="divide-y divide-slate-800 text-sm"></ul>
         </div>
         <div id="p-crud" class="hidden space-y-4">
-          <div id="crud-resumen" class="grid grid-cols-2 md:grid-cols-5 gap-3"></div>
+          <div id="crud-resumen" class="tira"></div>
           <!-- Garaje: visor 3D del vehículo y control de cambios de aceite (solo en Vehículos) -->
           <div id="garage" class="hidden space-y-4">
             <div id="garage-chips" class="flex flex-wrap gap-2"></div>
@@ -716,13 +742,13 @@
               <h3 class="font-semibold text-white">Facturas guardadas</h3>
               <button type="button" onclick="refrescarFacturasGuardadas()" class="bg-slate-700 hover:bg-slate-600 text-white px-3 py-1 rounded-lg text-xs transition">Actualizar extras de las sin pagar</button>
             </div>
-            <div id="fg-resumen" class="grid grid-cols-2 gap-2"></div>
+            <div id="fg-resumen" class="tira"></div>
             <div id="fg-lista" class="divide-y divide-slate-800"></div>
           </div>
           <div id="crud-barra" class="bg-slate-900 border border-slate-800 rounded-xl p-3 space-y-3">
             <div class="barra-lista">
               <div class="buscar relative">
-                <input id="crud-buscar" type="search" placeholder="Buscar..." aria-label="Buscar en la lista" oninput="aplicarFiltrosCrud()"
+                <input id="crud-buscar" type="search" placeholder="Buscar…" aria-label="Buscar en la lista" oninput="aplicarFiltrosCrud()"
                   class="w-full bg-slate-800 border border-slate-700 rounded-lg pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
                 <svg class="absolute left-3 top-2.5 w-4 h-4 text-slate-400" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="9" r="6"/><path d="M14 14l4 4"/></svg>
               </div>
@@ -730,9 +756,11 @@
             </div>
             <div class="barra-lista">
               <div id="crud-estado" class="flex gap-1" role="group" aria-label="Filtrar por estado"></div>
-              <label class="text-xs text-slate-400 ml-auto" for="crud-orden">Ordenar por</label>
+              <div class="flex items-center gap-2 sm:ml-auto">
+              <label class="text-xs text-slate-400" for="crud-orden">Ordenar por</label>
               <select id="crud-orden" onchange="aplicarFiltrosCrud()" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-sm"></select>
               <button type="button" id="crud-dir" onclick="alternarDirCrud()" aria-label="Cambiar sentido del orden" class="bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg text-sm transition">↑</button>
+              </div>
             </div>
             <p id="crud-cuenta" class="text-xs text-slate-400"></p>
           </div>
@@ -780,7 +808,7 @@
         </section>
         </div>
         <div id="sec-chofer-viajes" class="sec-chofer hidden space-y-6">
-        <div id="tarjetas-chofer" class="grid grid-cols-3 gap-2"></div>
+        <div id="tarjetas-chofer" class="tira"></div>
         <div id="bloque-mapa-viajes" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <h3 class="font-semibold text-white">Mapa de mis viajes</h3>
@@ -799,7 +827,7 @@
         <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
           <div class="px-4 py-3 border-b border-slate-800"><h3 class="font-semibold text-white">Mis viajes</h3></div>
           <div class="overflow-x-auto">
-            <table class="w-full text-sm text-left">
+            <table class="fichas-emp w-full text-sm text-left">
               <thead id="chofer-head" class="bg-slate-800/60 text-slate-300 text-xs"></thead>
               <tbody id="chofer-body" class="divide-y divide-slate-800"></tbody>
             </table>
@@ -828,7 +856,7 @@
             <button type="button" onclick="mostrarC('c-extra')" class="text-sm bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg transition">+ Pedir servicio extra</button>
             <button type="button" onclick="mostrarC('c-avisos')" class="text-sm bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-lg transition">Enviar un aviso</button>
           </div>
-          <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3" id="c-kpis"></div>
+          <div class="tira" id="c-kpis"></div>
           <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
             <div class="px-4 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
               <h3 class="font-semibold text-white">Rutas de hoy</h3>
@@ -969,7 +997,8 @@ const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const escd = (v) => esc(v) || '-';
-const usd = (n) => '$' + Number(n || 0).toFixed(2);
+const FMT_USD = new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' });
+const usd = (n) => '$' + FMT_USD.format(Number(n || 0));
 
 const hora = (h) => {
   if (!h) return '-';
@@ -1002,7 +1031,7 @@ function pintarTabla(headId, bodyId, columnas, filas, vacio) {
     `<th class="px-4 py-3 ${c.der ? 'text-right' : ''}">${esc(c.t)}</th>`).join('') + '</tr>';
   $(bodyId).innerHTML = filas.length
     ? filas.map((f, i) => `<tr class="hover:bg-slate-800/40">` + columnas.map(c =>
-        `<td class="px-4 py-3 text-slate-200 ${c.der ? 'text-right' : ''} whitespace-nowrap">${c.v(f, i)}</td>`).join('') + '</tr>').join('')
+        `<td data-label="${esc(c.t)}" class="px-4 py-3 text-slate-200 ${c.der ? 'text-right' : ''} whitespace-nowrap">${c.v(f, i)}</td>`).join('') + '</tr>').join('')
     : `<tr><td colspan="${columnas.length}" class="px-4 py-6 text-center text-slate-400">${esc(vacio || 'Sin registros todavía.')}</td></tr>`;
 }
 
@@ -1284,7 +1313,7 @@ const SECCIONES = {
   adelantos: {
     titulo: 'Facturas a conductores', nuevo: 'factura', tabla: 'adelantos_conductores', select: '*, conductores(nombre)', orden: ['fecha', false],
     resumen: (f) => [['Registros', f.length],
-      ['Por descontar', usd(f.filter(r => !r.liquidado).reduce((s, r) => s + Number(r.monto_usd || 0), 0)), `${f.filter(r => !r.liquidado).length} pendientes (se restan en la factura del chofer)`, 'text-amber-300'],
+      ['Por descontar', usd(f.filter(r => !r.liquidado).reduce((s, r) => s + Number(r.monto_usd || 0), 0)), 'se restan en la factura del chofer', 'text-amber-300'],
       ['Ya descontados', usd(f.filter(r => r.liquidado).reduce((s, r) => s + Number(r.monto_usd || 0), 0)), '', 'text-emerald-300']],
     columnas: [
       ['Fecha', r => r.fecha], ['Conductor', r => r.conductores?.nombre], ['Concepto', r => r.concepto],
@@ -1305,6 +1334,21 @@ const TABS = [
   ['pasajeros', 'Pasajeros'], ['empresas', 'Empresas'], ['conductores', 'Conductores'],
   ['vehiculos', 'Vehículos'], ['gastos', 'Extras'], ['adelantos', 'Factura'],
 ];
+const ICONOS = {
+  inicio: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',
+  envivo: '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
+  solicitudes: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+  viajes: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  rutas: '<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>',
+  tarde: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  gastos: '<path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
+  adelantos: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8"/>',
+  pasajeros: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  empresas: '<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4M8 6h.01M12 6h.01M16 6h.01M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14h.01"/>',
+  conductores: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  vehiculos: '<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2M15 18H9M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>',
+};
+const conIcono = (k, texto) => `<span class="con-ico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICONOS[k]}</svg>${esc(texto)}</span>`;
 const GRUPOS_MENU = [
   ['Día a día', ['inicio', 'envivo', 'solicitudes', 'viajes', 'rutas', 'tarde']],
   ['Dinero', ['gastos', 'adelantos']],
@@ -1314,19 +1358,20 @@ let actual = 'inicio';
 
 function pintarPestanas() {
   $('pestanas').innerHTML = GRUPOS_MENU.map(([g, claves]) => `<p class="grupo-menu">${g}</p>` + claves.map(k =>
-    `<button type="button" data-tab="${k}" onclick="cerrarMenu(true); mostrar('${k}')" class="tab text-sm px-3 py-1.5 rounded-lg transition">${esc(TABS.find(t => t[0] === k)[1])}</button>`
+    `<button type="button" data-tab="${k}" onclick="cerrarMenu(true); mostrar('${k}')" class="tab text-sm px-3 py-1.5 rounded-lg transition">${conIcono(k, TABS.find(t => t[0] === k)[1])}</button>`
   ).join('')).join('');
 }
 
 /* Barra lateral del conductor: Mi ruta (mapa y rutas) al entrar; el resto, aparte */
 const SECCIONES_CHOFER = [['ruta', 'Mi ruta y mapa'], ['extras', 'Servicios extra'], ['viajes', 'Mis viajes'], ['pagos', 'Mis pagos'], ['vehiculo', 'Mi vehículo']];
+const ICONO_CHOFER = { ruta: 'envivo', extras: 'solicitudes', viajes: 'viajes', pagos: 'gastos', vehiculo: 'vehiculos' };
 let secChofer = 'ruta';
 const insigniasChofer = {};
 function pintarMenuChofer() {
   $('pestanas-chofer').innerHTML = SECCIONES_CHOFER.map(([k, t]) => {
     const n = insigniasChofer[k] || 0;
     return `<button type="button" data-sec="${k}" onclick="cerrarMenu(true); mostrarChofer('${k}')" class="tab text-sm px-3 py-1.5 rounded-lg transition ${k === secChofer ? 'bg-blue-600 text-white' : ''}" ${k === secChofer ? 'aria-current="page"' : ''}>
-      <span>${esc(t)}</span>${n ? `<span class="insignia" aria-label="${n} pendiente${n > 1 ? 's' : ''}">${n}</span>` : ''}</button>`;
+      ${conIcono(ICONO_CHOFER[k], t)}${n ? `<span class="insignia" aria-label="${n} pendiente${n > 1 ? 's' : ''}">${n}</span>` : ''}</button>`;
   }).join('');
 }
 function insigniaChofer(sec, n) { if ((insigniasChofer[sec] || 0) === n) return; insigniasChofer[sec] = n; pintarMenuChofer(); }
@@ -1409,6 +1454,7 @@ async function mostrar(tab) {
 /* ---------- Inicio ---------- */
 /* ---------- Inicio: rutas de hoy de todas las empresas ---------- */
 let relojRutasHoy = null;
+const estadoViaje = (e) => `<span class="text-xs px-2 py-0.5 rounded-full border ${{ Completado: OK, Pendiente: WARN }[e] || 'border-slate-700 text-slate-300'}">${esc(e)}</span>`;
 function insigniaRutaHoyA(r) {
   const NEUTRO = 'border-slate-700 text-slate-300';
   const op = {
@@ -1620,7 +1666,7 @@ let adminEmp = null;
 let empSel = null;
 
 async function cargarRutas() {
-  $('empresa-contenido').innerHTML = '<p class="text-sm text-slate-400">Cargando...</p>';
+  $('empresa-contenido').innerHTML = '<p class="text-sm text-slate-400">Cargando…</p>';
   const [rt, ej, em, pa] = await Promise.all([
     db.from('rutas').select('id, empresa_id, nombre, turno, hora_inicio, destino, dias, conductor_id, conductores(nombre), ruta_paradas(orden, pasajero_id, pasajeros(nombre))')
       .eq('activa', true).order('nombre'),
@@ -1700,7 +1746,7 @@ function grElegir(id) { gr.rutaId = id; renderGestionRutas(); }
 async function grCargar() {
   const r = adminEmp.rutas.find(x => x.id === gr.rutaId);
   if (!r) return;
-  $('gr-estado').textContent = 'Cargando...';
+  $('gr-estado').textContent = 'Cargando…';
   const fija = (r.ruta_paradas || []).slice().sort((a, b) => a.orden - b.orden).map(x => x.pasajero_id);
   gr.conLista = false;
   if (gr.modo === 'dia') {
@@ -1792,7 +1838,7 @@ const rtLista = (r) => (rtPorDia() && rt.delDia[r.id]) || rtFija(r);
 
 async function cargarTarde(elegir) {
   if (!rt.fecha || rt.fecha < hoy()) rt.fecha = hoy();
-  $('tarde-cuerpo').innerHTML = '<p class="text-sm text-slate-400">Cargando...</p>';
+  $('tarde-cuerpo').innerHTML = '<p class="text-sm text-slate-400">Cargando…</p>';
   const [ru, em, pa, co] = await Promise.all([
     db.from('rutas').select('id, empresa_id, nombre, turno, hora_inicio, dias, conductor_id, ruta_paradas(orden, pasajero_id)').eq('activa', true).order('nombre'),
     db.from('empresas').select('id, nombre').eq('activa', true).order('nombre'),
@@ -2000,7 +2046,7 @@ function renderEmpresa() {
           const chofer = r.conductores?.nombre ? esc(r.conductores.nombre) : '<span class="text-amber-300">Sin asignar</span>';
           const e = ejecs.find(x => x.ruta_id === r.id);
           const hoyTxt = !e ? '<span class="text-slate-500">Sin iniciar</span>'
-            : !e.finalizada_en ? `<span class="text-emerald-300">En curso desde ${esc(horaLocal(e.iniciada_en))}</span>`
+            : !e.finalizada_en ? `<span class="text-xs px-2 py-0.5 rounded-full border ${OK}">En curso desde ${esc(horaLocal(e.iniciada_en))}</span>`
             : `<span class="text-slate-300">Finalizada ${esc(horaLocal(e.iniciada_en))} a ${esc(horaLocal(e.finalizada_en))}</span>`;
           return `<tr class="hover:bg-slate-800/40">
             <td data-label="Ruta" class="px-4 py-3 text-slate-200">${esc(r.nombre)}<div class="text-xs text-slate-500">${esc(r.turno)}</div></td>
@@ -2494,7 +2540,7 @@ async function cargarExtrasSemana() {
       : (s.servicio_finalizado_en ? '<p class="text-xs text-amber-300">Sin precio</p>' : '');
     const editar = s.servicio_finalizado_en ? precioInlineHtml(s.id, s.viaje_id ? s.viajes?.monto_cobro_usd : null) : '';
     return '<li class="py-2 flex flex-wrap items-center justify-between gap-2"><div>'
-      + '<p class="text-slate-100">' + esc(s.empresas?.nombre || '') + ' · ' + esc(s.fecha ? fechaC(s.fecha) : 'sin fecha') + (s.hora ? ' ' + esc(String(s.hora).slice(0, 5)) : '') + ' · ' + esc(s.origen || '-') + ' → ' + esc(s.destino || '-') + '</p>'
+      + '<p class="text-slate-100">' + esc(s.empresas?.nombre || '') + ' · ' + esc(s.fecha ? fechaC(s.fecha) : 'sin fecha') + (s.hora ? ' ' + esc(hora(s.hora)) : '') + ' · ' + esc(s.origen || '-') + ' → ' + esc(s.destino || '-') + '</p>'
       + '<p class="text-xs text-slate-400">' + (s.aceptada_chofer ? esc(s.aceptada_chofer) + (s.aceptada_placa ? ' (' + esc(s.aceptada_placa) + ')' : '') : 'Nadie lo ha aceptado')
       + (s.num_pasajeros != null ? ' · ' + esc(s.num_pasajeros) + ' pasajeros' : '') + (Number(s.km_recorridos) > 0 ? ' · ' + esc(Number(s.km_recorridos).toFixed(1)) + ' km' : '') + '</p></div>'
       + '<div class="flex items-center gap-3">' + est + '<div class="text-right">' + precio + editar + '</div></div></li>';
@@ -2520,7 +2566,7 @@ async function cargarViajes() {
     { t: 'Km', der: true, v: f => esc(f.distancia_km) },
     { t: 'Cobro', der: true, v: f => usd(f.monto_cobro_usd) },
     { t: 'Pago chofer', der: true, v: f => usd(f.monto_pago_conductor_usd) },
-    { t: 'Estado', v: f => esc(f.estado) + (f.es_viaje_extra ? ' · extra' : '') },
+    { t: 'Estado', v: f => estadoViaje(f.estado) + (f.es_viaje_extra ? ' <span class="text-xs text-slate-400">Extra</span>' : '') },
     { t: 'Mapa', v: f => (f.viaje_puntos?.length || 0) + ' puntos' },
     { t: '', der: true, v: (f, i) => `<button onclick="editarPuntos(${i})" class="text-blue-400 hover:text-blue-300 text-xs mr-3">Puntos</button>
         <button onclick="borrarViaje(${i})" class="text-rose-400 hover:text-rose-300 text-xs">Borrar</button>` },
@@ -2677,7 +2723,7 @@ function aplicarFiltrosCrud() {
   }
   const cols = colsVisibles(s), n = cols.length + 1;
   const filaHtml = ({ r, i }) => `<tr class="border-b border-slate-800/60 hover:bg-slate-800/40">
-        ${cols.map(([t, f]) => `<td data-label="${esc(t)}" class="px-3 py-2 whitespace-nowrap">${esc(f(r, ctxTabla))}</td>`).join('')}
+        ${cols.map(([t, f]) => `<td data-label="${esc(t)}" class="px-3 py-2 whitespace-nowrap">${esc(t === 'Fecha' ? fechaC(f(r, ctxTabla)) : f(r, ctxTabla))}</td>`).join('')}
         <td class="acciones px-3 py-2 text-right whitespace-nowrap">
           <button onclick="editar(${i})" class="text-blue-400 hover:text-blue-300 text-xs mr-3">Editar</button>
           <button onclick="borrar(${i})" class="text-rose-400 hover:text-rose-300 text-xs">Borrar</button>
@@ -2693,7 +2739,7 @@ async function cargarTabla() {
   const s = SECCIONES[actual], seccion = actual;
   prepararBarraCrud(s);
   $('tabla-cabeza').innerHTML = '<tr>' + colsVisibles(s).map(([t]) => `<th class="px-3 py-2 font-medium">${esc(t)}</th>`).join('') + '<th class="px-3 py-2"></th></tr>';
-  $('tabla-cuerpo').innerHTML = `<tr><td class="px-3 py-4 text-slate-400" colspan="${s.columnas.length + 1}">Cargando...</td></tr>`;
+  $('tabla-cuerpo').innerHTML = `<tr><td class="px-3 py-4 text-slate-400" colspan="${s.columnas.length + 1}">Cargando…</td></tr>`;
   const [{ data, error }, extra] = await Promise.all([
     db.from(s.tabla).select(s.select).order(s.orden[0], { ascending: s.orden[1] }).limit(500),
     s.extra ? s.extra().catch(() => ({})) : Promise.resolve({}),
@@ -3384,13 +3430,13 @@ async function cargarCobrosC() {
 }
 
 function itemSolicitud(s, conEmpresa = false) {
-  const det = s.tipo === 'servicio_extra'
-    ? `${esc(fechaC(s.fecha))}${s.hora ? ' ' + esc(hora(s.hora)) : ''} · ${esc(s.origen || '-')} → ${esc(s.destino || '-')} · ${esc(s.num_pasajeros || '?')} pasajeros`
-    : (s.fecha ? esc(fechaC(s.fecha)) : '');
-  return `<li class="py-3 space-y-1">
-    <div class="flex flex-wrap items-center gap-2"><span class="font-semibold text-slate-100">${conEmpresa ? esc(s.empresas?.nombre || '') + ' · ' : ''}${esc(SOL_TIPO[s.tipo] || s.tipo)}</span>${s.respuesta === CANCELADA_C ? '<span class="text-xs px-2 py-0.5 rounded-full border border-slate-700 text-slate-300">Cancelada</span>' : s.respuesta === AUTO_C ? `<span class="text-xs px-2 py-0.5 rounded-full border ${OK}">Registrado</span>` : insigniaSol(s.estado)}<span class="text-xs text-slate-400">${esc(fechaHoraC(s.creado_en))}</span></div>
-    ${det ? `<p class="text-sm text-slate-300">${det}</p>` : ''}
-    ${s.mensaje ? `<p class="text-sm text-slate-300">${esc(s.mensaje)}</p>` : ''}
+  const datos = s.tipo === 'servicio_extra'
+    ? [['Cuándo', esc(fechaC(s.fecha)) + (s.hora ? ', ' + esc(hora(s.hora)) : '')], ['Recorrido', esc(s.origen || '-') + ' → ' + esc(s.destino || '-')], ['Pasajeros', esc(s.num_pasajeros || '?')]]
+    : (s.fecha ? [['Día', esc(fechaC(s.fecha))]] : []);
+  if (s.mensaje) datos.push(['Mensaje', esc(s.mensaje)]);
+  return `<li class="py-4 space-y-2">
+    <div class="flex flex-wrap items-center gap-2"><span class="font-semibold text-slate-100">${conEmpresa ? esc(s.empresas?.nombre || '') : esc(SOL_TIPO[s.tipo] || s.tipo)}</span>${conEmpresa ? `<span class="text-sm text-slate-300">${esc(SOL_TIPO[s.tipo] || s.tipo)}</span>` : ''}${s.respuesta === CANCELADA_C ? '<span class="text-xs px-2 py-0.5 rounded-full border border-slate-700 text-slate-300">Cancelada</span>' : s.respuesta === AUTO_C ? `<span class="text-xs px-2 py-0.5 rounded-full border ${OK}">Registrado</span>` : insigniaSol(s.estado)}<span class="sm:ml-auto text-xs text-slate-400">${conEmpresa ? 'Recibida' : 'Enviada'} ${esc(fechaHoraC(s.creado_en))}</span></div>
+    ${datos.length ? `<dl class="sol-datos">${datos.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>` : ''}
     ${conEmpresa && s.tipo === 'aviso_pasajero' && s.pasajero_id ? `<p class="text-xs text-slate-400" data-aviso-rutas="${esc(s.id)}">Buscando su ruta…</p>` : ''}
     ${s.respuesta && s.respuesta !== CANCELADA_C && s.respuesta !== AUTO_C ? `<p class="text-sm"><span class="text-slate-400">Respuesta:</span> ${esc(s.respuesta)}</p>` : ''}${aceptacionExtraHtml(s, conEmpresa)}${!conEmpresa && s.tipo === 'aviso_pasajero' && (s.estado === 'Pendiente' || (s.respuesta === AUTO_C && s.fecha >= hoy())) ? `<div class="pt-1"><button type="button" onclick="cancelarAvisoC('${esc(s.id)}')" class="text-xs text-rose-300 hover:text-rose-200 underline">Cancelar este aviso</button></div>` : ''}</li>`;
 }
@@ -3406,7 +3452,7 @@ function aceptacionExtraHtml(s, conEmpresa) {
   if (s.tipo !== 'servicio_extra') return '';
   if (conEmpresa) {
     return s.aceptada_chofer
-      ? progresoServicioHtml(s) + `<div class="flex flex-wrap items-center gap-2"><p class="text-sm text-emerald-300">Aceptado por ${esc(s.aceptada_chofer)}${s.aceptada_placa ? ' (' + esc(s.aceptada_placa) + ')' : ''} · ${esc(horaLocal(s.aceptada_en))}</p>${chatBotonHtml(s.id, 'Ver chat', 'Servicio extra · ' + (s.empresas?.nombre || '') + ' · ' + fechaC(s.fecha))}</div>`
+      ? progresoServicioHtml(s) + `<div class="flex flex-wrap items-center gap-2"><p class="text-sm text-emerald-300">Aceptado por ${esc(s.aceptada_chofer)}${s.aceptada_placa ? ' (' + esc(s.aceptada_placa) + ')' : ''}${s.aceptada_en ? ' a las ' + esc(horaLocal(s.aceptada_en)) : ''}</p>${chatBotonHtml(s.id, 'Ver chat', 'Servicio extra · ' + (s.empresas?.nombre || '') + ' · ' + fechaC(s.fecha))}</div>`
       : '<p class="text-sm text-slate-400">Sin aceptar</p>';
   }
   if (s.aceptada_chofer) {
@@ -3600,7 +3646,7 @@ async function resolverSolicitud(id, estado) {
 function solicitudConAcciones(s) {
   const acciones = s.estado !== 'Pendiente' ? '' : `<div class="flex flex-wrap items-center gap-2 pt-1">
     <label class="sr-only" for="sol-r-${esc(s.id)}">Respuesta para la empresa</label>
-    <input id="sol-r-${esc(s.id)}" type="text" maxlength="1000" placeholder="Respuesta para la empresa (opcional)" class="flex-1 min-w-[12rem] bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm" />
+    <input id="sol-r-${esc(s.id)}" type="text" maxlength="1000" placeholder="Respuesta para la empresa (opcional)" class="flex-1 min-w-full sm:min-w-[12rem] bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm" />
     ${s.tipo === 'servicio_extra'
       ? `<button type="button" onclick="resolverSolicitud('${esc(s.id)}','Aprobada')" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg transition">Aprobar</button>
          <button type="button" onclick="resolverSolicitud('${esc(s.id)}','Rechazada')" class="text-xs bg-rose-600 hover:bg-rose-500 text-white px-3 py-1.5 rounded-lg transition">Rechazar</button>`
@@ -3885,7 +3931,7 @@ async function generarFactura() {
         <div><h4>Fino Transportes</h4><div style="font-size:.8rem;color:#55625b">RIF: 274321250 · 0412-8809811</div></div>
       </div>
       <div style="text-align:right"><h4>Factura de servicios</h4>
-        <div style="font-size:.8rem;color:#55625b">Emitida: ${esc(hoy())}<br>Período: ${esc(desde)} al ${esc(hasta)}</div></div>
+        <div style="font-size:.8rem;color:#55625b">Emitida: ${esc(fechaC(hoy()))}<br>Período: ${esc(fechaC(desde))} al ${esc(fechaC(hasta))}</div></div>
     </div>
     <div style="margin-top:14px;font-size:.9rem"><strong>Chofer:</strong> ${esc(ch.nombre)}
       ${ch.cedula ? ' · <strong>C.I.:</strong> ' + esc(ch.cedula) : ''}${ch.telefono ? ' · <strong>Tel.:</strong> ' + esc(ch.telefono) : ''}</div>
@@ -3898,7 +3944,7 @@ async function generarFactura() {
     <table>
       <thead><tr><th>Fecha</th><th>Pasajeros</th><th>Recorrido</th><th class="der">Km</th><th class="der">Pago</th></tr></thead>
       <tbody>${viajes.length ? viajes.map(x => fila([
-        `<td>${esc(x.fecha)}${x.hora ? ' ' + esc(String(x.hora).slice(0, 5)) : ''}</td>`,
+        `<td>${esc(fechaC(x.fecha))}${x.hora ? ' ' + esc(hora(x.hora)) : ''}</td>`,
         `<td>${escd(x.pasajeros)}</td>`,
         `<td>${esc(x.origen || '-')} → ${esc(x.destino || '-')}${x.empresas?.nombre ? ' <em>(' + esc(x.empresas.nombre) + ')</em>' : ''}</td>`,
         `<td class="der">${esc(x.distancia_km ?? '')}</td>`,
@@ -3908,7 +3954,7 @@ async function generarFactura() {
     </table>
     <table>
       <thead><tr><th>Fecha</th><th>Facturas pendientes (a descontar)</th><th class="der">Monto</th></tr></thead>
-      <tbody>${facs.length ? facs.map(x => fila([`<td>${esc(x.fecha)}</td>`, `<td>${esc(x.concepto)}</td>`, `<td class="der">- ${usd(x.monto_usd)}</td>`])).join('')
+      <tbody>${facs.length ? facs.map(x => fila([`<td>${esc(fechaC(x.fecha))}</td>`, `<td>${esc(x.concepto)}</td>`, `<td class="der">- ${usd(x.monto_usd)}</td>`])).join('')
         : '<tr><td colspan="3" style="text-align:center;color:#55625b">Sin facturas pendientes.</td></tr>'}
       <tr class="tot"><td colspan="2">Total a descontar</td><td class="der">- ${usd(pend)}</td></tr></tbody>
     </table>
@@ -4060,11 +4106,11 @@ async function pintarFacturasGuardadas() {
   const sin = f.filter(x => !x.pagada), liq = f.filter(x => x.pagada);
   const suma = (l) => l.reduce((s, x) => s + Number(x.neto_usd || 0), 0);
   $('fg-resumen').innerHTML =
-    tarjeta('Sin liquidar', usd(suma(sin)), `${sin.length} facturas`, 'text-amber-300') +
-    tarjeta('Liquidadas', usd(suma(liq)), `${liq.length} facturas`, 'text-emerald-300');
+    tarjeta('Sin liquidar', usd(suma(sin)), sin.length + (sin.length === 1 ? ' factura' : ' facturas'), 'text-amber-300') +
+    tarjeta('Liquidadas', usd(suma(liq)), liq.length + (liq.length === 1 ? ' factura' : ' facturas'), 'text-emerald-300');
   $('fg-lista').innerHTML = f.length ? f.map(x => `<div class="py-2 flex flex-wrap items-center justify-between gap-2">
-      <div><p class="text-slate-100">${esc(x.conductores?.nombre)} <span class="text-xs text-slate-400">${esc(x.desde)} al ${esc(x.hasta)}</span></p>
-        <p class="text-xs ${x.pagada ? 'text-emerald-300' : 'text-amber-300'}">${x.pagada ? 'Liquidada' + (x.pagada_en ? ' el ' + esc(x.pagada_en) : '') : 'Sin liquidar'}</p></div>
+      <div><p class="text-slate-100">${esc(x.conductores?.nombre)} <span class="text-xs text-slate-400">Del ${esc(fechaC(x.desde))} al ${esc(fechaC(x.hasta))}</span></p>
+        <p class="text-xs ${x.pagada ? 'text-emerald-300' : 'text-amber-300'}">${x.pagada ? 'Liquidada' + (x.pagada_en ? ' el ' + esc(fechaC(x.pagada_en)) : '') : 'Sin liquidar'}</p></div>
       <div class="flex items-center gap-3"><span class="font-semibold ${x.pagada ? 'text-emerald-300' : 'text-amber-300'}">${usd(x.neto_usd)}</span>
         ${x.pagada
           ? `<button type="button" onclick="marcarFactura('${esc(x.id)}', false)" class="text-xs text-slate-400 hover:text-slate-200">Deshacer</button>`
@@ -4235,7 +4281,7 @@ function estadoAceite(v) {
   const pct = Math.max(0, Math.min(1, (intervalo - falta) / intervalo));
   return { ult, actual, prox, falta, intervalo, nivel, pct };
 }
-const COLOR_NIVEL = { vencido: '#B3261E', proximo: '#C98A00', ok: '#23803A' };
+const COLOR_NIVEL = { vencido: '#B3261E', proximo: '#8A5A00', ok: '#23803A' };
 const TEXTO_NIVEL = { vencido: 'Cambio vencido', proximo: 'Cambio próximo', ok: 'Aceite al día' };
 const num = (n) => Number(n || 0).toLocaleString('es-VE');
 
@@ -4892,7 +4938,7 @@ function chatAbrir(id, titulo) {
   if (chatId) chatCerrar();
   chatId = id; chatFirma = '';
   $('chat-titulo').textContent = titulo || 'Chat del servicio';
-  $('chat-lista').innerHTML = '<p class="text-sm text-slate-400">Cargando...</p>';
+  $('chat-lista').innerHTML = '<p class="text-sm text-slate-400">Cargando…</p>';
   $('chat-texto').value = '';
   chatError('');
   if (!d.open) d.showModal();
@@ -5368,7 +5414,7 @@ async function panelChofer() {
     { t: 'Pasajeros', v: f => escd(f.pasajeros) },
     { t: 'Ruta', v: f => esc(f.origen) + ' → ' + esc(f.destino) },
     { t: 'Km', der: true, v: f => esc(f.distancia_km) },
-    { t: 'Estado', v: f => esc(f.estado) },
+    { t: 'Estado', v: f => estadoViaje(f.estado) },
     { t: 'Mi pago', der: true, v: f => f.en_base ? '<span class="text-xs text-slate-400">En tu base</span>' : usd(f.mi_pago_usd) },
   ], data, 'Todavía no hay viajes registrados.');
 
@@ -5379,7 +5425,7 @@ async function panelChofer() {
   $('total-adelantos').textContent = lista.length ? 'Pendiente: ' + usd(pendiente) : '';
   $('lista-adelantos').innerHTML = lista.length
     ? lista.map(x => `<li class="py-2 flex justify-between gap-2">
-        <span>${esc(x.fecha)} · ${esc(x.concepto)}</span>
+        <span>${esc(fechaC(x.fecha))} · ${esc(x.concepto)}</span>
         <span class="${x.liquidado ? 'text-slate-500 line-through' : 'text-amber-300'}">${usd(x.monto_usd)}</span></li>`).join('')
     : '<li class="py-2 text-slate-400">No tienes facturas registradas.</li>';
 }
@@ -5402,7 +5448,7 @@ async function mapaDeMisViajes(viajes) {
   if (!mapaChofer) mapaChofer = crearMapa('mapa-chofer');
   const sel = $('selector-viaje');
   sel.innerHTML = viajesChofer.map((v, i) =>
-    `<option value="${i}">${esc(v.fecha)}${v.hora ? ' ' + esc(String(v.hora).slice(0, 5)) : ''} · ${esc(v.origen)} → ${esc(v.destino)}${v.estado === 'Pendiente' ? ' (pendiente)' : ''}</option>`).join('');
+    `<option value="${i}">${esc(fechaC(v.fecha))}${v.hora ? ' ' + esc(hora(v.hora)) : ''} · ${esc(v.origen)} → ${esc(v.destino)}${v.estado === 'Pendiente' ? ' (pendiente)' : ''}</option>`).join('');
   const pend = viajesChofer.map((v, i) => [v, i]).filter(([v]) => v.estado === 'Pendiente');
   const inicial = pend.length ? pend[pend.length - 1][1] : 0;
   sel.value = String(inicial);
