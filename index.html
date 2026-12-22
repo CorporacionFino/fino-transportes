@@ -338,6 +338,13 @@
         <!-- Inicio -->
         <div id="p-inicio" class="space-y-6">
           <div id="alerta-solicitudes" class="hidden"></div>
+          <section class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden" aria-labelledby="rh-titulo">
+            <div class="px-4 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+              <h3 id="rh-titulo" class="font-semibold text-white">Rutas de hoy <span id="rh-fecha" class="text-xs font-normal text-slate-400"></span></h3>
+              <p id="rh-resumen" class="text-xs text-slate-400"></p>
+            </div>
+            <ul id="rh-lista" class="divide-y divide-slate-800"><li class="px-4 py-4 text-slate-400">Cargando…</li></ul>
+          </section>
           <div class="flex flex-wrap gap-2" aria-label="Atajos">
             <button type="button" onclick="mostrar('viajes')" class="text-sm bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg transition">+ Registrar viaje</button>
             <button type="button" onclick="mostrar('adelantos')" class="text-sm bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-lg transition">Facturas</button>
@@ -1282,7 +1289,43 @@ async function mostrar(tab) {
 }
 
 /* ---------- Inicio ---------- */
+/* ---------- Inicio: rutas de hoy de todas las empresas ---------- */
+let relojRutasHoy = null;
+function insigniaRutaHoyA(r) {
+  const NEUTRO = 'border-slate-700 text-slate-300';
+  const op = {
+    programada: [NEUTRO, 'Aún no sale'],
+    por_iniciar: [WARN, 'Por iniciar (aún sin salida)'],
+    no_iniciada: [BAD, 'Sin salida registrada'],
+    en_curso: [OK, 'En curso desde las ' + horaLocal(r.iniciada_en)],
+    finalizada: [OK, 'Finalizada · ' + horaLocal(r.iniciada_en) + ' a ' + horaLocal(r.finalizada_en)],
+    no_opera_hoy: [NEUTRO, 'No sale hoy'],
+  }[r.estado];
+  return op ? `<span class="text-xs px-2 py-0.5 rounded-full border ${op[0]}">${esc(op[1])}</span>` : '';
+}
+async function cargarRutasHoyAdmin() {
+  if (!$('rh-lista')) return;
+  const { data, error } = await db.rpc('admin_estado_rutas');
+  if (error) { $('rh-lista').innerHTML = `<li class="px-4 py-3 text-rose-400">No se pudieron cargar las rutas de hoy: ${esc(error.message)}</li>`; return; }
+  const filas = data || [];
+  $('rh-fecha').textContent = fechaC(hoy());
+  const cuenta = (e) => filas.filter(r => r.estado === e).length;
+  const partes = [['en_curso', 'en curso'], ['finalizada', 'finalizadas'], ['no_iniciada', 'sin salida'], ['por_iniciar', 'por iniciar'], ['programada', 'por salir']]
+    .map(([e, t]) => [cuenta(e), t]).filter(([n]) => n);
+  $('rh-resumen').textContent = partes.map(([n, t]) => n + ' ' + (n === 1 ? t.replace('finalizadas', 'finalizada') : t)).join(' · ');
+  $('rh-lista').innerHTML = filas.length ? filas.map(r => {
+    const aus = Number(r.ausentes || 0);
+    return `<li class="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+      <div><p class="text-slate-100">${esc(r.empresa || '-')} · ${esc(r.ruta)} <span class="text-xs text-slate-400">${esc(r.turno)} · ${esc(hora(r.hora_inicio))}</span></p>
+        <p class="text-xs text-slate-400">${r.conductor ? esc(r.conductor) : '<span class="text-amber-300">Sin chofer asignado</span>'} · ${esc(r.pasajeros)} pasajero${r.pasajeros === 1 ? '' : 's'}${aus ? ' · <span class="text-amber-300">' + aus + ' no viaja' + (aus > 1 ? 'n' : '') + ' hoy</span>' : ''}</p></div>
+      ${insigniaRutaHoyA(r)}</li>`;
+  }).join('') : '<li class="px-4 py-4 text-slate-400">No hay rutas activas.</li>';
+}
+
 async function cargarInicio() {
+  cargarRutasHoyAdmin();   // sin await: no frena las tarjetas
+  clearInterval(relojRutasHoy);
+  relojRutasHoy = setInterval(() => { if (actual === 'inicio' && !document.hidden && !$('vista-admin').classList.contains('hidden')) cargarRutasHoyAdmin(); }, 60000);
   pintarAlertaSolicitudes();
   const desde = inicioSemana();
   // Semana anterior, hasta el mismo día de la semana, para comparar lo mismo con lo mismo
