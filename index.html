@@ -931,11 +931,20 @@
             <h3 class="font-semibold text-white">Pedir un servicio extra</h3>
             <p class="text-xs text-slate-400">Un traslado fuera de tus rutas fijas. Fino Transportes lo revisa y te responde aquí.</p>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <fieldset id="cx-pas-fila" class="hidden sm:col-span-2" aria-label="Pasajeros del servicio">
+                <div id="cx-lista-caja">
+                  <div class="flex flex-wrap items-center justify-between gap-2"><span class="text-xs text-slate-400">¿Quiénes van?</span>
+                    <span class="flex items-center gap-3"><span id="cx-lista-n" class="text-xs text-slate-400" role="status"></span>
+                      <button type="button" id="cx-lista-todos" onclick="marcarTodosC('cx-lista'); pistaPrecioExtraC()" class="text-xs text-blue-400 hover:text-blue-300 underline">Marcar todos</button></span></div>
+                  <div id="cx-lista" onchange="contarMarcadosC('cx-lista'); pistaPrecioExtraC()" class="mt-1 max-h-64 overflow-y-auto rounded-lg border border-slate-700 divide-y divide-slate-800"></div>
+                </div>
+                <button type="button" id="cx-modo" onclick="pasExtraC.manual = !pasExtraC.manual; pintarModoExtraC()" class="mt-1 py-2 text-left text-xs text-blue-400 hover:text-blue-300 underline"></button>
+              </fieldset>
               <div><label for="cx-fecha" class="text-xs text-slate-400">Fecha</label><input id="cx-fecha" type="date" required class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
               <div><label for="cx-hora" class="text-xs text-slate-400">Hora (opcional)</label><input id="cx-hora" type="time" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
               <div><label for="cx-origen" class="text-xs text-slate-400">Origen</label><input id="cx-origen" type="text" required maxlength="200" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
-              <div><label for="cx-destino" class="text-xs text-slate-400">Destino</label><input id="cx-destino" type="text" required maxlength="200" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
-              <div><label for="cx-pas" class="text-xs text-slate-400">Número de pasajeros</label><input id="cx-pas" type="number" min="1" max="60" step="1" required oninput="pistaPrecioExtraC()" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
+              <div><label for="cx-destino" id="cx-destino-lbl" class="text-xs text-slate-400">Destino</label><input id="cx-destino" type="text" required maxlength="200" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
+              <div id="cx-pas-caja"><label for="cx-pas" class="text-xs text-slate-400">Número de pasajeros</label><input id="cx-pas" type="number" min="1" max="60" step="1" required oninput="pistaPrecioExtraC()" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
               <p id="cx-precio-pista" class="hidden sm:col-span-2 text-sm text-emerald-300" role="status"></p>
               <div class="sm:col-span-2"><label for="cx-notas" class="text-xs text-slate-400">Notas (opcional)</label><input id="cx-notas" type="text" maxlength="1000" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
             </div>
@@ -969,8 +978,8 @@
               <fieldset id="ca-pas-fila" class="sm:col-span-2" aria-label="Pasajeros que no viajarán">
                 <div class="flex flex-wrap items-center justify-between gap-2"><span class="text-xs text-slate-400">¿Quiénes no viajarán? Marca uno o varios</span>
                   <span class="flex items-center gap-3"><span id="ca-pas-n" class="text-xs text-slate-400" role="status"></span>
-                    <button type="button" id="ca-pas-todos" onclick="marcarTodosAvisoC()" class="text-xs text-blue-400 hover:text-blue-300 underline">Marcar todos</button></span></div>
-                <div id="ca-pas" onchange="contarPasajerosAvisoC()" class="mt-1 max-h-64 overflow-y-auto rounded-lg border border-slate-700 divide-y divide-slate-800"><p class="px-3 py-3 text-sm text-slate-400">Cargando…</p></div>
+                    <button type="button" id="ca-pas-todos" onclick="marcarTodosC('ca-pas')" class="text-xs text-blue-400 hover:text-blue-300 underline">Marcar todos</button></span></div>
+                <div id="ca-pas" onchange="contarMarcadosC('ca-pas')" class="mt-1 max-h-64 overflow-y-auto rounded-lg border border-slate-700 divide-y divide-slate-800"><p class="px-3 py-3 text-sm text-slate-400">Cargando…</p></div>
                 <p class="text-xs text-slate-400 mt-1">Ese día aparecerán como "no viaja" en la lista de su ruta.</p></fieldset>
               <div><label for="ca-fecha" class="text-xs text-slate-400">Fecha</label><input id="ca-fecha" type="date" onchange="cargarPasajerosAvisoC()" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
               <div class="sm:col-span-2"><label id="ca-msg-lbl" for="ca-msg" class="text-xs text-slate-400">Detalle (nombre del pasajero, ruta, qué pasó)</label><textarea id="ca-msg" required maxlength="1000" rows="3" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea></div>
@@ -2787,7 +2796,7 @@ function cancelarEdicionPuntos() {
 async function cargarExtrasSemana() {
   const desde = inicioSemana();
   const { data, error } = await db.from('solicitudes')
-    .select('id, fecha, hora, origen, destino, num_pasajeros, estado, creado_en, aceptada_chofer, aceptada_placa, servicio_iniciado_en, servicio_finalizado_en, km_recorridos, viaje_id, empresas(nombre), viajes(monto_cobro_usd, monto_pago_conductor_usd)')
+    .select('id, fecha, hora, origen, destino, num_pasajeros, pasajeros_nombres, estado, creado_en, aceptada_chofer, aceptada_placa, servicio_iniciado_en, servicio_finalizado_en, km_recorridos, viaje_id, empresas(nombre), viajes(monto_cobro_usd, monto_pago_conductor_usd)')
     .eq('tipo', 'servicio_extra').or('fecha.gte.' + desde + ',creado_en.gte.' + desde + 'T00:00:00')
     .order('fecha', { ascending: false, nullsFirst: false }).order('creado_en', { ascending: false }).limit(200);
   const ul = $('vx-lista');
@@ -2812,7 +2821,7 @@ async function cargarExtrasSemana() {
     return '<li class="py-2 flex flex-wrap items-center justify-between gap-2"><div>'
       + '<p class="text-slate-100">' + esc(s.empresas?.nombre || '') + ' · ' + esc(s.fecha ? fechaC(s.fecha) : 'sin fecha') + (s.hora ? ' ' + esc(hora(s.hora)) : '') + ' · ' + esc(s.origen || '-') + ' → ' + esc(s.destino || '-') + '</p>'
       + '<p class="text-xs text-slate-400">' + (s.aceptada_chofer ? esc(s.aceptada_chofer) + (s.aceptada_placa ? ' (' + esc(s.aceptada_placa) + ')' : '') : 'Nadie lo ha aceptado')
-      + (s.num_pasajeros != null ? ' · ' + esc(s.num_pasajeros) + ' pasajeros' : '') + (Number(s.km_recorridos) > 0 ? ' · ' + esc(Number(s.km_recorridos).toFixed(1)) + ' km' : '') + '</p></div>'
+      + (s.num_pasajeros != null ? ' · ' + esc(s.num_pasajeros) + ' pasajeros' + (s.pasajeros_nombres ? ': ' + esc(s.pasajeros_nombres) : '') : '') + (Number(s.km_recorridos) > 0 ? ' · ' + esc(Number(s.km_recorridos).toFixed(1)) + ' km' : '') + '</p></div>'
       + '<div class="flex items-center gap-3">' + est + '<div class="text-right">' + precio + editar + '</div></div></li>';
   }).join('');
 }
@@ -3376,6 +3385,9 @@ function salirCliente() {
   clearInterval(relojExtraC); relojExtraC = null;
   if (mapaC) { Object.values(trazosC).forEach(c => mapaC.mapa.removeLayer(c)); Object.values(marcasC).forEach(m => mapaC.mapa.removeLayer(m)); }
   trazosC = {}; marcasC = {}; primeraC = true; clienteCtx = null; estadoC = {}; estadoCt = 0; rutaSelC = null; filasVivoC = [];
+  // el formulario de servicio extra no pasa de una cuenta a otra
+  empresaC = null; pasExtraC = { hay: false, manual: false, puesto: false };
+  $('cx-lista').innerHTML = ''; $('c-extra').querySelector('form').reset(); $('cx-msg').textContent = ''; pintarModoExtraC();
 }
 
 async function panelCliente(p) {
@@ -3401,7 +3413,7 @@ async function mostrarC(tab) {
   if (tab === 'c-viajes') return cargarViajesC();
   if (tab === 'c-cobros') return cargarCobrosC();
   if (tab === 'c-extra') {
-    pistaPrecioExtraC();
+    cargarFormExtraC();   // sin await: pasajeros y datos predeterminados de la empresa
     // refresca solo para ver cuándo un chofer acepta (solo con la pestaña del navegador visible)
     relojExtraC = setInterval(() => { if (document.visibilityState === 'visible') cargarSolicitudesC(['servicio_extra'], 'c-extra-lista'); }, 60000);
     cargarHistorialExtrasC();   // sin await: carga a la vez que la lista
@@ -3707,7 +3719,7 @@ async function cargarCobrosC() {
 
 function itemSolicitud(s, conEmpresa = false) {
   const datos = s.tipo === 'servicio_extra'
-    ? [['Cuándo', esc(fechaC(s.fecha)) + (s.hora ? ', ' + esc(hora(s.hora)) : '')], ['Recorrido', esc(s.origen || '-') + ' → ' + esc(s.destino || '-')], ['Pasajeros', esc(s.num_pasajeros || '?')]]
+    ? [['Cuándo', esc(fechaC(s.fecha)) + (s.hora ? ', ' + esc(hora(s.hora)) : '')], ['Recorrido', esc(s.origen || '-') + ' → ' + esc(s.destino || '-')], ['Pasajeros', esc(s.num_pasajeros || '?') + (s.pasajeros_nombres ? ': ' + esc(s.pasajeros_nombres) : '')]]
     : (s.fecha ? [['Día', esc(fechaC(s.fecha))]] : []);
   if (s.mensaje) datos.push(['Mensaje', esc(s.mensaje)]);
   return `<li class="py-4 space-y-2">
@@ -3752,29 +3764,89 @@ async function cargarSolicitudesC(tipos, ulId) {
   if (!error) chatInsignias((data || []).filter(s => s.tipo === 'servicio_extra' && s.aceptada_chofer).map(s => s.id));
 }
 
-// Si la empresa paga por pasajero (Evolve), muestra el costo estimado mientras escribe los pasajeros
+/* ---------- Pedir un servicio extra: se marcan las personas de la empresa (o se escribe el número) ---------- */
+let pasExtraC = { hay: false, manual: false, puesto: false };
+const extraConListaC = () => pasExtraC.hay && !pasExtraC.manual;
+
+function pintarModoExtraC() {
+  const lista = extraConListaC();
+  $('cx-pas-fila').classList.toggle('hidden', !pasExtraC.hay);
+  $('cx-lista-caja').classList.toggle('hidden', !lista);
+  $('cx-pas-caja').classList.toggle('hidden', lista);
+  $('cx-pas').disabled = lista; $('cx-pas').required = !lista;   // desactivado no bloquea el envío estando oculto
+  $('cx-destino').required = !lista;
+  $('cx-destino').placeholder = lista ? 'A la casa de cada uno' : '';
+  $('cx-destino-lbl').textContent = lista ? 'Destino (opcional)' : 'Destino';
+  $('cx-modo').textContent = lista ? '¿Va alguien que no está en la lista? Escribir el número' : 'Volver a marcar en la lista';
+  contarMarcadosC('cx-lista');
+  pistaPrecioExtraC();
+}
+
+// Hora y origen de siempre de la empresa; «soloVacios» respeta lo que ya esté escrito
+function predeterminadosExtraC(soloVacios) {
+  const poner = (id, v) => { if (!soloVacios || !$(id).value) $(id).value = v; };
+  poner('cx-hora', String(empresaC?.hora_salida_predeterminada || '').slice(0, 5));
+  poner('cx-origen', empresaC?.origen_predeterminado || '');
+}
+
+async function cargarFormExtraC() {
+  const ctx = clienteCtx;
+  pintarModoExtraC();
+  const [pas] = await Promise.all([db.rpc('cliente_pasajeros'), empresaC ? null : cargarBaseC().catch(() => {})]);
+  if (ctx !== clienteCtx) return;   // cambió la sesión mientras cargaba
+  if (empresaC && !pasExtraC.puesto) { predeterminadosExtraC(true); pasExtraC.puesto = true; }
+  if (!pas.error) {   // si falla, queda el formulario como estaba
+    const antes = new Set(marcadosC('cx-lista').map(x => x.value));
+    $('cx-lista').innerHTML = (pas.data || []).map(p => filaPasajeroC(p.id, p.nombre, antes.has(p.id))).join('');
+    pasExtraC.hay = !!pas.data?.length;
+  }
+  pintarModoExtraC();
+}
+
+// Si la empresa paga por pasajero (Evolve), muestra el costo estimado mientras marca o escribe los pasajeros
 function pistaPrecioExtraC() {
-  const t = Number(empresaC?.tarifa_por_pasajero_usd), n = Number($('cx-pas').value), el = $('cx-precio-pista');
+  const t = Number(empresaC?.tarifa_por_pasajero_usd), n = extraConListaC() ? marcadosC('cx-lista').length : Number($('cx-pas').value), el = $('cx-precio-pista');
   if (!t) { el.classList.add('hidden'); return; }
   el.classList.remove('hidden');
   el.textContent = n > 0 ? `Costo: ${usd(t * n)} (${usd(t)} por pasajero × ${n})` : `Tarifa: ${usd(t)} por pasajero.`;
 }
 
+// La solicitud que se guarda: con «ids» el servidor cuenta los pasajeros y escribe sus nombres
+function filaExtraC({ empresaId, fecha, hora, origen, destino, notas, ids, numero }) {
+  return { empresa_id: empresaId, tipo: 'servicio_extra', fecha, hora: hora || null, origen: origen.trim(), destino: destino.trim() || null,
+    mensaje: notas.trim() || null, ...(ids ? { pasajero_ids: ids } : { num_pasajeros: numero }) };
+}
+
+let enviandoExtraC = false;
 async function enviarExtraC(ev) {
   ev.preventDefault();
-  const n = Number($('cx-pas').value);
-  if (!(n >= 1 && n <= 60)) return mensajeForm('cx-msg', 'El número de pasajeros debe estar entre 1 y 60.', false);
+  if (enviandoExtraC) return;
+  const lista = extraConListaC(), ids = marcadosC('cx-lista').map(x => x.value), n = Number($('cx-pas').value);
+  if (lista && !ids.length) return mensajeForm('cx-msg', 'Marca al menos una persona.', false);
+  if (!lista && !(n >= 1 && n <= 60)) return mensajeForm('cx-msg', 'El número de pasajeros debe estar entre 1 y 60.', false);
   if ($('cx-fecha').value < hoy()) return mensajeForm('cx-msg', 'La fecha no puede ser anterior a hoy.', false);
-  $('cx-enviar').disabled = true;
-  const { error } = await db.from('solicitudes').insert({
-    empresa_id: clienteCtx.empresaId, tipo: 'servicio_extra', fecha: $('cx-fecha').value, hora: $('cx-hora').value || null,
-    origen: $('cx-origen').value.trim(), destino: $('cx-destino').value.trim(), num_pasajeros: n, mensaje: $('cx-notas').value.trim() || null,
-  });
-  $('cx-enviar').disabled = false;
-  if (error) return mensajeForm('cx-msg', 'No se pudo enviar: ' + error.message, false);
-  mensajeForm('cx-msg', 'Solicitud enviada. Fino Transportes la revisará y te responderá aquí.', true);
-  ['cx-hora', 'cx-origen', 'cx-destino', 'cx-pas', 'cx-notas'].forEach(id => { $(id).value = ''; });
-  cargarSolicitudesC(['servicio_extra'], 'c-extra-lista');
+  if (!lista && !$('cx-destino').value.trim()) return mensajeForm('cx-msg', 'Escribe el destino.', false);
+  const fila = filaExtraC({ empresaId: clienteCtx.empresaId, fecha: $('cx-fecha').value, hora: $('cx-hora').value,
+    origen: $('cx-origen').value, destino: $('cx-destino').value, notas: $('cx-notas').value, ids: lista ? ids : null, numero: n });
+  enviandoExtraC = true; $('cx-enviar').disabled = true;
+  try {
+    let q = db.from('solicitudes').select('id', { count: 'exact', head: true })
+      .eq('tipo', 'servicio_extra').eq('empresa_id', fila.empresa_id).eq('fecha', fila.fecha).neq('estado', 'Rechazada');
+    q = fila.hora ? q.eq('hora', fila.hora) : q.is('hora', null);
+    const { count } = await q;
+    if (count && !confirm('Ya pediste un servicio extra para esa fecha y hora. ¿Enviar otro?')) return;
+    const { error } = await db.from('solicitudes').insert(fila);
+    if (error) return mensajeForm('cx-msg', 'No se pudo enviar: ' + error.message, false);
+    mensajeForm('cx-msg', 'Solicitud enviada. Fino Transportes la revisará y te responderá aquí.', true);
+    ['cx-destino', 'cx-pas', 'cx-notas'].forEach(id => { $(id).value = ''; });
+    predeterminadosExtraC(false);
+    document.querySelectorAll('#cx-lista input').forEach(x => { x.checked = false; });
+    pasExtraC.manual = false;
+    pintarModoExtraC();
+    cargarSolicitudesC(['servicio_extra'], 'c-extra-lista');
+  } finally {
+    enviandoExtraC = false; $('cx-enviar').disabled = false;
+  }
 }
 
 function ajustarFormAvisoC() {
@@ -3784,34 +3856,36 @@ function ajustarFormAvisoC() {
   $('ca-msg-lbl').textContent = esPas ? 'Motivo (opcional)' : 'Cuéntanos qué pasó (ruta, pasajero, hora)';
 }
 
+/* Listas de pasajeros con casillas (aviso y servicio extra). Junto a la lista «x» van «x-n» (contador) y «x-todos» */
+const filaPasajeroC = (id, nombre, marcado, extra = '', fija = false) => `<label class="flex items-center gap-3 px-3 py-2 min-h-[44px] sm:min-h-0 text-sm ${fija ? '' : 'cursor-pointer'}">
+      <input type="checkbox" value="${esc(id)}" data-nombre="${esc(nombre)}" class="w-4 h-4 shrink-0" ${fija ? 'disabled' : marcado ? 'checked' : ''} />
+      <span class="${fija ? 'text-slate-500' : 'text-slate-100'}">${esc(nombre)}${extra}</span></label>`;
+const marcadosC = (lista) => [...document.querySelectorAll('#' + lista + ' input:checked:not(:disabled)')];
+function contarMarcadosC(lista) {
+  const n = marcadosC(lista).length, libres = document.querySelectorAll('#' + lista + ' input:not(:disabled)').length;
+  $(lista + '-n').textContent = n ? n + ' marcado' + (n === 1 ? '' : 's') : '';
+  $(lista + '-todos').textContent = libres && n === libres ? 'Quitar todos' : 'Marcar todos';
+  $(lista + '-todos').classList.toggle('hidden', !libres);
+}
+function marcarTodosC(lista) {
+  const cajas = [...document.querySelectorAll('#' + lista + ' input:not(:disabled)')], poner = !cajas.every(x => x.checked);
+  cajas.forEach(x => { x.checked = poner; });
+  contarMarcadosC(lista);
+}
+
 let tokenPasC = 0;
-const marcadosAvisoC = () => [...document.querySelectorAll('#ca-pas input:checked:not(:disabled)')];
 async function cargarPasajerosAvisoC() {
   const token = ++tokenPasC, fecha = $('ca-fecha').value;
-  const antes = new Set(marcadosAvisoC().map(x => x.value));
+  const antes = new Set(marcadosC('ca-pas').map(x => x.value));
   const [pas, av] = await Promise.all([db.rpc('cliente_pasajeros'),
     fecha ? db.from('solicitudes').select('pasajero_id').eq('tipo', 'aviso_pasajero').eq('fecha', fecha).neq('estado', 'Rechazada') : Promise.resolve({ data: [] })]);
   if (token !== tokenPasC) return;   // se cambió la fecha mientras cargaba
-  if (pas.error) { $('ca-pas').innerHTML = '<p class="px-3 py-3 text-sm text-rose-400">No se pudo cargar la lista</p>'; contarPasajerosAvisoC(); return; }
+  if (pas.error) { $('ca-pas').innerHTML = '<p class="px-3 py-3 text-sm text-rose-400">No se pudo cargar la lista</p>'; contarMarcadosC('ca-pas'); return; }
   const ya = new Set((av.data || []).map(x => x.pasajero_id));   // los que ya tienen aviso para esa fecha no se repiten
-  $('ca-pas').innerHTML = (pas.data || []).map(p => `<label class="flex items-center gap-3 px-3 py-2 text-sm ${ya.has(p.id) ? '' : 'cursor-pointer'}">
-      <input type="checkbox" value="${esc(p.id)}" data-nombre="${esc(p.nombre)}" class="w-4 h-4 shrink-0" ${ya.has(p.id) ? 'disabled' : antes.has(p.id) ? 'checked' : ''} />
-      <span class="${ya.has(p.id) ? 'text-slate-500' : 'text-slate-100'}">${esc(p.nombre)}${p.rutas ? ' <span class="text-xs text-slate-400">' + esc(p.rutas) + '</span>' : ''}${ya.has(p.id) ? ' <span class="text-xs text-amber-300">Ya avisado</span>' : ''}</span></label>`).join('')
+  $('ca-pas').innerHTML = (pas.data || []).map(p => filaPasajeroC(p.id, p.nombre, antes.has(p.id),
+      (p.rutas ? ' <span class="text-xs text-slate-400">' + esc(p.rutas) + '</span>' : '') + (ya.has(p.id) ? ' <span class="text-xs text-amber-300">Ya avisado</span>' : ''), ya.has(p.id))).join('')
     || '<p class="px-3 py-3 text-sm text-slate-400">Tu empresa no tiene pasajeros cargados.</p>';
-  contarPasajerosAvisoC();
-}
-
-function contarPasajerosAvisoC() {
-  const n = marcadosAvisoC().length, libres = document.querySelectorAll('#ca-pas input:not(:disabled)').length;
-  $('ca-pas-n').textContent = n ? n + ' marcado' + (n === 1 ? '' : 's') : '';
-  $('ca-pas-todos').textContent = libres && n === libres ? 'Quitar todos' : 'Marcar todos';
-  $('ca-pas-todos').classList.toggle('hidden', !libres);
-}
-
-function marcarTodosAvisoC() {
-  const cajas = [...document.querySelectorAll('#ca-pas input:not(:disabled)')], poner = !cajas.every(x => x.checked);
-  cajas.forEach(x => { x.checked = poner; });
-  contarPasajerosAvisoC();
+  contarMarcadosC('ca-pas');
 }
 
 // "3 pasajeros · 1 no viaja"
@@ -3835,7 +3909,7 @@ async function enviarAvisoC(ev) {
   const base = { empresa_id: clienteCtx.empresaId, tipo: $('ca-tipo').value, fecha: $('ca-fecha').value || null, mensaje: nota };
   let filas = [base];
   if (esPas) {
-    const marcados = marcadosAvisoC();
+    const marcados = marcadosC('ca-pas');
     if (!marcados.length) return mensajeForm('ca-msg-estado', 'Marca al menos un pasajero que no viajará.', false);
     if (!$('ca-fecha').value || $('ca-fecha').value < hoy()) return mensajeForm('ca-msg-estado', 'Elige una fecha de hoy en adelante.', false);
     // un aviso por pasajero: así cada uno se puede cancelar por separado
@@ -3847,7 +3921,7 @@ async function enviarAvisoC(ev) {
   if (error) return mensajeForm('ca-msg-estado', 'No se pudo enviar: ' + error.message, false);
   mensajeForm('ca-msg-estado', !esPas ? 'Aviso enviado.' : filas.length === 1 ? 'Aviso enviado. Ese día aparecerá como "no viaja" en su ruta.' : filas.length + ' avisos enviados. Ese día aparecerán como "no viaja" en su ruta.', true);
   $('ca-msg').value = '';
-  if (esPas) { marcadosAvisoC().forEach(x => { x.checked = false; }); cargarPasajerosAvisoC(); }
+  if (esPas) { marcadosC('ca-pas').forEach(x => { x.checked = false; }); cargarPasajerosAvisoC(); }
   if (esPas) cargarBaseC().then(() => { pintarRutasHoyC(); }).catch(() => {});
   cargarSolicitudesC(['aviso_pasajero', 'reporte'], 'c-avisos-lista');
 }
@@ -3951,7 +4025,7 @@ async function cargarPreciosExtra() {
   $('sp-filtros').innerHTML = [['sin', 'Sin precio'], ['todos', 'Todos']].map(([k, t]) =>
     `<button type="button" aria-pressed="${spFiltro === k}" onclick="spFiltro='${k}'; cargarPreciosExtra()" class="chip-ruta text-sm px-3 py-1 rounded-full border ${spFiltro === k ? 'chip-on' : ''}">${t}</button>`).join('');
   let q = db.from('solicitudes')
-    .select('id, fecha, origen, destino, num_pasajeros, aceptada_chofer, aceptada_placa, servicio_iniciado_en, servicio_finalizado_en, viaje_id, empresas(nombre), viajes(monto_cobro_usd)')
+    .select('id, fecha, origen, destino, num_pasajeros, pasajeros_nombres, aceptada_chofer, aceptada_placa, servicio_iniciado_en, servicio_finalizado_en, viaje_id, empresas(nombre), viajes(monto_cobro_usd)')
     .eq('tipo', 'servicio_extra').not('servicio_finalizado_en', 'is', null)
     .order('servicio_finalizado_en', { ascending: false }).limit(200);
   if (spFiltro === 'sin') q = q.is('viaje_id', null);
@@ -3964,7 +4038,7 @@ async function cargarPreciosExtra() {
     : filas.length ? liPorEmpresa('precio-' + spFiltro, filas, s => `<li class="py-3 flex flex-wrap items-center justify-between gap-3">
         <div class="min-w-[14rem] flex-1">
           <p class="font-semibold text-slate-100">${esc(fechaC(s.fecha))}</p>
-          <p class="text-sm text-slate-300">${esc(s.origen || '-')} → ${esc(s.destino || '-')}${s.num_pasajeros != null ? ' · ' + esc(s.num_pasajeros) + ' pasajeros' : ''}</p>
+          <p class="text-sm text-slate-300">${esc(s.origen || '-')} → ${esc(s.destino || '-')}${s.num_pasajeros != null ? ' · ' + esc(s.num_pasajeros) + ' pasajeros' + (s.pasajeros_nombres ? ': ' + esc(s.pasajeros_nombres) : '') : ''}</p>
           <p class="text-xs text-slate-400">${esc(s.aceptada_chofer || '')}${s.aceptada_placa ? ' (' + esc(s.aceptada_placa) + ')' : ''} · de ${esc(horaLocal(s.servicio_iniciado_en))} a ${esc(horaLocal(s.servicio_finalizado_en))}</p>
         </div>
         <form class="flex items-center gap-2" onsubmit="guardarPrecioExtra(event, '${esc(s.id)}')">
@@ -4016,7 +4090,7 @@ async function cargarHistorialExtrasAdmin() {
   const sel = $('sh-empresa'), elegida = sel.value;
   const [{ data, error }, emps] = await Promise.all([
     db.from('solicitudes')
-      .select('id, fecha, origen, destino, num_pasajeros, aceptada_chofer, aceptada_placa, servicio_iniciado_en, servicio_finalizado_en, empresa_id, viaje_id, km_recorridos, empresas(nombre), viajes(fecha, distancia_km, monto_cobro_usd, monto_pago_conductor_usd)')
+      .select('id, fecha, origen, destino, num_pasajeros, pasajeros_nombres, aceptada_chofer, aceptada_placa, servicio_iniciado_en, servicio_finalizado_en, empresa_id, viaje_id, km_recorridos, empresas(nombre), viajes(fecha, distancia_km, monto_cobro_usd, monto_pago_conductor_usd)')
       .eq('tipo', 'servicio_extra').not('servicio_finalizado_en', 'is', null)
       .order('servicio_finalizado_en', { ascending: false }).limit(500),
     db.from('empresas').select('id, nombre').order('nombre'),
@@ -4054,7 +4128,7 @@ async function cargarHistorialExtrasAdmin() {
           <p class="px-3 py-1.5 text-xs text-slate-400 bg-slate-950/40 flex justify-between"><span>${MESES_C[Number(mm) - 1]} ${esc(a)} · ${m.filas.length} servicio${m.filas.length > 1 ? 's' : ''}</span><span>cobrado ${usd(m.filas.reduce((t, s) => t + cobro(s), 0))}</span></p>
           <ul class="divide-y divide-slate-800 text-sm">${m.filas.map(s => `<li class="px-3 py-2 flex flex-wrap items-center justify-between gap-2">
             <div><p class="text-slate-100">${esc(fechaC(s.dia))} · ${esc(s.origen || '-')} → ${esc(s.destino || '-')}</p>
-              <p class="text-xs text-slate-400">${esc(s.aceptada_chofer || '')}${s.aceptada_placa ? ' (' + esc(s.aceptada_placa) + ')' : ''}${s.num_pasajeros != null ? ' · ' + esc(s.num_pasajeros) + ' pasajeros' : ''}${Number(s.km_recorridos) > 0 ? ' · ' + esc(Number(s.km_recorridos).toFixed(1)) + ' km' : ''} · de ${esc(horaLocal(s.servicio_iniciado_en))} a ${esc(horaLocal(s.servicio_finalizado_en))}</p></div>
+              <p class="text-xs text-slate-400">${esc(s.aceptada_chofer || '')}${s.aceptada_placa ? ' (' + esc(s.aceptada_placa) + ')' : ''}${s.num_pasajeros != null ? ' · ' + esc(s.num_pasajeros) + ' pasajeros' + (s.pasajeros_nombres ? ': ' + esc(s.pasajeros_nombres) : '') : ''}${Number(s.km_recorridos) > 0 ? ' · ' + esc(Number(s.km_recorridos).toFixed(1)) + ' km' : ''} · de ${esc(horaLocal(s.servicio_iniciado_en))} a ${esc(horaLocal(s.servicio_finalizado_en))}</p></div>
             <div class="text-right">${s.viaje_id
               ? `<p class="text-emerald-300">${usd(cobro(s))}</p><p class="text-xs text-slate-400">chofer ${usd(pago(s))}</p>`
               : '<p class="text-xs text-amber-300">Sin precio</p>'}${precioInlineHtml(s.id, s.viaje_id ? cobro(s) : null)}</div></li>`).join('')}</ul></div>`;
@@ -5394,13 +5468,30 @@ function detenerExtras() {
   if (extraTimer) { clearInterval(extraTimer); extraTimer = null; }
   if (kmTimer) { clearInterval(kmTimer); kmTimer = null; }
   extraUid = null; extraPrimera = true; extraNuevos = new Set(); extraVistosMem = new Set();
-  extraEnCurso = null; gpsEjecs = [];
+  extraEnCurso = null; gpsEjecs = []; extraPas = {};
   chatNotifInit = false; chatNotifUltimo = 0;
   const b = $('bloque-extras');
   if (b) {
     b.classList.add('hidden'); $('extra-lista').innerHTML = ''; $('extra-aviso').innerHTML = ''; $('extra-permiso').innerHTML = ''; $('extra-error').classList.add('hidden');
     $('historial-extras').classList.add('hidden'); $('historial-extras-lista').innerHTML = '';
   }
+}
+var extraPas = {};   // pasajeros de cada servicio extra, por solicitud
+// Enlace a Google Maps desde donde esté el chofer, con las paradas en orden. Maps admite 9 intermedias
+function enlaceParadasExtra(paradas) {
+  const pts = paradas.filter(p => p.lat != null && p.lng != null).map(p => `${Number(p.lat)},${Number(p.lng)}`);
+  if (!pts.length || pts.length > 10) return null;
+  const medio = pts.slice(0, -1).join('|');
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(pts[pts.length - 1])}&travelmode=driving`
+    + (medio ? `&waypoints=${encodeURIComponent(medio)}` : '');
+}
+// Antes de aceptar: nombre y zona. Aceptado por él: lista numerada con dirección y la ruta en Maps
+function pasajerosExtraHtml(paradas, mio, terminado) {
+  if (!paradas.length) return '';
+  if (!mio) return `<ul class="text-sm text-slate-200">${paradas.map(p => `<li>${esc(p.nombre)}${p.zona ? ' <span class="text-xs text-slate-400">· ' + esc(p.zona) + '</span>' : ''}</li>`).join('')}</ul>`;
+  const mapa = terminado ? null : enlaceParadasExtra(paradas);
+  return `<ol class="list-decimal pl-5 text-sm text-slate-200 space-y-1">${paradas.map(p => `<li>${esc(p.nombre)}<span class="block text-xs text-slate-400">${esc([p.direccion, p.zona].filter(Boolean).join(' · '))}</span></li>`).join('')}</ol>`
+    + (mapa ? `<a href="${esc(mapa)}" target="_blank" rel="noopener" class="inline-flex items-center min-h-[44px] text-sm bg-slate-700 hover:bg-slate-600 text-white px-4 rounded-lg transition">Abrir ruta en Google Maps</a>` : '');
 }
 const tarjetaExtraVacia = (titulo, texto = '') => `<li class="bg-slate-900 border border-slate-800 rounded-xl p-3 space-y-1"><p class="font-semibold text-white">${titulo}</p>${texto ? `<p class="text-sm text-slate-400">${texto}</p>` : ''}</li>`;
 var kmTimer = null;
@@ -5535,9 +5626,14 @@ async function cargarExtras() {
     bloque.classList.remove('hidden');
   }
   try {
-    const { data, error } = await db.rpc('chofer_servicios_extra');
+    const [{ data, error }, pas] = await Promise.all([db.rpc('chofer_servicios_extra'),
+      db.rpc('chofer_extra_pasajeros').then(r => r, e => ({ error: e }))]);
     if (uid !== extraUid) return;   // cambió la sesión mientras cargaba
     if (error) return fallo();
+    if (!pas.error) {   // si falla, quedan los nombres que ya estaban
+      extraPas = {};
+      (pas.data || []).slice().sort((a, b) => a.orden - b.orden).forEach(p => (extraPas[p.solicitud_id] ||= []).push(p));
+    }
     err.classList.add('hidden');
     const filas = data || [];
     const vistos = extraLeerVistos(uid);
@@ -5588,6 +5684,7 @@ async function cargarExtras() {
         </div>
         <p class="text-sm text-slate-200">${esc(extraFecha(s.fecha))}${s.hora ? ' · ' + esc(hora(s.hora)) : ''}${s.num_pasajeros != null ? ' · ' + esc(s.num_pasajeros) + ' pasajero' + (Number(s.num_pasajeros) === 1 ? '' : 's') : ''}</p>
         ${ruta ? `<p class="text-sm text-slate-300">${ruta}</p>` : ''}
+        ${pasajerosExtraHtml(extraPas[s.id] || [], s.aceptada_por_mi, !!s.servicio_finalizado_en)}
         ${s.mensaje ? `<p class="text-sm text-slate-400">${esc(s.mensaje)}</p>` : ''}
         <p class="text-xs text-slate-500">Pedido ${esc(horaLocal(s.creado_en))}</p>
         ${miPago}
