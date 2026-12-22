@@ -345,6 +345,13 @@
             </div>
             <ul id="rh-lista" class="divide-y divide-slate-800"><li class="px-4 py-4 text-slate-400">Cargando…</li></ul>
           </section>
+          <section id="ss-bloque" class="hidden bg-slate-900 border border-slate-800 rounded-xl overflow-hidden" aria-labelledby="ss-titulo">
+            <div class="px-4 py-3 border-b border-slate-800">
+              <h3 id="ss-titulo" class="font-semibold text-white">Rutas sin salida registrada <span class="text-xs font-normal text-slate-400">· últimos 7 días</span></h3>
+              <p class="text-xs text-slate-400 mt-1">Si el chofer sí hizo la ruta, regístrala aquí: se crea el viaje y se suma su pago. Si fue feriado o no hubo servicio, déjala.</p>
+            </div>
+            <ul id="ss-lista" class="divide-y divide-slate-800"></ul>
+          </section>
           <div class="flex flex-wrap gap-2" aria-label="Atajos">
             <button type="button" onclick="mostrar('viajes')" class="text-sm bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg transition">+ Registrar viaje</button>
             <button type="button" onclick="mostrar('adelantos')" class="text-sm bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-lg transition">Facturas</button>
@@ -1303,6 +1310,23 @@ function insigniaRutaHoyA(r) {
   }[r.estado];
   return op ? `<span class="text-xs px-2 py-0.5 rounded-full border ${op[0]}">${esc(op[1])}</span>` : '';
 }
+async function cargarRutasSinSalida() {
+  const { data, error } = await db.rpc('admin_rutas_sin_salida');
+  const filas = data || [];
+  $('ss-bloque').classList.toggle('hidden', !!error || !filas.length);
+  $('ss-lista').innerHTML = filas.map(r => `<li class="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+      <div><p class="text-slate-100">${esc(fechaC(r.fecha))}${r.fecha === hoy() ? ' <span class="text-xs text-amber-300">(hoy)</span>' : ''} · ${esc(r.empresa)} · ${esc(r.ruta)} <span class="text-xs text-slate-400">${esc(r.turno)} · ${esc(hora(r.hora_inicio))}</span></p>
+        <p class="text-xs text-slate-400">${esc(r.conductor)}</p></div>
+      <button type="button" onclick="registrarSinSalida('${esc(r.ruta_id)}', '${esc(r.fecha)}', this)" class="text-xs bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white px-3 py-1.5 rounded-lg transition">Registrar como realizada</button></li>`).join('');
+}
+async function registrarSinSalida(rutaId, fecha, btn) {
+  if (!confirm('¿Registrar esta ruta como realizada el ' + fechaC(fecha) + '? Se creará el viaje y se le sumará el pago por servicio al chofer.')) return;
+  btn.disabled = true;
+  const { error } = await db.rpc('admin_registrar_ruta', { p_ruta_id: rutaId, p_fecha: fecha });
+  if (error) { btn.disabled = false; alert('No se pudo registrar: ' + error.message); return; }
+  cargarRutasSinSalida(); cargarRutasHoyAdmin();
+}
+
 async function cargarRutasHoyAdmin() {
   if (!$('rh-lista')) return;
   const { data, error } = await db.rpc('admin_estado_rutas');
@@ -1324,8 +1348,9 @@ async function cargarRutasHoyAdmin() {
 
 async function cargarInicio() {
   cargarRutasHoyAdmin();   // sin await: no frena las tarjetas
+  cargarRutasSinSalida();
   clearInterval(relojRutasHoy);
-  relojRutasHoy = setInterval(() => { if (actual === 'inicio' && !document.hidden && !$('vista-admin').classList.contains('hidden')) cargarRutasHoyAdmin(); }, 60000);
+  relojRutasHoy = setInterval(() => { if (actual === 'inicio' && !document.hidden && !$('vista-admin').classList.contains('hidden')) { cargarRutasHoyAdmin(); cargarRutasSinSalida(); } }, 60000);
   pintarAlertaSolicitudes();
   const desde = inicioSemana();
   // Semana anterior, hasta el mismo día de la semana, para comparar lo mismo con lo mismo
