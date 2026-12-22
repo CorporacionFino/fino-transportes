@@ -673,6 +673,10 @@
         <p id="ruta-novedad" role="status" class="hidden text-sm text-amber-200 bg-amber-500/10 border border-amber-500/30 rounded-lg px-3 py-2"></p>
         <div id="sec-chofer-ruta" class="sec-chofer space-y-6">
         <div id="bloque-mi-ruta" class="space-y-4"></div>
+        <details id="bloque-siguiente" class="hidden bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+          <summary id="sig-resumen" class="px-4 py-3 cursor-pointer flex flex-wrap items-center justify-between gap-2 font-semibold text-white"></summary>
+          <div id="sig-lista" class="border-t border-slate-800 divide-y divide-slate-800"></div>
+        </details>
         </div>
         <div id="sec-chofer-extras" class="sec-chofer hidden space-y-6">
         <section id="bloque-extras" class="hidden space-y-3" aria-label="Servicios extra solicitados">
@@ -4675,7 +4679,36 @@ async function pintarHistorialExtras() {
 }
 
 /* La lista de la ruta se actualiza sola: si un pasajero avisó que no viaja (o la oficina cambió la lista), el chofer lo ve sin recargar */
-let firmaMiRuta = null, relojMiRuta = null, ocultarNovedad = null;
+let firmaMiRuta = null, relojMiRuta = null, ocultarNovedad = null, firmaSiguiente = null;
+/* Próximo día de servicio: quién va, qué cambió y quién avisó que no viaja */
+async function cargarRutaSiguiente() {
+  const { data, error } = await db.rpc('chofer_ruta_siguiente');
+  const box = $('bloque-siguiente');
+  if (error || !(data || []).length) { box.classList.add('hidden'); firmaSiguiente = null; return; }
+  const f = JSON.stringify(data);
+  if (f === firmaSiguiente) return;   // sin cambios: no se toca (así no se cierra lo que el chofer abrió)
+  firmaSiguiente = f;
+  const grupos = {};
+  data.forEach(x => { (grupos[x.ruta_id] ||= []).push(x); });
+  const rutas = Object.values(grupos);
+  const dia = (fecha) => new Date(fecha + 'T12:00:00Z').toLocaleDateString('es-VE', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' });
+  const fecha = rutas[0][0].fecha;
+  const ausentes = data.filter(x => x.ausente).length;
+  const cambios = rutas.filter(g => g[0].cambio_lista).length;
+  $('sig-resumen').innerHTML = `<span>Próximo servicio: ${esc(dia(fecha))}</span><span class="flex gap-2">${
+    cambios ? '<span class="text-xs font-normal px-2 py-0.5 rounded-full border ' + WARN + '">Lista cambiada</span>' : ''}${
+    ausentes ? '<span class="text-xs font-normal px-2 py-0.5 rounded-full border ' + WARN + '">' + ausentes + ' no viaja' + (ausentes > 1 ? 'n' : '') + '</span>' : ''}${
+    !cambios && !ausentes ? '<span class="text-xs font-normal text-slate-400">Sin cambios</span>' : ''}</span>`;
+  $('sig-lista').innerHTML = rutas.map(g => {
+    const r = g[0], viajan = g.filter(p => !p.ausente);
+    return `<div class="px-4 py-3 space-y-1">
+      <p class="text-slate-100">${esc(r.ruta)} <span class="text-xs text-slate-400">${esc(r.turno)} · sale a las ${esc(hora(r.hora_inicio))} · ${viajan.length} pasajero${viajan.length === 1 ? '' : 's'}</span>${r.cambio_lista ? ' <span class="text-xs text-amber-300">(la oficina cargó una lista para ese día)</span>' : ''}</p>
+      <ol class="text-sm space-y-0.5">${g.map(p => p.ausente
+        ? '<li class="text-slate-500 line-through">' + esc(p.pasajero) + ' <span class="no-underline text-amber-300 text-xs" style="text-decoration:none;display:inline-block">no viaja (avisó la empresa)</span></li>'
+        : '<li class="text-slate-200">' + esc(p.pasajero) + ' <span class="text-xs text-slate-400">· ' + esc(p.direccion || '') + (p.zona ? ' · ' + esc(p.zona) : '') + '</span></li>').join('')}</ol></div>`;
+  }).join('');
+  box.classList.remove('hidden');
+}
 const firmaRutaChofer = (filas) => JSON.stringify((filas || []).map(f => [f.ruta_id, f.orden, f.pasajero, !!f.ausente, f.lat, f.lng]));
 async function refrescarMiRuta() {
   if (document.hidden || $('vista-chofer').classList.contains('hidden') || secChofer !== 'ruta' || firmaMiRuta === null) return;
@@ -4703,7 +4736,8 @@ async function refrescarMiRuta() {
 
 async function panelChofer() {
   clearInterval(relojMiRuta);
-  relojMiRuta = setInterval(refrescarMiRuta, 60000);
+  relojMiRuta = setInterval(() => { refrescarMiRuta(); if (!document.hidden && !$('vista-chofer').classList.contains('hidden') && secChofer === 'ruta') cargarRutaSiguiente(); }, 60000);
+  cargarRutaSiguiente();   // sin await: no frena el resto del panel
   const [rt, vj, ej, ad] = await Promise.all([
     db.from('mi_ruta').select('*').order('orden'),
     db.from('mis_viajes').select('*').order('fecha', { ascending: false }).limit(50),
