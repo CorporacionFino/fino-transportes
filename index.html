@@ -2500,8 +2500,10 @@ async function cargarEnVivo() {
     $('lista-envivo').innerHTML = `<li class="px-4 py-4 text-rose-400">No se pudo leer la ubicación: ${esc(ub.error.message)}</li>`;
     return;
   }
-  const rutaDe = {};                               // ruta de cada chofer: la que tiene en curso o, si no, la asignada
-  rutasEV.forEach(r => { if (r.conductor_id) rutaDe[r.conductor_id] = r.id; });
+  const rutaDe = {};                               // ruta de cada chofer: la que tiene en curso o, si no, la asignada más cercana a esta hora
+  const ahora = minutosDe(new Date().toLocaleTimeString('en-GB', { timeZone: 'America/Caracas' }));
+  const lejos = (r) => Math.abs(minutosDe(r.hora_inicio) - ahora);
+  rutasEV.slice().sort((a, b) => lejos(b) - lejos(a)).forEach(r => { if (r.conductor_id) rutaDe[r.conductor_id] = r.id; });
   (ej.data || []).forEach(e => { rutaDe[e.conductor_id] = e.ruta_id; });
   filasEV = (ub.data || [])
     .filter(u => Date.now() - new Date(u.actualizado_en).getTime() < 30 * 60 * 1000)   // oculta sesiones cerradas sin salir
@@ -2512,12 +2514,14 @@ async function cargarEnVivo() {
 // Todas las rutas activas: se dibuja el trazo de cada una (paradas en orden + Hesperia) con su propio color
 const COLORES_RUTA = ['#1a73e8', '#e8710a', '#9334e6', '#0b8043', '#d93025', '#00838f', '#c2185b', '#5d4037'];
 let rutasEV = [];
+const nombreTurno = (r) => r.nombre + (r.turno ? ' ' + r.turno.toLowerCase() : '');   // "Ruta 5 mañana" / "Ruta 5 tarde"
+const minutosDe = (h) => { const [a, b] = String(h || '').split(':').map(Number); return (a || 0) * 60 + (b || 0); };
 
 async function cargarRutasEV() {
   const [{ data }, emp] = await Promise.all([
     db.from('rutas')
-      .select('id, nombre, destino, empresa_id, conductor_id, conductores(nombre), ruta_paradas(orden, pasajeros(nombre, lat, lng))')
-      .eq('activa', true).order('nombre'),
+      .select('id, nombre, turno, hora_inicio, destino, empresa_id, conductor_id, conductores(nombre), ruta_paradas(orden, pasajeros(nombre, lat, lng))')
+      .eq('activa', true).order('nombre').order('hora_inicio'),
     db.from('empresas').select('id, nombre'),
   ]);
   const nombreEmp = Object.fromEntries((emp.data || []).map(e => [e.id, e.nombre]));
@@ -2563,7 +2567,7 @@ function pintarLeyendaEV() {
     nombres.map(n => `<div role="group" aria-label="Rutas de ${esc(n)}" class="mt-2 flex flex-wrap items-center gap-2">
       <button type="button" onclick="elegirEmpresaEV(${esc(JSON.stringify(n))})" aria-pressed="${empresaSelEV === n}" title="Ver solo las rutas de ${esc(n)}"
         class="empresa-ev text-xs font-semibold uppercase tracking-wide px-2 py-1 rounded ${empresaSelEV === n ? 'on' : ''}">${esc(n)} <span aria-hidden="true">▸</span></button>
-      ${grupos[n].map(r => btn(r.id, r.nombre + (r.conductores?.nombre ? ' · ' + r.conductores.nombre : ''), r.color)).join('')}</div>`).join('');
+      ${grupos[n].map(r => btn(r.id, nombreTurno(r) + (r.conductores?.nombre ? ' · ' + r.conductores.nombre : ''), r.color)).join('')}</div>`).join('');
 }
 
 function elegirRutaEV(id) {
@@ -2607,7 +2611,7 @@ function pintarEnVivo() {
     const pos = [u.lat, u.lng];
     const ruta = rutasEV.find(r => r.id === u.ruta_id);
     marcasEV[u.conductor_id] = actualizarCarro(mapaEV.mapa, marcasEV[u.conductor_id], pos, activo, u.rumbo,
-      esc(nombre) + (ruta ? ' · ' + esc(ruta.nombre) : '') + ' · ' + hace(u.actualizado_en), ruta?.color);
+      esc(nombre) + (ruta ? ' · ' + esc(nombreTurno(ruta)) : '') + ' · ' + hace(u.actualizado_en), ruta?.color);
   });
   Object.keys(marcasEV).forEach(id => {
     if (!vistos.has(id)) { mapaEV.mapa.removeLayer(marcasEV[id]); delete marcasEV[id]; }
@@ -2618,7 +2622,7 @@ function pintarEnVivo() {
         const vel = u.velocidad_kmh != null ? Math.round(u.velocidad_kmh) + ' km/h' : '';
         const ruta = rutasEV.find(r => r.id === u.ruta_id);
         return `<li class="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-          <div><p class="text-slate-100">${ruta ? `<span style="background:${ruta.color}" class="inline-block w-3 h-3 rounded-full mr-1"></span>` : ''}${esc(u.conductores?.nombre)} <span class="text-xs text-slate-400">${esc(u.conductores?.vehiculos?.placa)}${ruta ? ' · ' + esc(ruta.nombre) : ''}</span></p>
+          <div><p class="text-slate-100">${ruta ? `<span style="background:${ruta.color}" class="inline-block w-3 h-3 rounded-full mr-1"></span>` : ''}${esc(u.conductores?.nombre)} <span class="text-xs text-slate-400">${esc(u.conductores?.vehiculos?.placa)}${ruta ? ' · ' + esc(nombreTurno(ruta)) : ''}</span></p>
             <p class="text-xs ${activo ? 'text-emerald-300' : 'text-amber-300'}">${activo ? 'En vivo' : 'Sin señal'} · ${esc(hace(u.actualizado_en))}${vel ? ' · ' + esc(vel) : ''}</p></div>
           <a href="https://www.google.com/maps/search/?api=1&query=${Number(u.lat)},${Number(u.lng)}" target="_blank" rel="noopener" class="text-xs text-blue-400 hover:text-blue-300">Abrir en Google Maps</a>
         </li>`;
@@ -3871,8 +3875,7 @@ async function entrarRutaInd(id) {
   if (token !== tokenRI) return;                   // se cambió de pestaña mientras cargaba
   if (error || !r) { $('ri-titulo').textContent = 'No se pudo cargar la ruta'; $('ri-sub').textContent = error ? error.message : ''; return; }
 
-  const idx = cat.rutas.findIndex(x => x.id === id);
-  const color = COLORES_RUTA[(idx < 0 ? 0 : idx) % COLORES_RUTA.length];
+  const color = rutasEV.find(x => x.id === id)?.color || COLORES_RUTA[0];   // el mismo color del botón y del mapa general
   const paradas = (r.ruta_paradas || []).slice().sort((a, b) => a.orden - b.orden).map(x => ({
     nombre: x.pasajeros?.nombre, zona: x.pasajeros?.zona, direccion: x.pasajeros?.direccion, lat: x.pasajeros?.lat, lng: x.pasajeros?.lng }));
   const regreso = saleDeHesperia(r.turno);
@@ -3882,8 +3885,8 @@ async function entrarRutaInd(id) {
   else if (conHesperia) puntos.push({ lat: HESPERIA.lat, lng: HESPERIA.lng, nombre: HESPERIA.nombre });
   datosRI = { ruta: r, color, paradas, puntos, conHesperia };
 
-  $('ri-titulo').innerHTML = `<span style="background:${color}" class="inline-block w-3 h-3 rounded-full mr-2"></span>${esc(r.nombre)} · ${esc(r.conductores?.nombre || 'Sin chofer')}`;
-  $('ri-sub').textContent = `${r.empresas?.nombre || ''} · ${r.turno} · salida ${hora(r.hora_inicio)} · destino ${r.destino || '-'} · ${r.dias || ''}`;
+  $('ri-titulo').innerHTML = `<span style="background:${color}" class="inline-block w-3 h-3 rounded-full mr-2"></span>${esc(nombreTurno(r))} · ${esc(r.conductores?.nombre || 'Sin chofer')}`;
+  $('ri-sub').textContent = `${r.empresas?.nombre || ''} · ${r.turno} · salida ${hora(r.hora_inicio)} · ${regreso ? 'sale de Hesperia' : 'destino ' + (r.destino || '-')} · ${r.dias || ''}`;
 
   $('ri-paradas').innerHTML = (regreso ? '<li class="px-4 py-3 flex items-center gap-3 bg-slate-950/40"><span class="w-6 h-6 shrink-0 rounded-full bg-emerald-600 text-white text-xs flex items-center justify-center">H</span><div><p class="text-slate-100">Hesperia</p><p class="text-xs text-slate-400">Punto de salida</p></div></li>' : '') + paradas.map((p, i) => `<li class="px-4 py-3 flex items-center justify-between gap-3">
       <div class="flex items-start gap-3"><span class="mt-0.5 w-6 h-6 shrink-0 rounded-full text-white text-xs flex items-center justify-center" style="background:${color}">${i + 1}</span>
