@@ -451,6 +451,13 @@
             <ul id="rh-lista" class="divide-y divide-slate-800"><li class="px-4 py-4 text-slate-400">Cargando…</li></ul>
           </section>
           </div>
+          <section class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden" aria-labelledby="pu-titulo">
+            <div class="px-4 py-3 border-b border-slate-800">
+              <h3 id="pu-titulo" class="font-semibold text-white">Puntualidad de las rutas</h3>
+              <p class="text-xs text-slate-400">Solo lo ves tú. El cliente no ve la puntualidad.</p>
+            </div>
+            <ul id="pu-lista" data-mas="Ver detalle" class="divide-y divide-slate-800"><li class="px-4 py-4 text-slate-400">Cargando…</li></ul>
+          </section>
           <section id="ss-bloque" style="scroll-margin-top:6rem" class="hidden bg-slate-900 border border-slate-800 rounded-xl overflow-hidden" aria-labelledby="ss-titulo">
             <div class="px-4 py-3 border-b border-slate-800">
               <div class="flex items-center justify-between gap-2"><h3 id="ss-titulo" tabindex="-1" class="font-semibold text-white">Rutas sin salida registrada <span class="text-xs font-normal text-slate-400">· últimos 7 días</span></h3>
@@ -888,6 +895,7 @@
             <button type="button" onclick="mostrarC('c-extra')" class="text-sm bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg transition">+ Pedir servicio extra</button>
             <button type="button" onclick="mostrarC('c-avisos')" class="text-sm bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-lg transition">Enviar un aviso</button>
           </div>
+          <div id="c-push" hidden></div>
           <div class="tira" id="c-kpis"></div>
           <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
             <div class="px-4 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
@@ -1167,7 +1175,6 @@ async function iniciar() {
     }
 
     usuarioActual = session.user.id;
-    revisarPush();   // sin await: muestra "Activar avisos" si este dispositivo aún no los recibe
     if (p.rol === 'admin' || p.rol === 'cliente') detenerExtras();
     errorLogin('');
     vista('app');
@@ -1180,6 +1187,7 @@ async function iniciar() {
     $('vista-chofer').classList.toggle('hidden', admin || cliente);
     if (!admin && !cliente) { secChofer = 'ruta'; mostrarChofer('ruta'); }
     $('vista-cliente').classList.toggle('hidden', !cliente);
+    revisarPush();   // sin await: muestra "Activar avisos" si este dispositivo aún no los recibe. Va tras elegir la vista
     $('enlaces-admin').classList.toggle('hidden', !admin);
     $('subtitulo').classList.remove('hidden');
 
@@ -1576,7 +1584,7 @@ function plegar(ulId, abrir) {
   ul.classList.toggle('plegada', !abierto);
   b.classList.toggle('hidden', !resto);
   b.setAttribute('aria-expanded', String(abierto));
-  b.innerHTML = abierto ? 'Ver menos <span aria-hidden="true">▴</span>' : 'Ver ' + resto + ' más <span aria-hidden="true">▾</span>';
+  b.innerHTML = abierto ? 'Ver menos <span aria-hidden="true">▴</span>' : (ul.dataset?.mas || 'Ver ' + resto + ' más') + ' <span aria-hidden="true">▾</span>';
 }
 
 /* ---------- Inicio: lo que necesita que el admin haga algo ---------- */
@@ -1648,8 +1656,98 @@ async function cargarRutasHoyAdmin() {
   plegar('rh-lista');
 }
 
+/* ---------- Inicio: puntualidad de las rutas (solo admin) ---------- */
+const MIN_RETRASO = 10;   // hasta estos minutos después de la hora prevista se considera a tiempo
+const puVista = { periodo: '30', empresa: '', max: 20 };
+let puFilas = [], puError = '', puTurno = 0;
+// 'mano' (la registró el admin: no tiene hora real), 'sinprevista' o 'medida' con los minutos de retraso (negativo: salió antes)
+function medirSalida(e) {
+  if (Date.parse(e.iniciada_en) !== Date.parse(e.creado_en)) return { tipo: 'mano' };
+  if (!e.hora_prevista) return { tipo: 'sinprevista' };
+  const min = Math.floor((Date.parse(e.iniciada_en) - Date.parse(e.fecha + 'T' + e.hora_prevista + '-04:00')) / 60000);
+  return { tipo: 'medida', min, tarde: min > MIN_RETRASO };
+}
+// Hora de Venezuela (UTC-4) escrita como el resto de los horarios: 6:18 pm
+const horaCaracas = (iso) => hora(new Date(Date.parse(iso) - 4 * 3600000).toISOString().slice(11, 16));
+
+async function cargarPuntualidad() {
+  if (!$('pu-lista')) return;
+  const turno = ++puTurno;
+  const desde = new Date(hoy() + 'T00:00:00Z'); desde.setUTCDate(desde.getUTCDate() - 29);
+  const { data, error } = await db.from('ruta_ejecuciones')
+    .select('fecha, iniciada_en, finalizada_en, creado_en, hora_prevista, rutas(nombre, turno, empresas(nombre)), conductores(nombre)')
+    .gte('fecha', desde.toISOString().slice(0, 10)).order('fecha', { ascending: false }).order('iniciada_en', { ascending: false });
+  if (turno !== puTurno) return;   // ya hay una carga más nueva
+  puError = error ? (error.message || 'error desconocido') : '';
+  puFilas = (data || []).filter(e => e.iniciada_en);
+  pintarPuntualidad();
+}
+
+function pintarPuntualidad() {
+  const ul = $('pu-lista');
+  if (puError) {
+    ul.innerHTML = `<li data-fijo class="px-4 py-3 text-rose-400">No se pudo cargar la puntualidad: ${esc(puError)}</li>`;
+    plegar('pu-lista'); return;
+  }
+  const empresas = [...new Set(puFilas.map(e => e.rutas?.empresas?.nombre).filter(Boolean))].sort();
+  if (!empresas.includes(puVista.empresa)) puVista.empresa = '';
+  const semana = puVista.periodo === 'semana', desdeSemana = semana ? inicioSemana() : '';
+  const filas = puFilas.filter(e => e.fecha >= desdeSemana && (!puVista.empresa || e.rutas?.empresas?.nombre === puVista.empresa))
+    .map(e => ({ ...e, m: medirSalida(e) }));
+  const medidas = filas.filter(e => e.m.tipo === 'medida'), tardes = medidas.filter(e => e.m.tarde);
+  const aTiempo = medidas.length - tardes.length;
+
+  const resumen = `<li class="px-4 py-3">
+      <p class="text-xs text-slate-400">${semana ? 'Esta semana' : 'Últimos 30 días'}${puVista.empresa ? ' · ' + esc(puVista.empresa) : ''}</p>
+      <p class="font-semibold text-slate-100">${medidas.length ? `${aTiempo} de ${medidas.length} a tiempo (${Math.round(aTiempo * 100 / medidas.length)} %)` : 'Todavía no hay salidas para medir.'}</p>
+      ${tardes.length ? `<p class="text-sm text-slate-200">Retraso promedio de las que salieron tarde: ${Math.round(tardes.reduce((s, e) => s + e.m.min, 0) / tardes.length)} min</p>` : ''}
+      ${medidas.length && medidas.length < 10 ? '<p class="text-xs text-amber-300">Pocos datos todavía</p>' : ''}
+      <p class="text-xs text-slate-400">Las rutas que no salieron no se cuentan aquí: están en «Rutas sin salida registrada».</p></li>`;
+  if (!puFilas.length) { ul.innerHTML = resumen; plegar('pu-lista'); return; }
+
+  const choferes = {};
+  medidas.forEach(e => {
+    const c = choferes[e.conductores?.nombre || 'Sin chofer'] ||= [0, 0];
+    if (!e.m.tarde) c[0]++;
+    c[1]++;
+  });
+  const campo = 'min-h-[44px] sm:min-h-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm max-w-full';
+  const opcion = (v, t, actualV) => `<option value="${esc(v)}"${v === actualV ? ' selected' : ''}>${esc(t)}</option>`;
+  const salida = e => {
+    const nombre = e.rutas ? nombreTurno(e.rutas) : 'Ruta';
+    const llego = e.finalizada_en ? 'llegó ' + horaCaracas(e.finalizada_en) : 'sin llegada registrada';
+    const horas = e.m.tipo === 'mano' ? 'Registrada a mano, sin hora real'
+      : e.m.tipo === 'sinprevista' ? `Sin hora prevista, no se mide · salió ${horaCaracas(e.iniciada_en)} · ${llego}`
+      : `prevista ${hora(e.hora_prevista)} · salió ${horaCaracas(e.iniciada_en)} · ${llego}${e.m.min < 0 ? ` · salió ${-e.m.min} min antes` : ''}`;
+    const insignia = e.m.tipo !== 'medida' ? ''
+      : `<span class="text-xs px-2 py-0.5 rounded-full border whitespace-nowrap ${e.m.tarde ? WARN : OK}">${e.m.tarde ? e.m.min + ' min tarde' : 'A tiempo'}</span>`;
+    return `<li class="py-2 flex flex-wrap items-start justify-between gap-2">
+        <div class="min-w-0 flex-1 break-words" style="min-width:12rem"><p class="text-slate-100">${esc(fechaC(e.fecha))} · ${esc(e.rutas?.empresas?.nombre || '-')} · ${esc(nombre)}</p>
+          <p class="text-xs text-slate-400">${esc(e.conductores?.nombre || 'Sin chofer')}</p>
+          <p class="text-xs text-slate-400">${esc(horas)}</p></div>${insignia}</li>`;
+  };
+  ul.innerHTML = resumen + `<li class="px-4 py-3 space-y-3">
+      <div class="flex flex-wrap gap-2">
+        <select id="pu-periodo" aria-label="Período" onchange="filtrarPuntualidad('periodo', this.value)" class="${campo}">${opcion('semana', 'Esta semana', puVista.periodo)}${opcion('30', '30 días', puVista.periodo)}</select>
+        ${empresas.length > 1 ? `<select id="pu-empresa" aria-label="Empresa" onchange="filtrarPuntualidad('empresa', this.value)" class="${campo}">${opcion('', 'Todas las empresas', puVista.empresa)}${empresas.map(n => opcion(n, n, puVista.empresa)).join('')}</select>` : ''}
+      </div>
+      ${medidas.length ? `<div><p class="text-sm font-semibold text-white">Por chofer</p><ul class="text-sm text-slate-200">${Object.entries(choferes).sort((a, b) => a[0].localeCompare(b[0])).map(([n, [bien, total]]) =>
+        `<li class="flex justify-between gap-2"><span class="min-w-0 break-words">${esc(n)}</span><span class="whitespace-nowrap">${bien} de ${total} a tiempo</span></li>`).join('')}</ul></div>` : ''}
+      ${filas.length ? `<ul class="divide-y divide-slate-800 text-sm">${filas.slice(0, puVista.max).map(salida).join('')}</ul>` : '<p class="text-sm text-slate-400">No hay salidas en este período.</p>'}
+      ${filas.length > puVista.max ? '<button type="button" id="pu-mas-filas" onclick="filtrarPuntualidad(\'max\', puVista.max + 20)" class="min-h-[44px] sm:min-h-0 text-sm text-blue-400 hover:text-blue-300">Ver más</button>' : ''}</li>`;
+  plegar('pu-lista');
+}
+
+function filtrarPuntualidad(clave, valor) {
+  puVista[clave] = valor;
+  if (clave !== 'max') puVista.max = 20;
+  pintarPuntualidad();
+  $(clave === 'max' ? 'pu-mas-filas' : 'pu-' + clave)?.focus({ preventScroll: true });   // al repintar se perdería el foco
+}
+
 async function cargarInicio() {
   cargarRutasHoyAdmin();   // sin await: no frena las tarjetas
+  cargarPuntualidad();     // solo al abrir el Inicio, no cada minuto
   cargarRutasSinSalida();
   clearInterval(relojRutasHoy);
   relojRutasHoy = setInterval(() => { if (actual === 'inicio' && !document.hidden && !$('vista-admin').classList.contains('hidden')) { cargarRutasHoyAdmin(); cargarRutasSinSalida(); cargarPorResolver(); } }, 60000);
@@ -3424,6 +3522,7 @@ function salirCliente() {
   // el formulario de servicio extra no pasa de una cuenta a otra
   empresaC = null; pasExtraC = { hay: false, manual: false, puesto: false };
   editExtraC = null; solExtraC = {}; abiertoExtraC = false; notaExtraC = null; pintarEdicionExtraC(); pintarFormExtraC();
+  verPasosC = false; Object.assign($('c-push'), { hidden: true, innerHTML: '' }); delete $('c-push').dataset?.firma;
   $('cx-lista-msg').textContent = ''; $('c-extra-lista').innerHTML = '';
   $('cx-lista').innerHTML = ''; $('c-extra').querySelector('form').reset(); $('cx-msg').textContent = ''; pintarModoExtraC();
 }
@@ -3445,6 +3544,7 @@ async function mostrarC(tab) {
     if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
   TABS_CLIENTE.forEach(([k]) => $(k).classList.toggle('hidden', k !== tab));
+  pintarAvisosCliente();
   if (tab !== 'c-inicio') { clearInterval(relojC); relojC = null; }
   clearInterval(relojExtraC); relojExtraC = null;
   if (tab === 'c-inicio') return cargarInicioC();
@@ -5878,23 +5978,59 @@ var avisosLuegoMem = {};
 function pintarRecordatorioAvisos() {
   pintarInstalar();   // una sola tarjeta: primero instalar, después los avisos
   const el = $('ruta-avisos'), uid = extraUid, a = estadoAvisos();
+  const ver = !!uid && !faltaInstalar() && (a === 'pedir' || a === 'bloqueado' || a === 'instalar') && !avisosPospuestos(uid);
+  el.hidden = !ver;
+  el.innerHTML = !ver ? '' : tarjetaAvisosHtml('Activa los avisos para enterarte de rutas y servicios extra',
+    a === 'pedir' ? 'activarAvisosExtra()' : 'verComoAvisos()', a === 'pedir' ? 'Activar avisos' : 'Ver cómo', 'posponerAvisos()');
+}
+// Partes comunes de la tarjeta de avisos (chofer y cliente)
+function avisosPospuestos(uid) {
   let hasta = avisosLuegoMem[uid] || 0;
   try { hasta = Math.max(hasta, Number(localStorage.getItem('fino_avisos_luego_' + uid)) || 0); } catch (e) {}
-  const ver = !!uid && !faltaInstalar() && (a === 'pedir' || a === 'bloqueado' || a === 'instalar') && Date.now() >= hasta;
-  el.hidden = !ver;
+  return Date.now() < hasta;
+}
+function guardarAvisosLuego(uid) {
+  const hasta = Date.now() + 86400000;
+  avisosLuegoMem[uid] = hasta;
+  try { localStorage.setItem('fino_avisos_luego_' + uid, String(hasta)); } catch (e) { /* sin almacenamiento: vale hasta recargar */ }
+}
+// accion y etiqueta: el botón principal (sin ellos solo queda «Ahora no»); debajo: los pasos, si van en la misma tarjeta
+function tarjetaAvisosHtml(texto, accion, etiqueta, ahoraNo, debajo = '') {
   const boton = 'min-h-[44px] sm:min-h-0 px-3 py-1.5 rounded-lg transition text-sm sm:text-xs';
-  el.innerHTML = !ver ? '' : `<div class="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2">
-      <span class="text-sm text-slate-200">Activa los avisos para enterarte de rutas y servicios extra</span>
+  return `<div class="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+      <span class="text-sm text-slate-200">${texto}</span>
       <span class="flex flex-wrap items-center gap-3">
-        <button type="button" onclick="${a === 'pedir' ? 'activarAvisosExtra()' : 'verComoAvisos()'}" class="${boton} bg-amber-600 hover:bg-amber-500 text-white">${a === 'pedir' ? 'Activar avisos' : 'Ver cómo'}</button>
-        <button type="button" onclick="posponerAvisos()" class="${boton} text-slate-300 underline">Ahora no</button></span></div>`;
+        ${accion ? `<button type="button" onclick="${accion}" class="${boton} bg-amber-600 hover:bg-amber-500 text-white">${etiqueta}</button>` : ''}
+        <button type="button" onclick="${ahoraNo}" class="${boton} text-slate-300 underline">Ahora no</button></span>${debajo ? `<div class="w-full">${debajo}</div>` : ''}</div>`;
 }
 function posponerAvisos() {
-  const hasta = Date.now() + 86400000;
-  avisosLuegoMem[extraUid] = hasta;
-  try { localStorage.setItem('fino_avisos_luego_' + extraUid, String(hasta)); } catch (e) { /* sin almacenamiento: vale hasta recargar */ }
+  guardarAvisosLuego(extraUid);
   pintarRecordatorioAvisos();
 }
+/* ---------- Cliente: tarjeta de avisos en su Inicio ---------- */
+var verPasosC = false;
+function pintarAvisosCliente() {
+  if (!usuarioActual || $('vista-cliente').classList.contains('hidden')) return;
+  const el = $('c-push');
+  let a = estadoAvisos();
+  if (a === 'activo') a = pushActivo ? 'nada' : 'pedir';   // permiso sin suscripción no llega a avisar
+  if (a !== 'instalar' && !pushSoportado()) a = 'nada';
+  const ver = pushRevisado && a !== 'nada' && !avisosPospuestos(usuarioActual);   // hasta revisar la suscripción no se sabe si ya está activo
+  el.hidden = !ver;
+  const firma = ver ? a + (verPasosC ? '-pasos' : '') : '';
+  if (el.dataset.firma !== firma) {   // no cerrar los pasos que se están leyendo
+    el.dataset.firma = firma;
+    const pasos = a === 'instalar' || (a === 'bloqueado' && verPasosC) ? ayudaAvisosHtml(a).replace('<details ', '<details open ') : '';
+    el.innerHTML = !ver ? '' : tarjetaAvisosHtml('Recibe un aviso cuando tu transporte salga y cuando llegue',
+      a === 'pedir' ? 'activarPush()' : a === 'bloqueado' && !verPasosC ? 'verPasosAvisosC()' : '',
+      a === 'pedir' ? 'Activar avisos' : 'Ver cómo', 'posponerAvisosC()', pasos);
+  }
+  // mientras la tarjeta esté a la vista, el botón de la cabecera sobra
+  if (pushRevisado) $('btn-avisos').classList.toggle('hidden', (ver && !$('c-inicio').classList.contains('hidden'))
+    || !pushSoportado() || pushActivo || Notification.permission === 'denied');
+}
+function verPasosAvisosC() { verPasosC = true; pintarAvisosCliente(); }
+function posponerAvisosC() { guardarAvisosLuego(usuarioActual); pintarAvisosCliente(); }
 function verComoAvisos() {
   pintarPermisoExtra();
   $('bloque-extras').classList.remove('hidden');
@@ -6494,6 +6630,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 
 /* ---------- Notificaciones push: llegan aunque la app esté cerrada ---------- */
 var pushActivo = false;   // var: se consulta desde funciones que pueden correr antes de llegar aquí
+var pushRevisado = false;   // ya se comprobó si este dispositivo está suscrito
 function pushSoportado() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
   && location.protocol === 'https:'; }
 function claveB64(b64) {
@@ -6515,12 +6652,17 @@ async function registrarSuscripcion(sub) {
 async function revisarPush() {
   const b = $('btn-avisos');
   pushActivo = false;
-  if (!usuarioActual || !pushSoportado()) { b.classList.add('hidden'); return; }
-  try {
-    const sub = Notification.permission === 'granted' ? await suscripcionActual() : null;
-    if (sub) { await registrarSuscripcion(sub); pushActivo = true; }
-  } catch (e) { console.warn('Avisos:', e); }
-  b.classList.toggle('hidden', pushActivo || Notification.permission === 'denied');
+  pushRevisado = false;
+  if (!usuarioActual || !pushSoportado()) b.classList.add('hidden');
+  else {
+    try {
+      const sub = Notification.permission === 'granted' ? await suscripcionActual() : null;
+      if (sub) { await registrarSuscripcion(sub); pushActivo = true; }
+    } catch (e) { console.warn('Avisos:', e); }
+    b.classList.toggle('hidden', pushActivo || Notification.permission === 'denied');
+  }
+  pushRevisado = true;
+  pintarAvisosCliente();
 }
 async function activarPush() {
   const b = $('btn-avisos');
@@ -6549,6 +6691,7 @@ async function activarPush() {
     alert('No se pudieron activar los avisos: ' + (e?.message || e));
   } finally {
     b.disabled = false;
+    pintarAvisosCliente();   // la tarjeta del cliente se quita, o pasa a «bloqueados»
   }
 }
 async function quitarPushDispositivo() {
