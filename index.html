@@ -808,7 +808,9 @@
         <p id="gps-estado" class="hidden text-sm rounded-lg px-3 py-2 border"></p>
         <p id="ruta-msg" class="hidden text-sm text-rose-300 bg-rose-500/10 border border-rose-500/30 rounded-lg px-3 py-2"></p>
         <p id="ruta-novedad" role="status" class="hidden text-sm text-amber-200 bg-amber-500/10 border border-amber-500/30 rounded-lg px-3 py-2"></p>
+        <div id="chofer-instalar" hidden></div>
         <div id="sec-chofer-ruta" class="sec-chofer space-y-6">
+        <div id="ruta-avisos" hidden></div>
         <div id="bloque-mi-ruta" class="space-y-4"></div>
         <details id="bloque-siguiente" class="hidden bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
           <summary id="sig-resumen" class="px-4 py-3 cursor-pointer flex flex-wrap items-center justify-between gap-2 font-semibold text-white"></summary>
@@ -817,6 +819,7 @@
         </div>
         <div id="sec-chofer-extras" class="sec-chofer hidden space-y-6">
         <section id="bloque-extras" class="hidden space-y-3" aria-label="Servicios extra solicitados">
+          <div id="extra-auto" role="status" hidden></div>
           <div id="extra-aviso" aria-live="polite"></div>
           <div id="extra-permiso"></div>
           <ul id="extra-lista" class="space-y-2"></ul>
@@ -1033,6 +1036,16 @@ const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&
 const escd = (v) => esc(v) || '-';
 const FMT_USD = new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' });
 const usd = (n) => '$' + FMT_USD.format(Number(n || 0));
+
+// Instalar la app: el aviso del navegador puede llegar antes de iniciar sesión, así que se guarda desde el principio
+var eventoInstalar = null, instaladaMem = false, instalarLuego = false;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  eventoInstalar = e;
+  marcarInstalada(false);   // si el navegador la vuelve a ofrecer, ya no está instalada
+  pintarRecordatorioAvisos();
+});
+window.addEventListener('appinstalled', () => { eventoInstalar = null; marcarInstalada(true); pintarRecordatorioAvisos(); });
 
 const hora = (h) => {
   if (!h) return '-';
@@ -5148,10 +5161,12 @@ async function idConductor() {
 
 let gpsPos = null, gpsRutaId = null;
 let gpsEjecs = [];          // rutas de hoy del chofer (la última lectura)
+let gpsSabido = false;      // ya se leyeron: se sabe si hay una ruta en curso
 let extraEnCurso = null;    // id del servicio extra que el chofer tiene en curso
 
 async function gestionarGPS(ejecs) {
-  if (ejecs) gpsEjecs = ejecs;
+  if (ejecs) { gpsEjecs = ejecs; gpsSabido = true; }
+  pintarRecordatorioAvisos();   // con un recorrido en curso no se sugiere instalar
   const activa = gpsEjecs.find(e => !e.finalizada_en);
   gpsRutaId = activa ? activa.ruta_id : null;
   // La ubicación solo se usa con una ruta o un servicio extra en curso: se enciende al iniciarlo y se apaga al finalizarlo
@@ -5513,7 +5528,7 @@ function elegirRutaChofer(id, primera) {
     <p class="text-xs text-slate-400">Salida ${hora(r.hora_inicio)} · ${saleDeHesperia(r.turno) ? 'Sale de Hesperia' : 'Destino: ' + escd(r.destino)} · ${esc(r.dias)}</p>`;
   const viajan = g.filter(p => !p.ausente);   // quienes avisaron que hoy no viajan se saltan
   const completa = enlaceRutaCompleta(viajan, r.destino, r.turno);
-  $('mr-maps').innerHTML = completa ? `<a href="${completa}" target="_blank" rel="noopener" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg transition">Abrir ruta completa en Maps</a>` : '';
+  $('mr-maps').innerHTML = completa ? `<a href="${completa}" target="_blank" rel="noopener" class="inline-flex items-center min-h-[44px] sm:min-h-0 mt-2 sm:mt-0 text-sm sm:text-xs bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg transition">Abrir ruta completa en Maps</a>` : '';
   $('mr-lista').innerHTML =
     (saleDeHesperia(r.turno) ? `<li class="px-4 py-3 flex items-center gap-3 bg-slate-950/40"><span class="mt-0.5 w-6 h-6 shrink-0 rounded-full bg-emerald-600 text-white text-xs flex items-center justify-center">H</span><div><p class="text-slate-100">Hesperia</p><p class="text-xs text-slate-400">Punto de salida</p></div></li>` : '')
     + g.map(p => p.ausente ? `<li class="px-4 py-3 flex items-center justify-between gap-3 bg-slate-950/40">
@@ -5527,7 +5542,7 @@ function elegirRutaChofer(id, primera) {
           <div><p class="text-slate-100">${esc(p.pasajero)}</p><p class="text-xs text-slate-400">${esc(p.direccion)} · ${esc(p.zona)}</p></div>
         </div>
         ${p.lat != null && p.lng != null
-          ? `<a href="${enlaceLlegar(p.lat, p.lng)}" target="_blank" rel="noopener" class="text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition whitespace-nowrap">Cómo llegar</a>`
+          ? `<a href="${enlaceLlegar(p.lat, p.lng)}" target="_blank" rel="noopener" class="inline-flex items-center shrink-0 min-h-[44px] sm:min-h-0 text-sm sm:text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition whitespace-nowrap">Cómo llegar</a>`
           : '<span class="text-xs text-amber-300 whitespace-nowrap">Sin punto</span>'}
       </li>`).join('')
     + (!saleDeHesperia(r.turno) && esHesperia(r.destino) ? `<li class="px-4 py-3 flex items-center justify-between gap-3 bg-slate-950/40">
@@ -5535,7 +5550,7 @@ function elegirRutaChofer(id, primera) {
           <span class="mt-0.5 w-6 h-6 shrink-0 rounded-full bg-emerald-600 text-white text-xs flex items-center justify-center">${viajan.length + 1}</span>
           <div><p class="text-slate-100">Hesperia</p><p class="text-xs text-slate-400">Parada final · Av. Salvador Feo La Cruz, Mañongo</p></div>
         </div>
-        <a href="${enlaceLlegar(HESPERIA.lat, HESPERIA.lng)}" target="_blank" rel="noopener" class="text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition whitespace-nowrap">Cómo llegar</a>
+        <a href="${enlaceLlegar(HESPERIA.lat, HESPERIA.lng)}" target="_blank" rel="noopener" class="inline-flex items-center shrink-0 min-h-[44px] sm:min-h-0 text-sm sm:text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition whitespace-nowrap">Cómo llegar</a>
       </li>` : '');
   pintarEstadoRutaChofer();
   // mapa: los puntos de la ruta elegida (la de la tarde sale de Hesperia)
@@ -5717,13 +5732,157 @@ function detenerExtras() {
   if (extraTimer) { clearInterval(extraTimer); extraTimer = null; }
   if (kmTimer) { clearInterval(kmTimer); kmTimer = null; }
   extraUid = null; extraPrimera = true; extraNuevos = new Set(); extraVistosMem = new Set();
-  extraEnCurso = null; gpsEjecs = []; extraPas = {}; extraMios = [];
+  extraEnCurso = null; gpsEjecs = []; gpsSabido = false; extraPas = {}; extraMios = [];
   chatNotifInit = false; chatNotifUltimo = 0;
   const b = $('bloque-extras');
   if (b) {
     b.classList.add('hidden'); $('extra-lista').innerHTML = ''; $('extra-aviso').innerHTML = ''; $('extra-permiso').innerHTML = ''; $('extra-error').classList.add('hidden');
     $('historial-extras').classList.add('hidden'); $('historial-extras-lista').innerHTML = '';
+    cerrarCierreAuto(); delete $('extra-permiso').dataset.firma;
+    $('ruta-avisos').hidden = true; $('ruta-avisos').innerHTML = '';
+    $('chofer-instalar').hidden = true; $('chofer-instalar').innerHTML = '';
   }
+}
+
+/* ---------- El servicio extra se finaliza solo al cumplir 1 hora (lo hace la base) ---------- */
+function textoCierre(iniciadoEn, ahora = Date.now()) {
+  const fin = Date.parse(iniciadoEn) + 3600000, min = Math.ceil((fin - ahora) / 60000);
+  if (min <= 0) return { texto: 'Finalizando…', urgente: true };
+  return { texto: 'Se finaliza solo a las ' + horaLocal(new Date(fin).toISOString()) + ' · quedan ' + min + ' min', urgente: min <= 10 };
+}
+const claseCierre = (c) => 'w-full text-sm ' + (c.urgente ? 'text-amber-300' : 'text-slate-300');
+// sin recargar la lista, y sin región en vivo: no se lee en voz alta cada minuto
+function pintarCierres() {
+  document.querySelectorAll('[data-cierre]').forEach(el => {
+    const c = textoCierre(el.dataset.cierre);
+    el.textContent = c.texto; el.className = claseCierre(c);
+  });
+}
+// El servicio en curso se recuerda por chofer: la app suele estar cerrada cuando se cumple la hora
+var cursoMem = {};
+function leerCurso(uid) {
+  if (uid in cursoMem) return cursoMem[uid];
+  try { return JSON.parse(localStorage.getItem('fino_extra_curso_' + uid)); } catch (e) { return null; }
+}
+function guardarCurso(uid, v) {
+  cursoMem[uid] = v;
+  try {
+    if (v) localStorage.setItem('fino_extra_curso_' + uid, JSON.stringify(v)); else localStorage.removeItem('fino_extra_curso_' + uid);
+  } catch (e) { /* sin almacenamiento: queda en memoria */ }
+}
+function revisarCierreAuto(uid, filas, enCurso) {
+  const previo = leerCurso(uid);
+  if (enCurso) return guardarCurso(uid, { id: enCurso.id, ini: enCurso.servicio_iniciado_en });
+  if (!previo) return;
+  const s = filas.find(x => x.id === previo.id);
+  const fin = s ? Date.parse(s.servicio_finalizado_en) : Date.now();   // puede haber salido ya de la lista
+  guardarCurso(uid, null);
+  // solo si duró la hora completa (con medio minuto de margen): antes de eso lo finalizó una persona
+  if (!(fin - Date.parse(previo.ini) >= 3570000)) return;
+  const el = $('extra-auto');
+  el.innerHTML = '<div class="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2"><span class="text-sm text-amber-300">Tu servicio se finalizó solo al cumplir 1 hora.</span><button type="button" onclick="cerrarCierreAuto()" class="min-h-[44px] sm:min-h-0 text-sm sm:text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition">Cerrar</button></div>';
+  el.hidden = false;
+  pintarHistorialExtras();
+}
+function cerrarCierreAuto() { $('extra-auto').hidden = true; $('extra-auto').innerHTML = ''; }
+
+/* ---------- Sugerir instalar la app (solo choferes, en teléfono o tableta) ---------- */
+const esIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const esMovil = () => esIOS() || /Android|Mobi/.test(navigator.userAgent);
+const abiertaComoApp = () => navigator.standalone === true || !!window.matchMedia?.('(display-mode: standalone)').matches;
+function marcarInstalada(si) {
+  instaladaMem = si;
+  try { if (si) localStorage.setItem('fino_instalada', '1'); else localStorage.removeItem('fino_instalada'); } catch (e) { /* queda en memoria */ }
+}
+function estaInstalada() {
+  if (abiertaComoApp()) { if (!instaladaMem) marcarInstalada(true); return true; }
+  try { if (localStorage.getItem('fino_instalada') === '1') return true; } catch (e) {}
+  return instaladaMem;
+}
+const faltaInstalar = () => esMovil() && !estaInstalada();
+function recorridoEnCurso() {
+  const c = leerCurso(extraUid);   // servicio extra en curso antes de que cargue la lista
+  return gpsEjecs.some(e => !e.finalizada_en) || !!extraEnCurso || (!!c && Date.now() - Date.parse(c.ini) < 3600000);
+}
+function pintarInstalar() {
+  const el = $('chofer-instalar');
+  const ver = !!extraUid && gpsSabido && faltaInstalar() && !instalarLuego && !recorridoEnCurso();
+  el.hidden = !ver;
+  if (!ver) { el.innerHTML = ''; return; }
+  const ua = navigator.userAgent, ios = esIOS();
+  const interno = /FBAN|FBAV|Instagram|WhatsApp|Line\/|; wv\)/.test(ua) || (ios && !/Safari\//.test(ua));
+  const boton = 'min-h-[44px] sm:min-h-0 px-3 py-1.5 rounded-lg transition text-sm';
+  const pasos = eventoInstalar ? ''
+    : interno ? 'Para instalarla, abre este enlace en Safari o Chrome.'
+    : ios ? 'Toca Compartir, luego «Agregar a pantalla de inicio» y abre el panel desde ese icono.'
+    : 'Toca el menú ⋮ y elige «Instalar aplicación» o «Agregar a pantalla de inicio».';
+  el.innerHTML = `<div class="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 space-y-2">
+      <div><p class="font-semibold text-white">Instala la app de Fino en tu teléfono</p><p class="text-sm text-slate-400">Entras con un toque y te llegan los avisos.</p></div>
+      ${pasos ? `<p class="text-sm text-slate-200">${pasos}</p>` : ''}
+      <div class="flex flex-wrap items-center gap-3">${eventoInstalar ? `<button type="button" onclick="instalarApp()" class="${boton} bg-blue-600 hover:bg-blue-500 text-white">Instalar</button>` : ''}
+        <button type="button" onclick="instalarLuego = true; pintarRecordatorioAvisos()" class="${boton} text-slate-300 underline">Ahora no</button></div></div>`;
+}
+async function instalarApp() {
+  const ev = eventoInstalar;
+  if (!ev) return;
+  eventoInstalar = null;   // el diálogo del navegador solo se puede abrir una vez
+  try {
+    ev.prompt();
+    if ((await ev.userChoice)?.outcome === 'accepted') instalarLuego = true;
+  } catch (e) { console.warn('Instalar:', e); }
+  pintarRecordatorioAvisos();
+}
+
+/* ---------- Ayuda para activar los avisos ---------- */
+// 'activo', 'pedir', 'bloqueado', 'instalar' (iPhone sin la app en la pantalla de inicio) o 'nada'
+function estadoAvisos() {
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const instalada = navigator.standalone === true || !!window.matchMedia?.('(display-mode: standalone)').matches;
+  if (ios && !instalada && !('Notification' in window && 'PushManager' in window)) return 'instalar';
+  if (!('Notification' in window)) return 'nada';
+  return Notification.permission === 'granted' ? 'activo' : Notification.permission === 'denied' ? 'bloqueado' : 'pedir';
+}
+function ayudaAvisosHtml(estadoA) {
+  const ua = navigator.userAgent;
+  if (estadoA === 'instalar') return '<p class="text-sm text-slate-200">Para recibir avisos en iPhone, primero toca Compartir, luego «Agregar a pantalla de inicio» y abre el panel desde ese icono.</p>';
+  const pasos = /Android/.test(ua)
+    ? ['En Chrome: toca el icono a la izquierda de la dirección, Permisos, Notificaciones, Permitir, y recarga la página.',
+      'Si usas la app instalada: mantén pulsado el icono de Fino, Información de la app, Notificaciones, y actívalas.']
+    : /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+      ? ['Abre Ajustes, Notificaciones, Fino, y permite las notificaciones.']
+      : ['Toca el candado junto a la dirección, Notificaciones, Permitir.'];
+  return '<p class="text-sm text-amber-300">Los avisos están bloqueados en este ' + (/Android|iPhone|iPad|iPod|Mobi/.test(ua) ? 'teléfono' : 'equipo') + '</p>'
+    + '<details class="text-sm text-slate-200"><summary class="cursor-pointer py-2">Cómo activarlos</summary><ul class="list-disc pl-5 space-y-1">'
+    + pasos.map(p => '<li>' + p + '</li>').join('') + '</ul></details>';
+}
+var avisosLuegoMem = {};
+// Recordatorio arriba de «Mi ruta y mapa» mientras no estén activos; «Ahora no» lo oculta un día
+function pintarRecordatorioAvisos() {
+  pintarInstalar();   // una sola tarjeta: primero instalar, después los avisos
+  const el = $('ruta-avisos'), uid = extraUid, a = estadoAvisos();
+  let hasta = avisosLuegoMem[uid] || 0;
+  try { hasta = Math.max(hasta, Number(localStorage.getItem('fino_avisos_luego_' + uid)) || 0); } catch (e) {}
+  const ver = !!uid && !faltaInstalar() && (a === 'pedir' || a === 'bloqueado' || a === 'instalar') && Date.now() >= hasta;
+  el.hidden = !ver;
+  const boton = 'min-h-[44px] sm:min-h-0 px-3 py-1.5 rounded-lg transition text-sm sm:text-xs';
+  el.innerHTML = !ver ? '' : `<div class="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+      <span class="text-sm text-slate-200">Activa los avisos para enterarte de rutas y servicios extra</span>
+      <span class="flex flex-wrap items-center gap-3">
+        <button type="button" onclick="${a === 'pedir' ? 'activarAvisosExtra()' : 'verComoAvisos()'}" class="${boton} bg-amber-600 hover:bg-amber-500 text-white">${a === 'pedir' ? 'Activar avisos' : 'Ver cómo'}</button>
+        <button type="button" onclick="posponerAvisos()" class="${boton} text-slate-300 underline">Ahora no</button></span></div>`;
+}
+function posponerAvisos() {
+  const hasta = Date.now() + 86400000;
+  avisosLuegoMem[extraUid] = hasta;
+  try { localStorage.setItem('fino_avisos_luego_' + extraUid, String(hasta)); } catch (e) { /* sin almacenamiento: vale hasta recargar */ }
+  pintarRecordatorioAvisos();
+}
+function verComoAvisos() {
+  pintarPermisoExtra();
+  $('bloque-extras').classList.remove('hidden');
+  mostrarChofer('extras');
+  const d = $('extra-permiso').querySelector('details');
+  if (d) d.open = true;
 }
 var extraPas = {};   // pasajeros de cada servicio extra, por solicitud
 var extraMios = [];  // servicios que este chofer tiene aceptados
@@ -5741,7 +5900,7 @@ function pasajerosExtraHtml(paradas, mio, terminado) {
   if (!mio) return `<ul class="text-sm text-slate-200">${paradas.map(p => `<li>${esc(p.nombre)}${p.zona ? ' <span class="text-xs text-slate-400">· ' + esc(p.zona) + '</span>' : ''}</li>`).join('')}</ul>`;
   const mapa = terminado ? null : enlaceParadasExtra(paradas);
   return `<ol class="list-decimal pl-5 text-sm text-slate-200 space-y-1">${paradas.map(p => `<li>${esc(p.nombre)}<span class="block text-xs text-slate-400">${esc([p.direccion, p.zona].filter(Boolean).join(' · '))}</span></li>`).join('')}</ol>`
-    + (mapa ? `<a href="${esc(mapa)}" target="_blank" rel="noopener" class="inline-flex items-center min-h-[44px] text-sm bg-slate-700 hover:bg-slate-600 text-white px-4 rounded-lg transition">Abrir ruta en Google Maps</a>` : '');
+    + (mapa ? `<a href="${esc(mapa)}" target="_blank" rel="noopener" class="inline-flex items-center min-h-[44px] mt-2 text-sm bg-slate-700 hover:bg-slate-600 text-white px-4 rounded-lg transition">Abrir ruta en Google Maps</a>` : '');
 }
 const tarjetaExtraVacia = (titulo, texto = '') => `<li class="bg-slate-900 border border-slate-800 rounded-xl p-3 space-y-1"><p class="font-semibold text-white">${titulo}</p>${texto ? `<p class="text-sm text-slate-400">${texto}</p>` : ''}</li>`;
 var kmTimer = null;
@@ -5749,7 +5908,8 @@ function iniciarExtras(uid) {
   if (extraUid !== uid) detenerExtras();
   extraUid = uid;
   if (!extraTimer) extraTimer = setInterval(() => { if (extraVisible()) cargarExtras(); }, 60000);
-  if (!kmTimer) kmTimer = setInterval(() => { if (extraEnCurso && extraVisible()) cargarExtras(); }, 15000);   // km al día mientras hay un servicio en curso
+  if (!kmTimer) kmTimer = setInterval(() => { if (extraEnCurso && extraVisible()) { pintarCierres(); cargarExtras(); } }, 15000);   // km y cuenta atrás al día mientras hay un servicio en curso
+  pintarRecordatorioAvisos();
   if (!extraListener) {
     extraListener = true;
     document.addEventListener('visibilitychange', () => { if (extraVisible()) cargarExtras(); });
@@ -5777,14 +5937,17 @@ async function servicioExtraIniciarFinalizar(btn, iniciar) {
   const id = btn.dataset.iniciarExtra || btn.dataset.finalizarExtra;
   if (extraOcupado) return;
   if (!confirm(iniciar
-    ? '¿Iniciar el servicio? Se encenderá tu ubicación en vivo hasta que lo finalices.'
+    ? '¿Iniciar el servicio? Se encenderá tu ubicación en vivo. Se finaliza solo al cumplir 1 hora.'
     : '¿Finalizar el servicio? Se guardará la hora de llegada y se apagará tu ubicación.')) return;
   btn.disabled = true;
   extraOcupado = true;
   let error;
   try { ({ error } = await db.rpc(iniciar ? 'iniciar_servicio_extra' : 'finalizar_servicio_extra', { p_id: id })); }
   finally { extraOcupado = false; }
+  // ya lo había cerrado la base: se recarga en vez de dejar el botón atascado
+  if (error && !iniciar && /no está en curso/i.test(error.message)) return recargarExtrasConAviso('');
   if (error) { alert(error.message); btn.disabled = false; return; }
+  if (!iniciar) guardarCurso(extraUid, null);   // lo finalizó él: sin aviso de cierre automático
   extraEnCurso = iniciar ? id : null;
   await gestionarGPS();
   if (!iniciar) pintarHistorialExtras();   // el servicio finalizado entra a su historial
@@ -5845,12 +6008,15 @@ function activarAvisosExtra() {
 /* botón para activar los avisos; con la lista vacía («vacia») explica además para qué sirven */
 function pintarPermisoExtra(vacia) {
   const el = $('extra-permiso');
-  if (!('Notification' in window)) { el.innerHTML = ''; return; }
-  const p = Notification.permission;
-  if (p === 'granted') { el.innerHTML = ''; return; }
-  const boton = p === 'denied'
-    ? '<span class="text-xs text-slate-400">Los avisos están bloqueados en este navegador</span>'
-    : '<button type="button" onclick="activarAvisosExtra()" class="text-xs bg-amber-600 hover:bg-amber-500 text-white px-3 py-1.5 rounded-lg transition">Activar avisos en este dispositivo</button>';
+  pintarRecordatorioAvisos();
+  let a = estadoAvisos();
+  if (a === 'instalar' && !$('chofer-instalar').hidden) a = 'nada';   // ya lo explica la tarjeta de instalar
+  const firma = a + (a === 'pedir' && vacia ? '-vacia' : '');   // solo ese caso cambia con la lista vacía
+  if (el.dataset.firma === firma) return;   // no cerrar los pasos que se están leyendo
+  el.dataset.firma = firma;
+  if (a === 'activo' || a === 'nada') { el.innerHTML = ''; return; }
+  if (a !== 'pedir') { el.innerHTML = `<div class="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2">${ayudaAvisosHtml(a)}</div>`; return; }
+  const boton = '<button type="button" onclick="activarAvisosExtra()" class="min-h-[44px] sm:min-h-0 text-sm sm:text-xs bg-amber-600 hover:bg-amber-500 text-white px-3 py-1.5 rounded-lg transition">Activar avisos en este dispositivo</button>';
   el.innerHTML = vacia
     ? `<div class="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2"><span class="text-xs text-slate-400">Te avisaremos cuando una empresa pida un servicio extra</span>${boton}</div>`
     : `<div>${boton}</div>`;
@@ -5925,7 +6091,10 @@ async function cargarExtras() {
 
     // Servicio extra en curso: mantiene la ubicación encendida (o la apaga si ya terminó)
     const enCurso = filas.find(s => s.aceptada_por_mi && s.servicio_iniciado_en && !s.servicio_finalizado_en);
+    const terminado = !!extraEnCurso && !enCurso;
+    revisarCierreAuto(uid, filas, enCurso);
     if ((enCurso?.id || null) !== extraEnCurso) { extraEnCurso = enCurso?.id || null; gestionarGPS(); }
+    if (terminado) pintarHistorialExtras();
     // si cancelaron uno suyo, se cierra su chat
     const mios = filas.filter(s => s.aceptada_por_mi).map(s => s.id);
     if (chatId && extraMios.includes(chatId) && !mios.includes(chatId)) chatCerrar();
@@ -5951,7 +6120,7 @@ async function cargarExtras() {
           ? `<button type="button" data-iniciar-extra="${esc(s.id)}" class="text-sm bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white px-4 py-1.5 rounded-lg transition">Iniciar servicio</button><button type="button" data-soltar-extra="${esc(s.id)}" data-empresa="${esc(s.empresa || '')}" data-hora="${esc(s.hora || '')}" class="ml-auto min-h-[44px] sm:min-h-0 px-2 text-xs text-rose-300 hover:text-rose-200 underline">No puedo hacerlo</button>`
         : !s.servicio_finalizado_en
           ? `<span class="text-sm text-emerald-300">En curso desde las ${esc(horaLocal(s.servicio_iniciado_en))}</span>
-             <button type="button" data-finalizar-extra="${esc(s.id)}" class="text-sm bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white px-4 py-1.5 rounded-lg transition">Finalizar servicio</button>`
+             <button type="button" data-finalizar-extra="${esc(s.id)}" class="text-sm bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white px-4 py-1.5 rounded-lg transition">Finalizar servicio</button><span data-cierre="${esc(s.servicio_iniciado_en)}" class="${claseCierre(textoCierre(s.servicio_iniciado_en))}">${esc(textoCierre(s.servicio_iniciado_en).texto)}</span>`
           : `<span class="text-sm text-slate-300">Finalizado: salió a las ${esc(horaLocal(s.servicio_iniciado_en))} y terminó a las ${esc(horaLocal(s.servicio_finalizado_en))}</span>`;
       const kmTxt = s.km_recorridos != null ? Number(s.km_recorridos).toFixed(1) + ' km' : '';
       const miPago = s.aceptada_por_mi && s.mi_pago_usd != null
@@ -6342,6 +6511,7 @@ async function activarPush() {
     await registrarSuscripcion(sub);
     pushActivo = true;
     b.classList.add('hidden');
+    if (extraUid) pintarPermisoExtra();
     reg.showNotification('Avisos activados', { body: 'Te avisaremos aunque la app esté cerrada.', icon: 'app/icono-192.png', tag: 'avisos-ok' });
   } catch (e) {
     console.error(e);
