@@ -321,6 +321,7 @@
     .chip-f { font-size:.8rem; padding:.3rem .7rem; border-radius:9999px; border:1px solid var(--linea-fuerte); background:#fff; color:var(--tinta-3); font-weight:600; }
     .chip-f.on { background:var(--verde-osc); border-color:var(--verde-osc); color:#fff; }
     main { padding-top: 1rem !important; }
+    #viajes-body td:nth-child(3) { white-space:normal !important; min-width:9rem; }   /* la ruta larga baja de línea en vez de ensanchar la tabla */
     /* En el celular las tablas de las secciones se ven como tarjetas, sin desplazarse de lado */
     @media (max-width: 480px) {
       header h1 { font-size: 1.05rem !important; }
@@ -354,6 +355,9 @@
       .fichas-emp td[data-label]:first-child::before { content:none; }
       .fichas-emp td > .rounded-full { align-self:flex-start; }
       .fichas-emp td.ancho { grid-column:1 / -1; }
+      #viajes-body td[data-label=""] { grid-column:1 / -1; flex-direction:row; justify-content:flex-end; border-top:1px solid var(--linea); margin-top:.25rem; }
+      #viajes-body td[data-label=""]::before { content:none; }
+      #viajes-body td:nth-child(3) { min-width:0; }
       .fichas-emp td[data-label]:empty { display:none; }
       .fichas-emp td[colspan] { display:block; }   /* campos sin dato (RIF, teléfono...) no ocupan espacio */
       #tabla-cuerpo td.acciones { grid-column:1 / -1; flex-direction:row; justify-content:flex-end; border-top:1px solid var(--linea); margin-top:.25rem; padding-top:.4rem !important; }
@@ -648,8 +652,8 @@
               <h3 class="font-semibold text-white">Últimos viajes / servicios</h3>
               <button onclick="cargarViajes()" class="text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition">Actualizar</button>
             </div>
-            <div class="overflow-x-auto">
-              <table class="w-full text-sm text-left">
+            <div class="overflow-x-auto px-3 sm:px-0">
+              <table class="w-full text-sm text-left fichas-emp">
                 <thead id="viajes-head" class="bg-slate-800/60 text-slate-300 text-xs"></thead>
                 <tbody id="viajes-body" class="divide-y divide-slate-800"></tbody>
               </table>
@@ -1478,6 +1482,7 @@ async function salir() {
   await detenerGPS(true);
   salirEnVivo();
   salirCliente();
+  extraAdminLimpiar();
   vsLimpiar();
   fzLimpiar();
   pgLimpiar();
@@ -3595,7 +3600,7 @@ function cancelarEdicionPuntos() {
 async function cargarExtrasSemana() {
   const desde = inicioSemana();
   const [{ data, error }, choferes] = await Promise.all([db.from('solicitudes')
-    .select('id, tipo, fecha, hora, origen, destino, num_pasajeros, pasajeros_nombres, estado, respuesta, soltada_en, soltada_chofer, creado_en, aceptada_por, asignada_en, aceptada_chofer, aceptada_placa, servicio_iniciado_en, servicio_finalizado_en, km_recorridos, viaje_id, empresas(nombre), viajes(monto_cobro_usd, monto_pago_conductor_usd)')
+    .select('id, tipo, fecha, hora, origen, destino, num_pasajeros, pasajeros_nombres, estado, respuesta, soltada_en, soltada_chofer, creado_en, aceptada_por, asignada_en, aceptada_chofer, aceptada_placa, servicio_iniciado_en, servicio_finalizado_en, km_recorridos, viaje_id, empresas(nombre), viajes(monto_cobro_usd, monto_pago_conductor_usd), extras_externos(pago_usd)')
     .eq('tipo', 'servicio_extra').or('fecha.gte.' + desde + ',creado_en.gte.' + desde + 'T00:00:00')
     .order('fecha', { ascending: false, nullsFirst: false }).order('creado_en', { ascending: false }).limit(200), choferesExtra()]);
   const ul = $('vx-lista');
@@ -4628,13 +4633,15 @@ function planEscribirOtra(campo, valor) { if (plan.otra) plan.otra[campo] = valo
 function planOtraCerrar() { plan.otra = null; plan.msg = ''; planPintar(); }
 // se registra desde 60 días atrás; pasada 1 hora, el gasto queda anotado al momento
 const planPuedeOtra = (v) => plan.esAdmin && !!v.id && !v.iniciado_en && !v.finalizado_en && v.fecha >= planSumar(hoy(), -60);
-const planHaceRato = (v) => Date.now() - Date.parse(v.fecha + 'T' + (v.hora || '00:00') + ':00-04:00') > 36e5;
+const planHaceRato = (v) => Date.now() - Date.parse(v.fecha + 'T' + String(v.hora || '00:00').slice(0, 5) + ':00-04:00') > 36e5;
+// Qué falta para guardar a alguien de fuera ('' = nada)
+const planMalOtra = (nombre, pago) => !nombre ? 'Escribe el nombre de quien lo hace.'
+  : pago === null || Number.isNaN(pago) || pago > 1000 ? 'Escribe cuánto le pagas, de 0 a 1000, como 7 o 7,50.' : '';
 function planGuardarOtra() {
   const v = plan.viajes.find(x => x.id === plan.otra?.id);
   if (!v) return;
   const nombre = plan.otra.nombre.trim(), pago = planMonto(plan.otra.pago);
-  const mal = !nombre ? 'Escribe el nombre de quien lo hace.'
-    : pago === null || Number.isNaN(pago) || pago > 1000 ? 'Escribe cuánto le pagas, de 0 a 1000, como 7 o 7,50.' : '';
+  const mal = planMalOtra(nombre, pago);
   if (mal) { planAvisar(mal, false, v.id); return planPintar(); }
   if (planHaceRato(v) && !confirm('El gasto se registra ya y este cambio no se deshace desde aquí. ¿Guardar?')) return;
   return planRpcChofer('admin_extra_otra_persona', { p_id: v.id, p_nombre: nombre, p_pago: pago }, (t) => { plan.otra = null; return t || 'Guardado.'; }, v.id);
@@ -5539,9 +5546,9 @@ function aceptacionExtraHtml(s, conEmpresa) {
     return `<div class="rounded-lg border ${OK} px-3 py-2 text-sm">Chofer asignado: <span class="font-semibold">${esc(s.aceptada_chofer)}</span>`
       + `${s.aceptada_placa ? ' · Placa ' + esc(s.aceptada_placa) : ''}`
       + `${s.aceptada_telefono ? ' · <a href="tel:' + esc(tel) + '" class="underline">' + esc(s.aceptada_telefono) + '</a>' : ''}`
-      + ` · aceptado ${esc(horaLocal(s.aceptada_en))}</div>` + progresoServicioHtml(s)
-      + (s.servicio_iniciado_en && !s.servicio_finalizado_en
-        ? `<div class="pt-1"><button type="button" onclick="verServicioEnMapaC('${esc(s.id)}')" class="text-sm bg-amber-600 hover:bg-amber-500 text-white px-3 py-1.5 rounded-lg transition">Ver ubicación en vivo</button></div>` : '')
+      + `${s.aceptada_en ? ' · aceptado ' + esc(horaLocal(s.aceptada_en)) : ''}</div>` + progresoServicioHtml(s)
+      + (s.servicio_iniciado_en && !s.servicio_finalizado_en && !extraDeFuera(s)   // de alguien de fuera no hay ubicación
+        ?`<div class="pt-1"><button type="button" onclick="verServicioEnMapaC('${esc(s.id)}')" class="text-sm bg-amber-600 hover:bg-amber-500 text-white px-3 py-1.5 rounded-lg transition">Ver ubicación en vivo</button></div>` : '')
       + (extraDeFuera(s) ? '' : `<div class="pt-1">${chatBotonHtml(s.id, 'Chat con el chofer', 'Servicio extra · ' + (s.aceptada_chofer || '') + ' · ' + fechaC(s.fecha))}</div>`);
   }
   return (s.estado === 'Pendiente' || s.estado === 'Aprobada')
@@ -5731,7 +5738,7 @@ async function cancelarExtraC(id, boton) {
   const s = solExtraC[id];
   if (!s || cancelandoExtraC || enviandoExtraC) return;
   if (!confirm('¿Cancelar este servicio del ' + fechaC(s.fecha) + (s.hora ? ' a las ' + hora(s.hora) : '') + '?'
-    + (s.aceptada_chofer ? ' Se le avisará a ' + s.aceptada_chofer + '.' : ''))) return;
+    + (s.aceptada_chofer && !extraDeFuera(s) ? ' Se le avisará a ' + s.aceptada_chofer + '.' : ''))) return;
   cancelandoExtraC = true; boton.disabled = true;
   try {
     const { error } = await db.rpc('cliente_cancelar_extra', { p_id: id });
@@ -6017,7 +6024,7 @@ async function pintarRutasDeAvisos() {
 async function cargarSolicitudes() {
   $('sol-filtros').innerHTML = [['Pendiente', 'Pendientes'], ['todas', 'Todas']].map(([k, t]) =>
     `<button type="button" aria-pressed="${solFiltro === k}" onclick="solFiltro='${k}'; cargarSolicitudes()" class="chip-ruta text-sm px-3 py-1 rounded-full border ${solFiltro === k ? 'chip-on' : ''}">${t}</button>`).join('');
-  let q = db.from('solicitudes').select('*, empresas(nombre)').order('creado_en', { ascending: false }).limit(100);
+  let q = db.from('solicitudes').select('*, empresas(nombre), extras_externos(pago_usd)').order('creado_en', { ascending: false }).limit(100);
   if (solFiltro === 'Pendiente') q = q.eq('estado', 'Pendiente');
   const [{ data, error }, emps, cls, tars, choferes] = await Promise.all([
     q, db.from('empresas').select('id, nombre').eq('activa', true).order('nombre'),
@@ -6062,55 +6069,150 @@ async function choferesExtra() {
   } catch (e) { return null; }
 }
 
+const otraExtra = {};   // formulario «otra persona» abierto y lo escrito, por «lista-solicitud»
+function extraAdminLimpiar() {
+  [eleccionExtra, avisoAsignar, datosAsignar, otraExtra].forEach(o => Object.keys(o).forEach(k => delete o[k]));
+  asignandoExtra = false;
+}
+// Lo que se le paga a alguien de fuera (solo lo lee el administrador): viene como objeto, lista o null
+const pagoDeFuera = (s) => (Array.isArray(s.extras_externos) ? s.extras_externos[0] : s.extras_externos)?.pago_usd ?? null;
+const extraSinCerrar = (s) => s.tipo === 'servicio_extra' && s.estado !== 'Rechazada' && s.respuesta !== CANCELADA_C && !s.servicio_iniciado_en && !s.servicio_finalizado_en;
+// Ya pasó la fecha y nadie lo inició: hasta 60 días atrás se puede anotar que lo hizo otra persona
+const extraPasado = (s) => extraSinCerrar(s) && !!s.fecha && s.fecha < hoy() && s.fecha >= planSumar(hoy(), -60);
+
 // «donde»: sol (Solicitudes), sx (Extras) o sem (semana); así no se repiten los ids
 function controlChoferHtml(s, donde, choferes) {
-  if (!choferes || !puedeCambiarExtraC(s)) return '';
-  if (extraDeFuera(s)) return '<p class="w-full text-sm text-slate-400 pt-1">Lo hace otra persona. Se cambia en Planificación.</p>';
-  const key = donde + '-' + s.id;
-  const actual = !s.aceptada_chofer ? null
+  const libre = puedeCambiarExtraC(s) && !s.servicio_finalizado_en;
+  if (!choferes || !(libre || extraPasado(s))) return '';
+  const key = donde + '-' + s.id, fuera = extraDeFuera(s);
+  const actual = !s.aceptada_chofer || fuera ? null
     : choferes.find(c => c.id === s.aceptada_por || c.perfil_id === s.aceptada_por) || choferes.find(c => c.nombre === s.aceptada_chofer)
       || { id: s.aceptada_por || 'actual', nombre: s.aceptada_chofer };
   const lista = actual && !choferes.includes(actual) ? [actual, ...choferes] : choferes;
-  const antes = actual ? actual.id : '';
-  const elegido = lista.some(c => c.id === eleccionExtra[key]) || eleccionExtra[key] === '' ? eleccionExtra[key] : antes;
-  datosAsignar[key] = { id: s.id, donde, antes, nombreAntes: actual?.nombre || '', lista };
+  const antes = fuera ? 'otra' : actual ? actual.id : '';
+  datosAsignar[key] = { id: s.id, donde, antes, nombreAntes: fuera ? s.aceptada_chofer : actual?.nombre || '', lista, libre, fuera,
+    pago: pagoDeFuera(s), fecha: s.fecha, hora: s.hora };
+  const elegido = otraExtra[key] ? 'otra' : ['', 'otra'].includes(eleccionExtra[key]) || lista.some(c => c.id === eleccionExtra[key]) ? eleccionExtra[key] : antes;
   const aviso = avisoAsignar[key] && Date.now() - avisoAsignar[key].t < 60000 ? avisoAsignar[key] : null;
-  return `<div class="w-full flex flex-wrap items-center gap-2 pt-1">
-    <label class="text-xs text-slate-400" for="chof-${esc(key)}">Chofer</label>
+  const opcion = (id, nombre) => `<option value="${esc(id)}" ${id === elegido ? 'selected' : ''}>${esc(nombre)}</option>`;
+  const selector = !libre ? '' : `<label class="text-xs text-slate-400" for="chof-${esc(key)}">Chofer</label>
     <select id="chof-${esc(key)}" onchange="elegirChoferExtra('${esc(key)}')" class="flex-1 min-w-[10rem] sm:flex-none min-h-[44px] sm:min-h-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-base sm:text-sm">
-      <option value="">Sin chofer</option>${lista.map(c => `<option value="${esc(c.id)}" ${c.id === elegido ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}</select>
-    <button type="button" id="chof-btn-${esc(key)}" onclick="asignarExtra('${esc(key)}')" ${elegido === antes ? 'disabled' : ''} class="min-h-[44px] sm:min-h-0 text-sm bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white px-4 py-1.5 rounded-lg transition">${actual ? 'Cambiar chofer' : 'Asignar'}</button>
-    <p id="chof-msg-${esc(key)}" role="status" class="w-full text-sm ${aviso?.bien ? 'text-emerald-300' : 'text-rose-300'}">${aviso ? esc(aviso.texto) : ''}</p></div>`;
+      <option value="">Sin chofer</option>${lista.map(c => opcion(c.id, c.nombre)).join('')}${opcion('otra', 'Otra persona (de fuera)')}</select>
+    <button type="button" id="chof-btn-${esc(key)}" onclick="asignarExtra('${esc(key)}')" ${elegido === antes ? 'disabled' : ''} ${elegido === 'otra' ? 'hidden' : ''} class="min-h-[44px] sm:min-h-0 text-sm bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white px-4 py-1.5 rounded-lg transition">${actual || fuera ? 'Cambiar chofer' : 'Asignar'}</button>`;
+  return `<div class="w-full min-w-0 flex flex-wrap items-center gap-2 pt-1">${selector}
+    <div id="otra-${esc(key)}" class="w-full min-w-0 empty:hidden">${otraExtraHtml(key)}</div>
+    <p id="chof-msg-${esc(key)}" role="status" class="w-full text-base sm:text-sm break-words ${aviso?.bien ? 'text-emerald-300' : 'text-rose-300'}">${aviso ? esc(aviso.texto) : ''}</p></div>`;
+}
+
+// El formulario abierto; si no, lo que ya lleva alguien de fuera o el botón para anotarlo en un servicio pasado
+function otraExtraHtml(key) {
+  const d = datosAsignar[key], v = otraExtra[key], k = esc(key);
+  const boton = (clase, accion, texto, id = '') => `<button type="button" ${id ? `id="${id}" ` : ''}class="${clase}" onclick="${accion}">${texto}</button>`;
+  if (v) {
+    const campo = (c, texto, extra) => `<label class="block text-base sm:text-sm text-slate-300">${texto}<input id="otra-${c}-${k}" type="text" ${extra} autocomplete="off" value="${esc(v[c])}" oninput="otraEscribir('${k}', '${c}', this.value)" class="${FZ_CAMPO}"></label>`;
+    return `<div class="rounded-lg border border-slate-800 p-3 space-y-2">${campo('nombre', 'Nombre de quien lo hace', 'maxlength="80"')}${campo('pago', 'Cuánto le pagas ($ a tasa BCV)', 'inputmode="decimal"')}
+      <p class="text-base sm:text-sm text-slate-400">Ese pago va a Gastos operativos, no a un chofer. La empresa ve el nombre, no el pago.</p>
+      <div class="flex flex-wrap gap-2">${boton(FZ_AZUL, `otraGuardar('${k}')`, 'Guardar', 'otra-guardar-' + k)}${boton(FZ_GRIS, `otraCerrar('${k}')`, 'Cancelar')}</div></div>`;
+  }
+  if (d.fuera) return `<div class="flex flex-wrap items-center gap-2"><p class="w-full text-base sm:text-sm text-slate-300 break-words">${d.libre ? '' : esc(d.nombreAntes) + ' · '}${d.pago == null ? 'Su pago' : 'Se le paga ' + usd(d.pago)} · va a Gastos operativos</p>${
+    boton(FZ_GRIS, `otraAbrir('${k}')`, 'Cambiar')}${boton(FZ_GRIS, `otraQuitar('${k}')`, 'Quitar')}</div>`;
+  return d.libre ? '' : boton(FZ_GRIS, `otraAbrir('${k}')`, 'Lo hizo otra persona');
+}
+// Repinta solo esa parte de la tarjeta, sin recargar la lista
+function otraPintar(key) {
+  const caja = $('otra-' + key);
+  if (caja) caja.innerHTML = otraExtraHtml(key);
+}
+// El botón Asignar / Cambiar acompaña a lo elegido en el selector
+function otraBoton(key, elegido) {
+  const btn = $('chof-btn-' + key);
+  if (btn) { btn.hidden = elegido === 'otra'; btn.disabled = elegido === datosAsignar[key].antes; }
+}
+function otraLimpiarAviso(key) {
+  delete avisoAsignar[key];
+  const msg = $('chof-msg-' + key);
+  if (msg) msg.textContent = '';
+}
+function otraAbrir(key) {
+  const d = datosAsignar[key];
+  if (!d) return;
+  otraExtra[key] ||= { nombre: d.fuera ? d.nombreAntes : '', pago: d.fuera ? planTexto(d.pago) : '' };
+  otraLimpiarAviso(key); otraPintar(key); otraBoton(key, 'otra');
+  const sel = $('chof-' + key);
+  if (sel) sel.value = 'otra';
+  $('otra-nombre-' + key)?.focus?.();
+}
+function otraEscribir(key, campo, valor) { if (otraExtra[key]) otraExtra[key][campo] = valor; }
+function otraCerrar(key) {
+  const d = datosAsignar[key], sel = $('chof-' + key);
+  delete otraExtra[key]; delete eleccionExtra[key];
+  otraLimpiarAviso(key); otraPintar(key);
+  if (sel) { sel.value = d.antes; otraBoton(key, d.antes); }
 }
 
 function elegirChoferExtra(key) {
   const v = $('chof-' + key).value;
   eleccionExtra[key] = v;
-  delete avisoAsignar[key];
-  $('chof-msg-' + key).textContent = '';
-  $('chof-btn-' + key).disabled = v === datosAsignar[key].antes;
+  if (v === 'otra') return otraAbrir(key);
+  delete otraExtra[key];
+  otraLimpiarAviso(key); otraPintar(key); otraBoton(key, v);
 }
 
-async function asignarExtra(key) {
-  const d = datosAsignar[key], sel = $('chof-' + key), btn = $('chof-btn-' + key);
-  if (!d || asignandoExtra || sel.value === d.antes) return;
-  const id = sel.value, nuevo = d.lista.find(c => c.id === id)?.nombre;
-  if (d.nombreAntes && !confirm(id ? '¿Cambiar a ' + d.nombreAntes + ' por ' + nuevo + '?'
-    : '¿Quitar a ' + d.nombreAntes + '? El servicio quedará libre para que otro chofer lo acepte.')) return;
-  asignandoExtra = true; btn.disabled = true; sel.disabled = true;
-  let texto = id ? 'Asignado a ' + nuevo + '. Ya le sale en su panel; si no tiene los avisos activados, escríbele.' : 'Quedó libre: ' + d.nombreAntes + ' ya no lo tiene asignado.', bien = true;
+// Un solo envío a la vez; al terminar se recarga la lista donde está la tarjeta
+async function enviarExtra(key, rpc, args, textoBien) {
+  const d = datosAsignar[key];
+  const controles = ['chof-', 'chof-btn-', 'otra-guardar-'].map(p => $(p + key)).filter(Boolean);
+  asignandoExtra = true; controles.forEach(c => c.disabled = true);
+  let texto, bien = true;
   try {
-    const { error } = await db.rpc('admin_asignar_extra', { p_id: d.id, p_conductor: id || null });
+    const { data, error } = await db.rpc(rpc, args);
     if (error) { bien = false; texto = 'No se pudo asignar: ' + textoFallo(error); }
+    else texto = textoBien(data);
   } catch (e) { bien = false; texto = 'No se pudo asignar.'; }
-  if (bien) delete eleccionExtra[key];
+  if (!datosAsignar[key]) return;   // se cerró la sesión mientras tanto
+  if (bien) { delete eleccionExtra[key]; delete otraExtra[key]; }
   avisoAsignar[key] = { texto, bien, t: Date.now() };
   try {
     await ({ sol: cargarSolicitudes, sx: cargarExtrasEmpresas, sem: cargarExtrasSemana })[d.donde]();
   } finally {
-    asignandoExtra = false; btn.disabled = false; sel.disabled = false;
+    asignandoExtra = false; controles.forEach(c => c.disabled = false);
     if (!$('chof-msg-' + key)) alert(texto);   // la tarjeta salió de la lista: que el aviso no se pierda
   }
+}
+// A alguien de fuera solo lo pone o lo quita su propia función; nombre vacío = quitarlo
+const enviarDeFuera = (key, nombre, pago) => enviarExtra(key, 'admin_extra_otra_persona', { p_id: datosAsignar[key].id, p_nombre: nombre, p_pago: pago },
+  (t) => t || (nombre ? 'Guardado.' : 'Viaje sin chofer.'));
+const preguntaQuitarDeFuera = (nombre) => confirm('¿Quitar a ' + nombre + '? El viaje quedará sin chofer.');
+async function otraQuitar(key) {
+  const d = datosAsignar[key];
+  if (!d?.fuera || asignandoExtra || !preguntaQuitarDeFuera(d.nombreAntes)) return;
+  await enviarDeFuera(key, '', 0);
+}
+async function otraGuardar(key) {
+  const d = datosAsignar[key], v = otraExtra[key];
+  if (!d || !v || asignandoExtra) return;
+  const nombre = v.nombre.trim(), pago = planMonto(v.pago), mal = planMalOtra(nombre, pago);
+  if (mal) {
+    avisoAsignar[key] = { texto: mal, bien: false, t: Date.now() };
+    const msg = $('chof-msg-' + key);
+    msg.textContent = mal; msg.className = 'w-full text-base sm:text-sm break-words text-rose-300';
+    $('otra-' + (nombre ? 'pago' : 'nombre') + '-' + key)?.focus?.();
+    return;
+  }
+  // sin hora, la base cuenta las 11:00 pm
+  if (planHaceRato({ fecha: d.fecha, hora: d.hora || '23:00' }) && !confirm('El gasto se registra ya y este cambio no se deshace desde aquí. ¿Guardar?')) return;
+  await enviarDeFuera(key, nombre, pago);
+}
+
+async function asignarExtra(key) {
+  const d = datosAsignar[key], sel = $('chof-' + key);
+  if (!d || asignandoExtra || sel.value === d.antes || sel.value === 'otra') return;
+  const id = sel.value, nuevo = d.lista.find(c => c.id === id)?.nombre;
+  if (d.fuera && !id) return preguntaQuitarDeFuera(d.nombreAntes) ? enviarDeFuera(key, '', 0) : undefined;
+  if (d.nombreAntes && !confirm(id ? '¿Cambiar a ' + d.nombreAntes + ' por ' + nuevo + '?'
+    : '¿Quitar a ' + d.nombreAntes + '? El servicio quedará libre para que otro chofer lo acepte.')) return;
+  await enviarExtra(key, 'admin_asignar_extra', { p_id: d.id, p_conductor: id || null },
+    () => id ? 'Asignado a ' + nuevo + '. Ya le sale en su panel; si no tiene los avisos activados, escríbele.' : 'Quedó libre: ' + d.nombreAntes + ' ya no lo tiene asignado.');
 }
 
 // Una solicitud con sus botones de respuesta (si sigue pendiente)
@@ -6263,7 +6365,7 @@ let sxFiltro = 'proximos';
 async function cargarExtrasEmpresas() {
   $('sx-filtros').innerHTML = [['proximos', 'Pendientes y próximos'], ['todos', 'Todos']].map(([k, t]) =>
     `<button type="button" aria-pressed="${sxFiltro === k}" onclick="sxFiltro='${k}'; cargarExtrasEmpresas()" class="chip-ruta text-sm px-3 py-1 rounded-full border ${sxFiltro === k ? 'chip-on' : ''}">${t}</button>`).join('');
-  let q = db.from('solicitudes').select('*, empresas(nombre)').eq('tipo', 'servicio_extra')
+  let q = db.from('solicitudes').select('*, empresas(nombre), extras_externos(pago_usd)').eq('tipo', 'servicio_extra')
     .order('fecha', { ascending: sxFiltro === 'proximos', nullsFirst: false }).order('creado_en', { ascending: false }).limit(100);
   if (sxFiltro === 'proximos') q = q.or(`estado.eq.Pendiente,fecha.gte.${hoy()}`).neq('estado', 'Rechazada');
   const [res, choferes] = await Promise.all([q, choferesExtra()]), error = res.error;
