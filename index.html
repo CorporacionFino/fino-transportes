@@ -146,8 +146,9 @@
     #vista-chofer > #pestanas-chofer { grid-column: 1; grid-row: 1 / span 40; position: sticky; top: 5.5rem; flex-direction: column;
       overflow-x: visible; overflow-y: auto; max-height: calc(100vh - 7rem); padding: .5rem; gap: .15rem !important; margin-top: 0 !important; }
     #vista-chofer > #pestanas-chofer .tab { display: flex; align-items: center; justify-content: space-between; gap: .5rem; width: 100%; text-align: left; font-size: .9rem !important; padding: .6rem .85rem !important; }
-    #pestanas-chofer .insignia { font-size: .7rem; min-width: 1.25rem; text-align: center; padding: 0 .35rem; border-radius: 999px; background: #B45309; color: #fff; }
+    #pestanas-chofer .insignia, #barra-chofer .insignia { font-size: .7rem; min-width: 1.25rem; text-align: center; padding: 0 .35rem; border-radius: 999px; background: #B45309; color: #fff; }
     .sec-chofer.hidden { display: none; }
+    #barra-chofer { display: none; }
     @media (max-width: 767px) {
       #vista-chofer { display: block; }
       #vista-chofer > * + * { margin-top: 1.5rem !important; }
@@ -155,6 +156,16 @@
         border-radius: 0; padding: 4.5rem .75rem 1rem; transform: translateX(-105%); box-shadow: 4px 0 24px rgba(0,0,0,.25);
         visibility: hidden; transition: transform .2s ease, visibility 0s linear .2s; margin-top: 0 !important; }
       body.menu-abierto #vista-chofer > #pestanas-chofer { transform: translateX(0); visibility: visible; transition: transform .2s ease, visibility 0s; }
+      /* Barra de accesos del chofer: fija abajo. Por encima de los controles del mapa (1000) y por debajo del velo y el cajón */
+      #vista-chofer { padding-bottom: calc(4rem + env(safe-area-inset-bottom)); }
+      #vista-chofer > #barra-chofer { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); position: fixed; left: 0; right: 0; bottom: 0; margin: 0 !important; z-index: 1100;
+        background: var(--superficie); border-top: 1px solid var(--linea); padding-bottom: env(safe-area-inset-bottom); }
+      #barra-chofer button { position: relative; display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 56px; padding: .35rem .1rem; font-size: .75rem; font-weight: 500; line-height: 1.2; color: var(--tinta-3); }
+      #barra-chofer button[aria-current="page"] { background: #E0F0E3; color: var(--verde-osc); font-weight: 600; }
+      #barra-chofer .con-ico { display: flex; flex-direction: column; align-items: center; gap: .2rem; }
+      #barra-chofer .insignia { position: absolute; top: .2rem; left: calc(50% + .35rem); }
+      /* con el teclado abierto se quita para no tapar lo que se está escribiendo */
+      body:has(input:not([type="checkbox"]):not([type="radio"]):focus, textarea:focus) #vista-chofer > #barra-chofer { display: none; }
     }
     @media (prefers-reduced-motion: reduce) { #vista-chofer > #pestanas-chofer, body.menu-abierto #vista-chofer > #pestanas-chofer { transition: none; } }
     .tab { flex: 0 0 auto; white-space: nowrap; background: transparent; color: var(--tinta-3); border: 0 !important; border-radius: 8px !important;
@@ -860,14 +871,12 @@
         <div id="sec-chofer-pagos" class="sec-chofer hidden space-y-6">
         <div id="cobro-chofer" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4" aria-live="polite"></div>
         <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
-          <div class="flex items-center justify-between mb-3">
-            <h3 class="font-semibold text-white">Mis facturas</h3>
-            <span id="total-adelantos" class="text-sm text-amber-300"></span>
-          </div>
-          <ul id="lista-adelantos" class="divide-y divide-slate-800 text-sm"></ul>
+          <h3 class="font-semibold text-white mb-3">Adelantos y descuentos</h3>
+          <div id="lista-adelantos" class="text-sm space-y-4"></div>
         </div>
         </div>
         <div id="sec-chofer-vehiculo" class="sec-chofer hidden space-y-6"></div>
+        <nav id="barra-chofer" aria-label="Accesos rápidos del conductor"></nav>
       </div>
 
       <!-- ===================== CLIENTE (empresa) ===================== -->
@@ -1411,7 +1420,8 @@ function pintarPestanas() {
 }
 
 /* Barra lateral del conductor: Mi ruta (mapa y rutas) al entrar; el resto, aparte */
-const SECCIONES_CHOFER = [['ruta', 'Mi ruta y mapa'], ['extras', 'Servicios extra'], ['viajes', 'Mis viajes'], ['pagos', 'Mis pagos'], ['vehiculo', 'Mi vehículo']];
+// clave, nombre completo (cajón) y nombre corto (barra de abajo en el teléfono)
+const SECCIONES_CHOFER = [['ruta', 'Mi ruta y mapa', 'Ruta'], ['extras', 'Servicios extra', 'Extras'], ['viajes', 'Mis viajes', 'Viajes'], ['pagos', 'Mis pagos', 'Pagos'], ['vehiculo', 'Mi vehículo', 'Vehículo']];
 const ICONO_CHOFER = { ruta: 'envivo', extras: 'solicitudes', viajes: 'viajes', pagos: 'gastos', vehiculo: 'vehiculos' };
 let secChofer = 'ruta';
 const insigniasChofer = {};
@@ -1421,6 +1431,14 @@ function pintarMenuChofer() {
     return `<button type="button" data-sec="${k}" onclick="cerrarMenu(true); mostrarChofer('${k}')" class="tab text-sm px-3 py-1.5 rounded-lg transition ${k === secChofer ? 'bg-blue-600 text-white' : ''}" ${k === secChofer ? 'aria-current="page"' : ''}>
       ${conIcono(ICONO_CHOFER[k], t)}${n ? `<span class="insignia" aria-label="${n} pendiente${n > 1 ? 's' : ''}">${n}</span>` : ''}</button>`;
   }).join('');
+  const barra = $('barra-chofer');
+  const conFoco = barra.contains(document.activeElement) ? document.activeElement.dataset.sec : null;   // al repintar se perdería el foco
+  barra.innerHTML = SECCIONES_CHOFER.map(([k, t, corto]) => {
+    const n = insigniasChofer[k] || 0;
+    return `<button type="button" data-sec="${k}" onclick="mostrarChofer('${k}')" aria-label="${t}${n ? `, ${n} pendiente${n > 1 ? 's' : ''}` : ''}" ${k === secChofer ? 'aria-current="page"' : ''}>
+      ${conIcono(ICONO_CHOFER[k], corto)}${n ? `<span class="insignia" aria-hidden="true">${n}</span>` : ''}</button>`;
+  }).join('');
+  if (conFoco) barra.querySelector(`[data-sec="${conFoco}"]`)?.focus({ preventScroll: true });
 }
 function insigniaChofer(sec, n) { if ((insigniasChofer[sec] || 0) === n) return; insigniasChofer[sec] = n; pintarMenuChofer(); }
 function mostrarChofer(sec) {
@@ -6347,14 +6365,27 @@ async function panelChofer() {
 
   await mapaDeMisViajes(vigentes);
 
-  const lista = ad.data || [];
-  const pendiente = lista.filter(x => !x.liquidado).reduce((s, x) => s + Number(x.monto_usd), 0);
-  $('total-adelantos').textContent = lista.length ? 'Pendiente: ' + usd(pendiente) : '';
-  $('lista-adelantos').innerHTML = lista.length
-    ? lista.map(x => `<li class="py-2 flex justify-between gap-2">
-        <span>${esc(fechaC(x.fecha))} · ${esc(x.concepto)}</span>
-        <span class="${x.liquidado ? 'text-slate-500 line-through' : 'text-amber-300'}">${usd(x.monto_usd)}</span></li>`).join('')
-    : '<li class="py-2 text-slate-400">No tienes facturas registradas.</li>';
+  const abiertos = !!$('lista-adelantos').querySelector('details[open]');   // que repintar no los pliegue
+  $('lista-adelantos').innerHTML = adelantosHtml(ad.data, ad.error, abiertos);
+}
+
+// Adelantos y descuentos del chofer: lo que falta por descontar a la vista y lo ya descontado plegado
+function adelantosHtml(datos, error, abiertos) {
+  if (error) return '<p class="text-rose-400">No se pudieron cargar tus adelantos y descuentos. Revisa la conexión y vuelve a abrir la página.</p>';
+  const lista = datos || [];
+  if (!lista.length) return '<p class="text-slate-400">No tienes adelantos ni descuentos.</p>';
+  const filas = l => `<ul class="divide-y divide-slate-800">${l.map(x => `<li class="py-2 flex justify-between gap-2">
+      <span class="min-w-0 break-words">${esc(fechaC(x.fecha))} · ${esc(x.concepto)}</span>
+      <span class="whitespace-nowrap">${usd(x.monto_usd)}</span></li>`).join('')}</ul>`;
+  const por = lista.filter(x => !x.liquidado), ya = lista.filter(x => x.liquidado);
+  return (por.length ? `<section>
+      <div class="flex items-center justify-between gap-2"><h4 class="font-semibold text-white">Por descontar</h4>
+        <span class="font-semibold text-amber-300">${usd(por.reduce((s, x) => s + Number(x.monto_usd), 0))}</span></div>
+      <p class="text-xs text-slate-400">Se restan de tu próxima quincena.</p>
+      ${filas(por)}</section>` : '')
+    + (ya.length ? `<details${abiertos ? ' open' : ''}>
+      <summary class="cursor-pointer py-2 font-semibold text-white">Ya descontados (${ya.length})</summary>
+      ${filas(ya)}</details>` : '');
 }
 
 // «Tarde · 6:04 pm»: en qué turno fue el viaje y a qué hora
