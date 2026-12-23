@@ -430,10 +430,18 @@
     #ahora-toca .ahora-botones:empty { display: none; }
     #ahora-toca .ahora-botones :is(button, a) { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 56px !important; font-size: 1.125rem !important; font-weight: 600; }
     #ahora-toca .ahora-botones span:empty { display: none; }
+    #mr-lista button[data-elegir] { min-height: 56px !important; }
+    #ahora-toca [data-aviso-inicio] button { min-height: 56px !important; font-size: 1.125rem !important; }
     #c-vivo { scroll-margin-top: 8rem; }
     @media (min-width: 768px) { #ayuda-panel { position: absolute; top: 100%; right: .75rem; padding: .5rem; background: var(--superficie); border: 1px solid var(--linea-fuerte); border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,.18); } }
     html.letra-grande { font-size: 120%; --cabecera: 76px; }
     @media print { html.letra-grande { font-size: 100%; } }
+    /* Administrador en computadora: un poco más chico, sin que nada baje de 12 px */
+    @media screen and (min-width: 1024px) {
+      html:not(.letra-grande):has(#vista-app:not(.hidden) > #vista-admin:not(.hidden)) { font-size: 90%; }
+      html:not(.letra-grande) body:has(#vista-app:not(.hidden) > #vista-admin:not(.hidden)) main { max-width: 1280px !important; }
+      html:not(.letra-grande) body:has(#vista-app:not(.hidden) > #vista-admin:not(.hidden)) :is(.text-xs, [class~="sm:text-xs"], [class~="text-[11px]"], .grupo-menu, small, thead th, .chip-f, .cuenta-num, .cuentas-clave, [style*="font-size:.8rem"]) { font-size: 12px !important; }
+    }
     @media (max-width: 767px) {
       .accesos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .accesos button { flex-direction: column; text-align: center; min-height: 92px; }
@@ -540,6 +548,7 @@
           <div id="a-accesos" class="accesos" role="group" aria-label="Accesos"></div>
           <div data-como="a-inicio"></div>
           <section id="kpis" class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden" aria-label="Cuentas de la quincena"><p class="p-4 text-slate-400">Cargando…</p></section>
+          <p id="rutas-aviso" role="status" class="empty:hidden text-sm text-emerald-300 bg-slate-900 border border-slate-800 rounded-xl px-4 py-3"></p>
           <div class="ini-cols">
           <section class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden" aria-labelledby="pr-titulo">
             <div class="px-4 py-3 border-b border-slate-800">
@@ -1008,8 +1017,8 @@
         <p id="ruta-msg" class="hidden text-sm text-rose-300 bg-rose-500/10 border border-rose-500/30 rounded-lg px-3 py-2"></p>
         <p id="ruta-novedad" role="status" class="hidden text-sm text-amber-200 bg-amber-500/10 border border-amber-500/30 rounded-lg px-3 py-2"></p>
         <div id="ahora-toca" aria-live="polite"></div>
-        <div id="chofer-instalar" hidden></div>
         <div id="sec-chofer-ruta" class="sec-chofer space-y-6">
+        <div id="chofer-instalar" hidden></div>
         <div data-como="chofer"></div>
         <div id="ruta-avisos" hidden></div>
         <div id="bloque-mi-ruta" class="space-y-4"></div>
@@ -1800,7 +1809,7 @@ async function irAFactura() {
 /* ---------- Fácil para todos: accesos grandes, «¿Cómo se usa?», ayuda y letra ---------- */
 const accesoHtml = (icono, texto, accion) => `<button type="button" onclick="${accion}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICONOS[icono] || ''}</svg><span>${texto}</span></button>`;
 const COMO_USAR = {
-  chofer: ['Mira «Ahora te toca»: es tu próximo viaje.', 'En el punto de inicio, toca «Iniciar».', 'Al llegar, toca «Finalizar».'],
+  chofer: ['Mira «Ahora te toca»: es tu próximo viaje.', 'Antes de la ruta te llega un aviso. Si todavía vas de camino, toca «Iniciar» y luego «Ya salí y voy en camino».', 'En el punto de inicio, toca «Iniciar».', 'Al llegar, toca «Finalizar».', 'Si quieres cambiar el orden de hoy, toca «Elegir a quién llevo primero» (en la mañana dice «busco»).'],
   'c-inicio': ['Toca el botón grande de lo que quieres hacer.', 'Abajo ves tus rutas de hoy.', 'Si tienes una duda, toca «Ayuda».'],
   'c-extra': ['Escribe la fecha, de dónde salen y a dónde van.', 'Toca «Enviar solicitud».', 'Aquí mismo verás la respuesta.'],
   'c-avisos': ['Elige qué quieres avisar.', 'Marca a las personas o escribe qué pasó.', 'Toca «Enviar aviso».'],
@@ -1975,8 +1984,9 @@ async function cargarRutasSinSalida() {
   $('ss-lista').innerHTML = filas.map(r => `<li class="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
       <div><p class="text-slate-100">${esc(fechaC(r.fecha))}${r.fecha === hoy() ? ' <span class="text-xs text-amber-300">(hoy)</span>' : ''} · ${esc(r.empresa)} · ${esc(nombreTurno({ nombre: r.ruta, turno: r.turno }))} <span class="text-xs text-slate-400">${esc(hora(r.hora_inicio))}</span></p>
         <p class="text-xs text-slate-400">${esc(r.conductor)}</p>
-        ${r.aviso_chofer ? `<p class="text-xs text-emerald-300">El chofer avisó que sí la hizo${r.aviso_mensaje ? ': “' + esc(r.aviso_mensaje) + '”' : ''}</p>` : ''}</div>
-      <button type="button" onclick="registrarSinSalida('${esc(r.ruta_id)}', '${esc(r.fecha)}', this)" class="text-xs bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white px-3 py-1.5 rounded-lg transition">Registrar como realizada</button></li>`).join('');
+        ${r.en_camino_en ? `<p class="text-sm text-amber-300">Avisó a las ${esc(horaLocal(r.en_camino_en))} que ya iba en camino.${r.metros == null ? '' : ' Estaba a ' + distanciaTxt(r.metros) + ' del punto de inicio.'}${r.llegada_en ? ' Llegó a las ' + esc(horaLocal(r.llegada_en)) + '.' : ''}</p>`
+          : r.aviso_chofer ? `<p class="text-xs text-emerald-300">El chofer avisó que sí la hizo${r.aviso_mensaje ? ': “' + esc(r.aviso_mensaje) + '”' : ''}</p>` : ''}</div>
+      <button type="button" onclick="${r.en_camino_en ? 'confirmarRuta' : 'registrarSinSalida'}('${esc(r.ruta_id)}', '${esc(r.fecha)}', this)" class="min-h-[44px] sm:min-h-0 text-xs bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white px-3 py-1.5 rounded-lg transition">${r.en_camino_en ? 'Confirmar ruta' : 'Registrar como realizada'}</button></li>`).join('');
   plegar('ss-lista');
 }
 async function registrarSinSalida(rutaId, fecha, btn) {
@@ -1985,6 +1995,26 @@ async function registrarSinSalida(rutaId, fecha, btn) {
   const { error } = await db.rpc('admin_registrar_ruta', { p_ruta_id: rutaId, p_fecha: fecha });
   if (error) { btn.disabled = false; alert('No se pudo registrar: ' + textoFallo(error)); return; }
   cargarRutasSinSalida(); cargarRutasHoyAdmin(); cargarPorResolver();
+}
+
+const distanciaTxt = (m) => m < 1000 ? Math.round(m) + ' m' : fmtKm(m / 1000) + ' km';
+// Un toque: el chofer avisó que iba en camino y la oficina le confirma la ruta
+let confirmandoRuta = false, ocultarConfirmada = null;
+async function confirmarRuta(rutaId, fecha, btn) {
+  if (confirmandoRuta) return;
+  confirmandoRuta = true; btn.disabled = true;
+  $('rutas-aviso').textContent = '';
+  try {
+    const { data, error } = await db.rpc('admin_confirmar_ruta', { p_ruta_id: rutaId, p_fecha: fecha });
+    if (error) { btn.disabled = false; alert('No se pudo confirmar: ' + textoFallo(error)); return; }
+    $('rutas-aviso').textContent = data === 'en_curso' ? 'Ruta confirmada: quedó en curso.' : 'Ruta confirmada y registrada.';
+    $('rutas-aviso').scrollIntoView?.({ block: 'nearest' });
+    clearTimeout(ocultarConfirmada);
+    ocultarConfirmada = setTimeout(() => $('rutas-aviso').textContent = '', 30000);
+    await Promise.all([cargarRutasSinSalida(), cargarRutasHoyAdmin(), cargarPorResolver()]);
+  } catch (e) {
+    btn.disabled = false; alert('No se pudo confirmar: ' + textoFallo(e));
+  } finally { confirmandoRuta = false; }
 }
 
 /* ---------- Inicio: bloques minimizados (se ve la primera línea; "Ver más" abre el resto) ---------- */
@@ -2036,7 +2066,10 @@ async function cargarPorResolver() {
   const km = n => fmtKm(n) + ' km';
   const nomRuta = r => r ? nombreTurno(r) : 'Ruta';
   const items = [];   // [título, detalle, texto del botón, acción]
-  const nSS = (ss.data || []).length, avisadas = (ss.data || []).filter(r => r.aviso_chofer).length;
+  // Las de hoy con chofer en camino van aparte, arriba de todo
+  const camino = (ss.data || []).filter(r => r.en_camino_en && r.fecha === hoy());
+  const sinSalida = (ss.data || []).filter(r => !camino.includes(r));
+  const nSS = sinSalida.length, avisadas = sinSalida.filter(r => r.aviso_chofer && !r.en_camino_en).length;
   if ($('ac-sol')) $('ac-sol').textContent = sol.count || '';
   if (sol.count) items.push([pl(sol.count, 'solicitud de las empresas sin responder', 'solicitudes de las empresas sin responder'), 'Servicios extra, avisos y reportes.', 'Responder', "mostrar('solicitudes')"]);
   if (ru.data?.length) items.push([pl(ru.data.length, 'ruta sin chofer', 'rutas sin chofer'), ru.data.map(r => (r.empresas?.nombre ? r.empresas.nombre + ' · ' : '') + nomRuta(r)).join(', '), 'Asignar chofer', ru.data.every(r => esDiaria(r.turno)) ? (ru.data.some(r => r.turno === 'Tarde') ? "rt.turno='Tarde';mostrar('tarde')" : "rt.turno='Noche';mostrar('tarde')") : "gr.abierta=true;mostrar('rutas')"]);
@@ -2065,11 +2098,18 @@ async function cargarPorResolver() {
     const s = Math.round((new Date(e.finalizada_en) - new Date(e.iniciada_en)) / 1000);
     if (s < RUTA_CORTA_MIN * 60) items.push([nomRuta(e.rutas) + ' duró ' + (s < 60 ? pl(s, 'segundo', 'segundos') : pl(Math.floor(s / 60), 'minuto', 'minutos')) + ' el ' + fechaC(e.fecha), (e.conductores?.nombre || 'El chofer') + ' la inició y la finalizó casi seguido. Recuérdale finalizarla al llegar.', '', '']);
   });
+  if (camino.length === 1) {
+    const r = camino[0];
+    items.unshift([(r.conductor || 'El chofer') + ' ya va en camino',
+      r.empresa + ' · ' + nomRuta({ nombre: r.ruta, turno: r.turno }) + ' · avisó a las ' + horaLocal(r.en_camino_en) + (r.metros == null ? '' : ', a ' + distanciaTxt(r.metros) + ' del punto de inicio') + '.'
+        + (r.llegada_en ? ' Llegó a las ' + horaLocal(r.llegada_en) + '.' : ''),
+      'Confirmar', `confirmarRuta('${esc(r.ruta_id)}', '${esc(r.fecha)}', this)`]);
+  } else if (camino.length) items.unshift([camino.length + ' choferes ya van en camino', camino.map(r => r.conductor || 'Sin nombre').join(', '), 'Ver cuáles', 'verSinSalida(true)']);
   const fallo = [sol, sp, ru, ss, fa, ej, ve, dn, ext, cop, err, disp, plv, vps].some(q => q.error);
   $('pr-cuenta').textContent = items.length || '';
   $('pr-lista').innerHTML = items.map(([t, d, b, acc]) => `<li class="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
       <div class="min-w-0 flex-1" style="min-width:14rem"><p class="text-slate-100 font-semibold">${esc(t)}</p><p class="text-xs text-slate-400">${esc(d)}</p></div>
-      ${b ? `<button type="button" onclick="${acc}" class="text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition">${b}</button>` : ''}</li>`).join('')
+      ${b ? `<button type="button" onclick="${acc}" class="min-h-[44px] sm:min-h-0 text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition">${b}</button>` : ''}</li>`).join('')
     + (fallo ? '<li data-fijo class="px-4 py-3 text-rose-400">No se pudo revisar todo. Puede faltar algo en esta lista; recarga la página.</li>'
       : items.length ? '' : '<li class="px-4 py-4 text-slate-400">Nada pendiente.</li>');
   plegar('pr-lista');
@@ -8750,10 +8790,10 @@ function enlaceInicioHtml(rutaId, mensaje) {
 const puntoInicio = (g) => saleDeHesperia(g[0].turno) ? HESPERIA : g.find(x => !x.ausente);
 var rutasEstado = null;   // null: cargando · 'ok' · 'falla'
 var extraFilas = null;    // servicios extra del chofer; null: cargando · false: no cargaron
-var inicioRuta = null;   // el intento en marcha o el último que falló: { rutaId, donde, comprobando, aviso }
+var inicioRuta = null;   // el intento en marcha o el último que falló: { rutaId, donde, comprobando, aviso, pos, lejos, enlace, enviando, fallo }
 var inicioExtra = null;  // lo mismo para un servicio extra: { id, comprobando, aviso }
 async function iniciarRuta(rutaId, btn) {
-  if (inicioRuta?.comprobando) return;
+  if (inicioRuta?.comprobando || inicioRuta?.enviando) return;
   const intento = inicioRuta = { rutaId, donde: btn.closest?.('.mapa-boton-ruta') ? 'mapa' : btn.closest?.('#ahora-toca') ? 'ahora' : 'barra', comprobando: true, aviso: '' };
   try {
     msgRuta('');
@@ -8761,9 +8801,13 @@ async function iniciarRuta(rutaId, btn) {
     const pos = await posicionActual();
     if (pos.motivo) intento.aviso = avisoSinUbicacionHtml(pos.motivo);
     else {
+      intento.pos = pos;
       const { error } = await db.rpc('iniciar_ruta', { p_ruta_id: rutaId, p_lat: pos.lat, p_lng: pos.lng, p_precision: pos.precision });
-      if (error) intento.aviso = `<p>${esc(textoErrorInicio(error.message))}</p>` + enlaceInicioHtml(rutaId, error.message);
-      else {
+      if (error) {
+        intento.aviso = `<p>${esc(textoErrorInicio(error.message))}</p>`;
+        intento.enlace = enlaceInicioHtml(rutaId, error.message);
+        intento.lejos = /^Estás a /.test(error.message || '');
+      } else {
         try { await panelChofer(); } catch (e) { console.warn('Panel:', e); }
       }
     }
@@ -8776,6 +8820,60 @@ async function iniciarRuta(rutaId, btn) {
   }
   if (intento.aviso) ({ ahora: $('ahora-toca'), mapa: mapaChoferRuta?.botonDiv }[intento.donde] || $('mr-aviso'))?.querySelector?.('[data-aviso-inicio]')?.scrollIntoView({ block: 'center' });
 }
+/* ---------- Lejos y casi en hora: «Ya salí y voy en camino»; la oficina confirma ---------- */
+const CAMINO_ANTES_MIN = 10;
+function ofreceCamino(i) {
+  const g = i?.lejos && !i.comprobando && rutasChofer.find(x => x[0].ruta_id === i.rutaId);
+  return !!g && ahoraCaracas().min >= minDeHora(g[0].hora_inicio) - CAMINO_ANTES_MIN;
+}
+// El aviso amarillo de no poder iniciar; se arma al pintar, para que el botón salga solo cuando llega la hora
+function avisoInicioHtml(i) {
+  const camino = !ofreceCamino(i) ? '' : `<button type="button" onclick="yaVoy()"${i.enviando ? ' disabled' : ''} class="w-full min-h-[56px] rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-base font-semibold px-4">${i.enviando ? 'Enviando…' : 'Ya salí y voy en camino'}</button><p>Le avisamos a la oficina para que confirme tu ruta.</p>`;
+  return cajaAvisoHtml(i.aviso + camino + (i.fallo ? `<p class="font-semibold">${esc(i.fallo)}</p>` : '') + (i.enlace || ''));
+}
+const textoErrorAviso = (m) => /fetch|network|load failed/i.test(m || '') ? 'No se pudo avisar. Revisa tu conexión y prueba de nuevo.' : (textoFallo(m) || 'No se pudo avisar.');
+async function yaVoy() {
+  const i = inicioRuta;
+  if (!i?.pos || i.enviando) return;
+  i.enviando = true; i.fallo = '';
+  pintarEstadoRutaChofer();
+  try {
+    const { error } = await db.rpc('chofer_ya_voy', { p_ruta_id: i.rutaId, p_lat: i.pos.lat, p_lng: i.pos.lng, p_precision: i.pos.precision });
+    if (error) i.fallo = textoErrorAviso(error.message);
+    else {
+      avisosRutaChofer.set(i.rutaId, { en_camino_en: new Date().toISOString(), llegada_en: null });
+      if (inicioRuta === i) inicioRuta = null;
+      msgRuta('');
+    }
+  } catch (e) { i.fallo = textoErrorAviso(e?.message); }
+  i.enviando = false;
+  pintarEstadoRutaChofer();
+}
+let llegando = null;   // la ruta cuyo «Ya llegué» se está enviando
+async function yaLlegue(rutaId) {
+  if (llegando || !confirm('¿Ya llegaste? Se guardará la hora de llegada.')) return;
+  llegando = rutaId;
+  pintarEstadoRutaChofer();
+  try {
+    const { error } = await db.rpc('chofer_ya_llegue', { p_ruta_id: rutaId });
+    if (error) msgRuta(textoErrorAviso(error.message));
+    else {
+      msgRuta('');
+      const a = avisosRutaChofer.get(rutaId);
+      if (a) a.llegada_en = new Date().toISOString();
+      await panelChofer();   // si la oficina ya había confirmado, aquí se ve finalizada
+    }
+  } catch (e) { msgRuta(textoErrorAviso(e?.message)); }
+  llegando = null;
+  pintarEstadoRutaChofer();
+}
+// Lo que sale en vez de «Iniciar ruta» después de avisar. En el mapa, corto para no taparlo
+function caminoHtml(rutaId, a, cls, enMapa) {
+  if (a.llegada_en) return `<span class="text-sm text-emerald-300">${enMapa ? 'Falta que la oficina confirme' : 'Llegaste a las ' + esc(horaLocal(a.llegada_en)) + '. Falta que la oficina confirme tu ruta.'}</span>`;
+  return `<span class="text-sm text-amber-300">${enMapa ? 'Avisaste que vas en camino' : 'Avisaste a las ' + esc(horaLocal(a.en_camino_en)) + ' que vas en camino. La oficina tiene que confirmarlo.'}</span>
+    <button type="button" onclick="yaLlegue('${esc(rutaId)}')"${llegando ? ' disabled' : ''} class="${cls} min-h-[44px] bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white transition">${llegando === rutaId ? 'Enviando…' : 'Ya llegué'}</button>`;
+}
+
 async function finalizarRuta(ejecId, btn) {
   if (!confirm('¿Finalizar la ruta? Se guardará la hora de llegada.')) return;
   btn.disabled = true;
@@ -8827,6 +8925,8 @@ function ventanaRuta(r) {
 function rutaDeTurno() {
   const enCurso = rutasChofer.find(g => ejecsChofer.some(e => e.ruta_id === g[0].ruta_id && !e.finalizada_en));
   if (enCurso) return enCurso[0].ruta_id;
+  const camino = rutasChofer.find(g => { const a = avisosRutaChofer.get(g[0].ruta_id); return a?.en_camino_en && !a.llegada_en && !ejecsChofer.some(e => e.ruta_id === g[0].ruta_id); });
+  if (camino) return camino[0].ruta_id;
   const ahora = ahoraCaracas().min;
   const sinTerminar = rutasChofer.filter(g => !ejecsChofer.some(e => e.ruta_id === g[0].ruta_id && e.finalizada_en));
   // la que viene: la primera sin terminar que todavía no pasó hace más de 3 h (si no, la última del día)
@@ -8834,7 +8934,7 @@ function rutaDeTurno() {
   return (vigente || sinTerminar[sinTerminar.length - 1] || rutasChofer[rutasChofer.length - 1])[0].ruta_id;
 }
 
-let avisosRutaChofer = new Set();
+let avisosRutaChofer = new Map();   // ruta_id -> { en_camino_en, llegada_en } de los avisos de hoy
 async function avisarOficinaRuta(rutaId, btn) {
   const msg = prompt('Cuéntale a la oficina qué pasó (por ejemplo: "hice la ruta pero no pude iniciar a tiempo"). La oficina decide si la registra:', '');
   if (msg === null) return;
@@ -8842,7 +8942,7 @@ async function avisarOficinaRuta(rutaId, btn) {
   const { error } = await db.rpc('chofer_avisar_ruta', { p_ruta_id: rutaId, p_mensaje: msg });
   if (error) { msgRuta(textoFallo(error)); btn.disabled = false; return; }
   msgRuta('');
-  avisosRutaChofer.add(rutaId);
+  avisosRutaChofer.set(rutaId, avisosRutaChofer.get(rutaId) || {});
   pintarEstadoRutaChofer();
 }
 
@@ -8852,12 +8952,17 @@ function estadoRutaHtml(r, grande) {
   if (e && e.finalizada_en) return grande ? '' : `<span class="text-sm text-slate-300">Finalizada hoy: salió a las ${esc(horaLocal(e.iniciada_en))} y llegó a las ${esc(horaLocal(e.finalizada_en))}</span>`;
   if (e) return `<span class="text-sm text-emerald-300">${grande ? '' : 'En curso desde las ' + esc(horaLocal(e.iniciada_en))}</span>
     <button type="button" onclick="finalizarRuta('${esc(e.id)}', this)" class="${cls} bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white transition">Finalizar ruta</button>`;
+  const camino = avisosRutaChofer.get(r.ruta_id);
+  if (camino?.en_camino_en) return caminoHtml(r.ruta_id, camino, cls, grande === 'mapa');
   const v = ventanaRuta(r);
+  // Con «Ya salí y voy en camino» a la vista, ese es el botón principal
+  const i = inicioRuta, lugar = grande === 'mapa' ? 'mapa' : grande ? 'ahora' : 'barra';
+  const color = i?.rutaId === r.ruta_id && i.donde === lugar && ofreceCamino(i) ? 'bg-slate-700 hover:bg-slate-600' : 'bg-emerald-600 hover:bg-emerald-500';
   const buscando = inicioRuta?.rutaId === r.ruta_id && inicioRuta.comprobando;
   const cerca = grande || v.vencida ? '' : '<p class="w-full text-xs text-slate-400">Podrás iniciar cuando estés a menos de 500 m del punto de inicio.</p>';
   return v.ok || buscando
     ? `<span class="text-sm text-slate-300">${grande ? '' : 'Ruta de las ' + esc(hora(r.hora_inicio)) + ' lista para iniciar'}</span>
-       <button type="button" onclick="iniciarRuta('${esc(r.ruta_id)}', this)"${buscando ? ' disabled' : ''} class="${cls} bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white transition">${buscando ? 'Comprobando tu ubicación…' : 'Iniciar ruta'}</button>${cerca}`
+       <button type="button" onclick="iniciarRuta('${esc(r.ruta_id)}', this)"${buscando ? ' disabled' : ''} class="${cls} ${color} disabled:opacity-50 text-white transition">${buscando ? 'Comprobando tu ubicación…' : 'Iniciar ruta'}</button>${cerca}`
     : `<span class="text-sm text-amber-300">${esc(v.texto)}</span>
        <button type="button" disabled aria-disabled="true" title="${esc(v.texto)}" class="${cls} bg-slate-600 text-slate-200 opacity-60 cursor-not-allowed">Iniciar ruta</button>
        ${v.vencida ? (avisosRutaChofer.has(r.ruta_id)
@@ -8872,7 +8977,7 @@ function pintarEstadoRutaChofer() {
   $('mr-estado').innerHTML = estadoRutaHtml(g[0], false);
   // el aviso de no poder iniciar va junto al botón que se tocó; solo se reescribe si cambia, para no anunciarlo cada 30 s
   const aviso = inicioRuta && !inicioRuta.comprobando && inicioRuta.aviso && inicioRuta.rutaId === g[0].ruta_id
-    && !ejecsChofer.some(e => e.ruta_id === g[0].ruta_id) ? cajaAvisoHtml(inicioRuta.aviso) : '';
+    && !ejecsChofer.some(e => e.ruta_id === g[0].ruta_id) ? avisoInicioHtml(inicioRuta) : '';
   const caja = $('mr-aviso'), enBarra = aviso && inicioRuta.donde === 'barra' ? aviso : '';
   if (caja && caja._html !== enBarra) {
     caja.innerHTML = caja._html = enBarra;
@@ -8880,7 +8985,7 @@ function pintarEstadoRutaChofer() {
   }
   const div = mapaChoferRuta?.botonDiv;
   if (div) {
-    const h = estadoRutaHtml(g[0], true);
+    const h = estadoRutaHtml(g[0], 'mapa');
     const enMapa = aviso && inicioRuta.donde === 'mapa' ? `<div style="max-width:16rem;max-height:45vh;overflow:auto">${aviso}</div>` : '';
     const todo = h ? '<div class="flex flex-col items-end gap-1 bg-white/90 rounded-xl p-2 shadow-lg">' + enMapa + h + '</div>' : '';
     if (div._html !== todo) div.innerHTML = div._html = todo;
@@ -8889,18 +8994,23 @@ function pintarEstadoRutaChofer() {
 
 /* ---------- «Ahora te toca»: lo que sigue, arriba de todo ---------- */
 // Primero lo que está en curso; si no, lo más temprano de hoy que aún se puede hacer. Sin hora o ya atrasado, al final
-function eleccionAhora(rutas, ejecs, extras, { min, dia, ventana }) {
+function eleccionAhora(rutas, ejecs, extras, { min, dia, ventana, avisos = new Map() }) {
   const ejecDe = g => ejecs.find(e => e.ruta_id === g[0].ruta_id);
   const enRuta = rutas.find(g => ejecDe(g) && !ejecDe(g).finalizada_en);
   if (enRuta) return { tipo: 'ruta', ruta: enRuta, enCurso: true };
   const mios = extras.filter(s => s.aceptada_por_mi && !s.servicio_finalizado_en && !/cancel|rechaz/i.test(s.estado || ''));
   const enExtra = mios.find(s => s.servicio_iniciado_en);
   if (enExtra) return { tipo: 'extra', extra: enExtra, enCurso: true };
+  // En camino, manda aunque se pase la hora. Ya llegado y sin confirmar, no tapa lo que sigue: sale si no hay otra cosa
+  const aviso = g => ejecDe(g) ? null : avisos.get(g[0].ruta_id);
+  const enCamino = rutas.find(g => aviso(g)?.en_camino_en && !aviso(g).llegada_en);
+  if (enCamino) return { tipo: 'ruta', ruta: enCamino };
+  const llegada = rutas.find(g => aviso(g)?.llegada_en);
   const orden = h => !h ? 1500 : minDeHora(h) + LIMITE_RUTA_MIN < min ? 1600 : minDeHora(h);
-  return rutas.filter(g => !ejecDe(g)).filter(g => { const v = ventana(g[0]); return !v.vencida && !v.noHoy; })
+  return rutas.filter(g => !ejecDe(g) && !aviso(g)?.llegada_en).filter(g => { const v = ventana(g[0]); return !v.vencida && !v.noHoy; })
     .map(g => ({ tipo: 'ruta', ruta: g, n: orden(g[0].hora_inicio) }))
     .concat(mios.filter(s => s.fecha === dia).map(s => ({ tipo: 'extra', extra: s, n: orden(s.hora) })))
-    .sort((a, b) => a.n - b.n)[0] || null;
+    .sort((a, b) => a.n - b.n)[0] || (llegada ? { tipo: 'ruta', ruta: llegada } : null);
 }
 const comoLlegarHtml = (url) => url ? `<a href="${esc(url)}" target="_blank" rel="noopener" class="rounded-lg bg-slate-700 hover:bg-slate-600 text-white px-4">Cómo llegar</a>` : '';
 const buscarEnMapa = (lugar) => lugar ? 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(lugar) + '&travelmode=driving' : '';
@@ -8908,7 +9018,7 @@ function ahoraHtml() {
   const marco = (cuerpo) => `<section class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2"><h3 class="font-semibold text-white">Ahora te toca</h3>${cuerpo}</section>`;
   const nota = (t) => marco(`<p class="text-slate-300">${t}</p>`);
   if (!rutasEstado) return nota('Cargando…');
-  const e = eleccionAhora(rutasChofer, ejecsChofer, extraFilas || [], { min: ahoraCaracas().min, dia: hoy(), ventana: ventanaRuta });
+  const e = eleccionAhora(rutasChofer, ejecsChofer, extraFilas || [], { min: ahoraCaracas().min, dia: hoy(), ventana: ventanaRuta, avisos: avisosRutaChofer });
   if (!e) {
     if (rutasEstado === 'falla') return nota('No se pudo cargar tu ruta. Revisa tu conexión y vuelve a abrir la página.');
     if (extraFilas === false) return nota('No se pudieron cargar tus servicios extra. Toca «Extras» y luego «Reintentar».');
@@ -8921,7 +9031,7 @@ function ahoraHtml() {
       : p && p.lat != null && p.lng != null ? enlaceLlegar(p.lat, p.lng) : '';
     const punto = e.enCurso ? '' : p ? 'Empiezas en: ' + (saleDeHesperia(r.turno) ? 'Hesperia' : esc([p.pasajero, p.direccion].filter(Boolean).join(' · '))) : '';
     const aviso = !e.enCurso && inicioRuta && !inicioRuta.comprobando && inicioRuta.aviso && inicioRuta.donde === 'ahora' && inicioRuta.rutaId === r.ruta_id
-      ? cajaAvisoHtml(inicioRuta.aviso) : '';
+      ? avisoInicioHtml(inicioRuta) : '';
     return marco(cabeza(esc(nombreTurno({ nombre: r.ruta, turno: r.turno })),
       e.enCurso ? 'En curso desde las ' + esc(horaLocal(ejec.iniciada_en)) : 'Salida a las ' + esc(hora(r.hora_inicio)), punto)
       + aviso + `<div class="ahora-botones">${estadoRutaHtml(r, true)}${comoLlegarHtml(aviso.includes('punto de inicio</a>') ? '' : url)}</div>`);
@@ -8954,6 +9064,7 @@ function pintarMiRuta(filasRuta, ejecs) {
   ejecsChofer = ejecs || [];
   if (!filasRuta.length) {
     rutasChofer = [];
+    revisarOrden();
     cont.innerHTML = `<div class="bg-slate-900 border border-slate-800 rounded-xl p-5 text-slate-300">
       Todavía no tienes una ruta asignada. Cuando el administrador te asigne una, aparecerá aquí.</div>`;
     return;
@@ -8961,9 +9072,10 @@ function pintarMiRuta(filasRuta, ejecs) {
   const grupos = {};
   filasRuta.forEach(f => { (grupos[f.ruta_id] ||= []).push(f); });
   rutasChofer = Object.values(grupos).map(g => g.sort((a, b) => a.orden - b.orden)).sort((a, b) => minDeHora(a[0].hora_inicio) - minDeHora(b[0].hora_inicio));
-  // se mantiene la ruta elegida mientras siga siendo válida y no haya otra en curso
+  revisarOrden();
+  // se mantiene la ruta elegida mientras siga siendo válida y no haya otra en curso; si está ordenando una, esa
   const hayEnCurso = ejecsChofer.some(e => !e.finalizada_en);
-  rutaSelChofer = (!hayEnCurso && rutasChofer.some(g => g[0].ruta_id === rutaSelChofer)) ? rutaSelChofer : rutaDeTurno();
+  rutaSelChofer = ordenChofer ? ordenChofer.rutaId : (!hayEnCurso && rutasChofer.some(g => g[0].ruta_id === rutaSelChofer)) ? rutaSelChofer : rutaDeTurno();
 
   cont.innerHTML = `<div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
       <div id="mr-chips" class="px-4 pt-3 flex flex-wrap gap-2" role="tablist" aria-label="Mis rutas de hoy"></div>
@@ -8977,7 +9089,9 @@ function pintarMiRuta(filasRuta, ejecs) {
         <div id="info-ruta-unico" class="hidden absolute left-3 bottom-3 z-[500] bg-white text-slate-900 rounded-lg shadow-lg px-4 py-2">
           <p class="text-lg font-semibold text-[#188038]" data-t></p><p class="text-xs text-slate-500" id="info-ruta-sub"></p></div>
       </div>
-      <ol id="mr-lista" class="divide-y divide-slate-800"></ol></div>`;
+      <div id="mr-orden"></div>
+      <ol id="mr-lista" class="divide-y divide-slate-800"></ol>
+      <div id="mr-orden-pie"></div></div>`;
 
   const m = crearMapa('mapa-ruta-unico');
   m.mapa._autoSeguir = true;   // el conductor ve su mapa siguiéndolo mientras maneja (arrastrar lo suelta)
@@ -9005,9 +9119,38 @@ function elegirRutaChofer(id, primera) {
   const viajan = g.filter(p => !p.ausente);   // quienes avisaron que hoy no viajan se saltan
   const completa = enlaceRutaCompleta(viajan, r.destino, r.turno);
   $('mr-maps').innerHTML = completa ? `<a href="${completa}" target="_blank" rel="noopener" class="inline-flex items-center min-h-[44px] sm:min-h-0 mt-2 sm:mt-0 text-sm sm:text-xs bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg transition">Abrir ruta completa en Maps</a>` : '';
-  $('mr-lista').innerHTML =
-    (saleDeHesperia(r.turno) ? `<li class="px-4 py-3 flex items-center gap-3 bg-slate-950/40"><span class="mt-0.5 w-6 h-6 shrink-0 rounded-full bg-emerald-600 text-white text-xs flex items-center justify-center">H</span><div><p class="text-slate-100">Hesperia</p><p class="text-xs text-slate-400">Punto de salida</p></div></li>` : '')
-    + g.map(p => p.ausente ? `<li class="px-4 py-3 flex items-center justify-between gap-3 bg-slate-950/40">
+  if (ordenChofer && ordenChofer.rutaId !== r.ruta_id) ordenChofer = null;   // cambió de ruta con los botones
+  pintarOrden();
+  pintarEstadoRutaChofer();
+  // mapa: los puntos de la ruta elegida (las de tarde y noche salen de Hesperia)
+  const pts = viajan.filter(p => p.lat != null && p.lng != null).map(p => ({ lat: p.lat, lng: p.lng, nombre: p.pasajero }));
+  if (saleDeHesperia(r.turno)) pts.unshift(HESPERIA_SALIDA);
+  else if (esHesperia(r.destino)) pts.push({ lat: HESPERIA.lat, lng: HESPERIA.lng, nombre: HESPERIA.nombre });
+  const caja = $('info-ruta-unico'); caja.classList.add('hidden');
+  $('info-ruta-sub').textContent = saleDeHesperia(r.turno) ? 'desde Hesperia' : 'hasta el Hesperia';
+  dibujarPuntos(m, pts, null).then(info => { if (!info || m.rutaId !== r.ruta_id) return; caja.querySelector('[data-t]').textContent = textoRuta(info); caja.classList.remove('hidden'); });
+  if (!primera || !m.mapa._seguir) encuadrar(m, pts);
+}
+
+/* ---------- Elegir a quién llevo primero (solo cambia hoy) ---------- */
+let ordenChofer = null;   // mientras elige: { rutaId, ids, personas, enviando, error }
+let ordenVersion = 0;     // sube al guardar: un refresco pedido antes no pinta el orden viejo
+const personasDe = (g) => g.filter(p => !p.ausente).map(p => String(p.pasajero_id)).sort().join();
+const rutaTerminada = (rutaId) => ejecsChofer.some(e => e.ruta_id === rutaId && e.finalizada_en);
+function puedeOrdenar(g) {
+  const viajan = g.filter(p => !p.ausente);
+  return viajan.length >= 2 && viajan.every(p => p.pasajero_id != null) && !rutaTerminada(g[0].ruta_id);
+}
+function elegirPersonaHtml(p, o) {
+  const n = o.ids.indexOf(p.pasajero_id) + 1;
+  return `<li><button type="button" data-elegir="${esc(p.pasajero_id)}" aria-pressed="${n > 0}" onclick="ordenTocar('${esc(p.pasajero_id)}')"${o.enviando ? ' disabled' : ''} class="w-full px-4 py-3 flex items-center gap-3 text-left disabled:opacity-50">
+    <span class="w-8 h-8 shrink-0 rounded-full flex items-center justify-center text-sm font-semibold ${n ? 'bg-emerald-600 text-white' : 'border-2 border-slate-500'}">${n || ''}</span>
+    <span class="min-w-0 break-words"><span class="block text-slate-100">${esc(p.pasajero)}</span><span class="block text-xs text-slate-400">${esc(p.direccion)} · ${esc(p.zona)}</span></span></button></li>`;
+}
+function listaRutaHtml(g, o) {
+  const r = g[0], viajan = g.filter(p => !p.ausente);
+  return     (saleDeHesperia(r.turno) ? `<li class="px-4 py-3 flex items-center gap-3 bg-slate-950/40"><span class="mt-0.5 w-6 h-6 shrink-0 rounded-full bg-emerald-600 text-white text-xs flex items-center justify-center">H</span><div><p class="text-slate-100">Hesperia</p><p class="text-xs text-slate-400">Punto de salida</p></div></li>` : '')
+    + g.map(p => o && !p.ausente ? elegirPersonaHtml(p, o) : p.ausente ? `<li class="px-4 py-3 flex items-center justify-between gap-3 bg-slate-950/40">
         <div class="flex items-start gap-3">
           <span class="mt-0.5 w-6 h-6 shrink-0 rounded-full bg-slate-800 text-slate-500 text-xs flex items-center justify-center">–</span>
           <div><p class="text-slate-500 line-through">${esc(p.pasajero)}</p><p class="text-xs text-amber-300">No viaja hoy (avisó la empresa)</p></div>
@@ -9028,15 +9171,85 @@ function elegirRutaChofer(id, primera) {
         </div>
         <a href="${enlaceLlegar(HESPERIA.lat, HESPERIA.lng)}" target="_blank" rel="noopener" class="inline-flex items-center shrink-0 min-h-[44px] sm:min-h-0 text-sm sm:text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition whitespace-nowrap">Cómo llegar</a>
       </li>` : '');
-  pintarEstadoRutaChofer();
-  // mapa: los puntos de la ruta elegida (las de tarde y noche salen de Hesperia)
-  const pts = viajan.filter(p => p.lat != null && p.lng != null).map(p => ({ lat: p.lat, lng: p.lng, nombre: p.pasajero }));
-  if (saleDeHesperia(r.turno)) pts.unshift(HESPERIA_SALIDA);
-  else if (esHesperia(r.destino)) pts.push({ lat: HESPERIA.lat, lng: HESPERIA.lng, nombre: HESPERIA.nombre });
-  const caja = $('info-ruta-unico'); caja.classList.add('hidden');
-  $('info-ruta-sub').textContent = saleDeHesperia(r.turno) ? 'desde Hesperia' : 'hasta el Hesperia';
-  dibujarPuntos(m, pts, null).then(info => { if (!info || m.rutaId !== r.ruta_id) return; caja.querySelector('[data-t]').textContent = textoRuta(info); caja.classList.remove('hidden'); });
-  if (!primera || !m.mapa._seguir) encuadrar(m, pts);
+}
+function pintarOrden() {
+  const g = rutasChofer.find(x => x[0].ruta_id === rutaSelChofer) || rutasChofer[0];
+  if (!g || !$('mr-orden')) return;
+  const o = ordenChofer, manana = !saleDeHesperia(g[0].turno);
+  const boton = 'min-h-[44px] text-base sm:text-sm px-4 py-2 rounded-lg disabled:opacity-50 transition';
+  $('mr-lista').innerHTML = listaRutaHtml(g, o);
+  $('mr-orden').innerHTML = o
+    ? `<p class="px-4 py-3 border-b border-slate-800 text-base sm:text-sm text-slate-200">Toca a las personas en el orden en que las vas a ${manana ? 'buscar' : 'llevar'}. Las que no toques van después.</p>`
+    : puedeOrdenar(g) ? `<div class="px-4 py-3 border-b border-slate-800"><button type="button" id="mr-elegir" onclick="ordenEmpezar()" class="${boton} w-full sm:w-auto bg-slate-700 hover:bg-slate-600 text-white">Elegir a quién ${manana ? 'busco' : 'llevo'} primero</button></div>` : '';
+  $('mr-orden-pie').innerHTML = !o ? '' : `<div class="px-4 py-3 border-t border-slate-800 space-y-2">
+    ${o.error ? `<p role="alert" class="text-base sm:text-sm text-rose-400 break-words">${esc(o.error)}</p>` : ''}
+    <div class="flex flex-wrap gap-2">
+      <button type="button" onclick="ordenGuardar()"${o.enviando || !o.ids.length ? ' disabled' : ''} class="${boton} bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">${o.enviando ? 'Guardando…' : 'Guardar orden'}</button>
+      ${o.ids.length ? `<button type="button" onclick="ordenDeNuevo()"${o.enviando ? ' disabled' : ''} class="${boton} bg-slate-700 hover:bg-slate-600 text-white">Empezar de nuevo</button>` : ''}
+      <button type="button" onclick="ordenCancelar()"${o.enviando ? ' disabled' : ''} class="${boton} bg-slate-700 hover:bg-slate-600 text-white">Cancelar</button></div>
+    <p class="text-xs text-slate-400">Solo cambia hoy.</p></div>`;
+}
+function ordenEmpezar() {
+  const g = rutasChofer.find(x => x[0].ruta_id === rutaSelChofer);
+  if (!g || !puedeOrdenar(g)) return;
+  ordenChofer = { rutaId: rutaSelChofer, ids: [], personas: personasDe(g), enviando: false, error: '' };
+  pintarOrden();
+  $('mr-lista').querySelector?.('[data-elegir]')?.focus({ preventScroll: true });
+}
+function ordenTocar(id) {
+  const o = ordenChofer;
+  if (!o || o.enviando) return;
+  const p = rutasChofer.find(x => x[0].ruta_id === o.rutaId)?.find(x => !x.ausente && String(x.pasajero_id) === id);
+  if (!p) return;
+  o.ids = o.ids.includes(p.pasajero_id) ? o.ids.filter(x => x !== p.pasajero_id) : [...o.ids, p.pasajero_id];
+  pintarOrden();
+  $('mr-lista').querySelector?.('[data-elegir="' + id.replace(/[^\w-]/g, '') + '"]')?.focus({ preventScroll: true });   // el repintado no se lleva el foco
+}
+function ordenDeNuevo() {
+  if (!ordenChofer || ordenChofer.enviando) return;
+  ordenChofer.ids = []; ordenChofer.error = '';
+  pintarOrden();
+}
+function ordenCancelar() {
+  if (ordenChofer?.enviando) return;
+  ordenChofer = null;
+  pintarOrden();
+  $('mr-elegir')?.focus?.({ preventScroll: true });
+}
+async function ordenGuardar() {
+  const o = ordenChofer;
+  if (!o || o.enviando || !o.ids.length) return;
+  o.enviando = true; o.error = '';
+  pintarOrden();
+  const fallo = (m) => /fetch|network|load failed/i.test(m || '') ? 'No se pudo guardar. Revisa tu conexión y prueba de nuevo.' : (textoFallo(m) || 'No se pudo guardar.');
+  try {
+    const { error } = await db.rpc('chofer_ordenar_ruta', { p_ruta_id: o.rutaId, p_ids: o.ids });
+    if (error) o.error = fallo(error.message);
+  } catch (e) { o.error = fallo(e?.message); }
+  if (o.error) { o.enviando = false; pintarOrden(); return; }
+  ordenVersion++;
+  let rt;
+  try { rt = await db.from('mi_ruta').select('*').order('orden'); } catch (e) { rt = { error: e }; }
+  if (ordenChofer === o) ordenChofer = null;
+  if (rt.error) { pintarOrden(); decirNovedad('El orden se guardó, pero no se pudo actualizar la lista. Revisa tu conexión.'); return; }
+  const filas = rt.data || [];
+  firmaMiRuta = firmaRutaChofer(filas);   // el cambio lo hizo él: el refresco no lo anuncia
+  const sel = rutaSelChofer;
+  pintarMiRuta(filas, ejecsChofer);
+  if (rutasChofer.some(g => g[0].ruta_id === sel) && rutaSelChofer !== sel) elegirRutaChofer(sel);
+  // el aviso de «estás lejos» apuntaba a la primera de antes
+  if (inicioRuta?.rutaId === o.rutaId && inicioRuta.enlace) { inicioRuta.enlace = enlaceInicioHtml(o.rutaId, 'Estás a '); pintarEstadoRutaChofer(); }
+  const primero = rutasChofer.find(g => g[0].ruta_id === o.rutaId)?.find(p => !p.ausente);
+  if (primero) decirNovedad('Listo: hoy llevas primero a ' + primero.pasajero + '.');
+}
+// Con datos nuevos: si las personas de la ruta que está ordenando ya no son las mismas, sale del modo y lo dice
+function revisarOrden() {
+  if (!ordenChofer) return;
+  const g = rutasChofer.find(x => x[0].ruta_id === ordenChofer.rutaId);
+  const terminada = rutaTerminada(ordenChofer.rutaId);
+  if (g && !terminada && personasDe(g) === ordenChofer.personas) return;
+  ordenChofer = null;
+  decirNovedad(terminada ? 'Esta ruta ya terminó hoy.' : 'Tu lista cambió: elige el orden de nuevo.');
 }
 
 /* ---------- Chat de un servicio extra aceptado (chofer, empresa y administrador) ---------- */
@@ -9209,7 +9422,7 @@ function detenerExtras() {
   if (kmTimer) { clearInterval(kmTimer); kmTimer = null; }
   extraUid = null; extraPrimera = true; extraNuevos = new Set(); extraVistosMem = new Set();
   extraEnCurso = null; gpsEjecs = []; gpsSabido = false; extraPas = {}; extraMios = [];
-  inicioRuta = null; inicioExtra = null; rutasEstado = null; extraFilas = null;
+  inicioRuta = null; inicioExtra = null; rutasEstado = null; extraFilas = null; avisosRutaChofer = new Map(); ordenChofer = null;
   if ($('ahora-toca')) $('ahora-toca').innerHTML = $('ahora-toca')._html = '';
   chatNotifInit = false; chatNotifUltimo = 0;
   const b = $('bloque-extras');
@@ -9562,8 +9775,7 @@ function activarAvisosExtra() {
 function pintarPermisoExtra(vacia) {
   const el = $('extra-permiso');
   pintarRecordatorioAvisos();
-  let a = estadoAvisos();
-  if (a === 'instalar' && !$('chofer-instalar').hidden) a = 'nada';   // ya lo explica la tarjeta de instalar
+  const a = estadoAvisos();
   const firma = a + (a === 'pedir' && vacia ? '-vacia' : '');   // solo ese caso cambia con la lista vacía
   if (el.dataset.firma === firma) return;   // no cerrar los pasos que se están leyendo
   el.dataset.firma = firma;
@@ -9900,28 +10112,52 @@ async function cargarRutaSiguiente() {
   box.classList.remove('hidden');
 }
 const firmaRutaChofer = (filas) => JSON.stringify((filas || []).map(f => [f.ruta_id, f.orden, f.pasajero, !!f.ausente, f.lat, f.lng]));
+function decirNovedad(t) {
+  const n = $('ruta-novedad');
+  n.textContent = t;
+  n.classList.remove('hidden');
+  clearTimeout(ocultarNovedad);
+  ocultarNovedad = setTimeout(() => n.classList.add('hidden'), 30000);
+}
+// Con un «voy en camino» pendiente, la confirmación de la oficina se tiene que ver sola (y arrancar el GPS)
+let revisandoConfirmacion = false;
+async function revisarConfirmacion() {
+  if (revisandoConfirmacion || document.hidden || $('vista-chofer').classList.contains('hidden')) return false;
+  const esperando = [...avisosRutaChofer].filter(([id, a]) => a.en_camino_en && !gpsEjecs.some(e => e.ruta_id === id)).map(([id]) => id);
+  if (!esperando.length) return false;
+  revisandoConfirmacion = true;
+  try {
+    const ej = await db.from('ruta_ejecuciones').select('id, ruta_id, iniciada_en, finalizada_en').eq('fecha', hoy());
+    if (!(ej.data || []).some(e => esperando.includes(e.ruta_id))) return false;
+    await panelChofer();
+    decirNovedad('La oficina confirmó tu ruta.');
+    return true;
+  } catch (e) { console.warn('Confirmación:', e); return false; }
+  finally { revisandoConfirmacion = false; }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) revisarConfirmacion(); });
 async function refrescarMiRuta() {
+  if (await revisarConfirmacion()) return;
   if (document.hidden || $('vista-chofer').classList.contains('hidden') || secChofer !== 'ruta' || firmaMiRuta === null) return;
+  const version = ordenVersion;
   const [rt, ej] = await Promise.all([
     db.from('mi_ruta').select('*').order('orden'),
     db.from('ruta_ejecuciones').select('id, ruta_id, iniciada_en, finalizada_en').eq('fecha', hoy()),
   ]);
   if (rt.error || ej.error) return;   // sin conexión: se queda con lo que tiene
   const filas = rt.data || [], f = firmaRutaChofer(filas);
-  if (f === firmaMiRuta) return;
+  if (f === firmaMiRuta || version !== ordenVersion || ordenChofer?.enviando) return;
   const antes = new Set((rutasChofer || []).flat().filter(p => p.ausente).map(p => p.ruta_id + '|' + p.pasajero));
   const nuevos = filas.filter(p => p.ausente && !antes.has(p.ruta_id + '|' + p.pasajero)).map(p => p.pasajero);
   const vuelven = [...antes].filter(k => !filas.some(p => p.ausente && p.ruta_id + '|' + p.pasajero === k)).map(k => k.split('|')[1]);
   firmaMiRuta = f;
+  const eligiendo = ordenChofer;
   pintarMiRuta(filas, ej.data || []);
   const partes = [];
   if (nuevos.length) partes.push([...new Set(nuevos)].join(', ') + ' no viaja hoy');
   if (vuelven.length) partes.push([...new Set(vuelven)].join(', ') + ' sí viaja');
-  const n = $('ruta-novedad');
-  n.textContent = 'Tu lista se actualizó' + (partes.length ? ': ' + partes.join(' · ') : '') + '.';
-  n.classList.remove('hidden');
-  clearTimeout(ocultarNovedad);
-  ocultarNovedad = setTimeout(() => n.classList.add('hidden'), 30000);
+  const titulo = eligiendo && !ordenChofer ? 'Tu lista cambió: elige el orden de nuevo' : 'Tu lista se actualizó';
+  decirNovedad(titulo + (partes.length ? ': ' + partes.join(' · ') : '') + '.');
 }
 
 async function panelChofer() {
@@ -9942,8 +10178,9 @@ async function panelChofer() {
   } else {
     rutasEstado = 'ok';
     firmaMiRuta = firmaRutaChofer(rt.data || []);
-    const av = await db.from('ruta_avisos_chofer').select('ruta_id').eq('fecha', hoy());
-    avisosRutaChofer = new Set((av.data || []).map(x => x.ruta_id));
+    // '*': mientras la base no tenga las columnas nuevas, pedirlas por nombre haría fallar la consulta
+    const av = await db.from('ruta_avisos_chofer').select('*').eq('fecha', hoy());
+    if (!av.error) avisosRutaChofer = new Map((av.data || []).map(x => [x.ruta_id, { en_camino_en: x.en_camino_en, llegada_en: x.llegada_en }]));
     pintarMiRuta(rt.data || [], ej.data || []);
     pintarAhora();   // también cuando no hay ninguna ruta
   }
