@@ -253,7 +253,7 @@
     .cuentas-clave { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin-top: .6rem; font-size: .8125rem; color: var(--tinta-3); }
     .cuentas-clave i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: .4rem; }
     .cuentas-filas { border-left: 1px solid var(--linea); display: flex; flex-direction: column; }
-    .cuenta { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .1rem 1rem; padding: 1rem 1.5rem; text-align: left; width: 100%; }
+    .cuenta { flex: 1 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .1rem 1rem; padding: 1rem 1.5rem; text-align: left; width: 100%; }
     .cuenta + .cuenta { border-top: 1px solid var(--linea); }
     button.cuenta:hover { background: #F3F8F4; }
     button.cuenta:hover b { text-decoration: underline; text-underline-offset: 3px; }
@@ -395,6 +395,19 @@
       .fdoc:not(.imprimir) { display:none !important; }
       .fdoc.imprimir { overflow:visible; position:absolute; left:0; top:0; width:100%; border:0; border-radius:0; }
     }
+    /* Bloques de facturas de empresas: fácil de tocar y de leer */
+    :is(#fz-bloque, #facturas-guardadas, #gan-bloque) :is(input:not([type="file"]), select) { min-height: 44px; }
+    @media (max-width: 639.98px) { #fz-bloque, #cf-bloque, #facturas-guardadas, #gan-bloque, :is(#fz-bloque, #cf-bloque, #facturas-guardadas, #gan-bloque) h4 { font-size: 1rem !important; } }
+    /* Documento de una factura guardada: fuera de la pantalla; al imprimir sale solo él y puede ocupar varias páginas */
+    #factura-doc-g { display: none; }
+    @media print {
+      #fz-bloque, #cf-bloque, #facturas-guardadas, #gan-bloque { display: none !important; }   /* que no sumen hojas en blanco a los otros documentos */
+      body:has(> #factura-doc-g.imprimir) { min-height: 0; background: #fff !important; }
+      body:has(> #factura-doc-g.imprimir) > :not(#factura-doc-g) { display: none !important; }
+      #factura-doc-g.imprimir { display: block; position: static; }
+      .fdoc thead { display: table-header-group; }
+      .fdoc tr { break-inside: avoid; }
+    }
   </style>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
@@ -418,6 +431,7 @@
   <div id="banda-red" role="status"></div>
 
   <div id="velo-menu" onclick="cerrarMenu(true)" aria-hidden="true"></div>
+  <div id="factura-doc-g" class="fdoc"></div>
   <main class="max-w-7xl mx-auto px-4 py-6">
 
     <!-- Inicio de sesión -->
@@ -677,7 +691,7 @@
           <section class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3" aria-labelledby="hist-titulo">
             <h3 id="hist-titulo" class="font-semibold text-white">Historial de cambios</h3>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <label class="text-xs text-slate-400">Tipo<select id="hist-tipo" onchange="cargarHistorial()" class="mt-1 block w-full min-h-[44px] sm:min-h-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm"><option value="">Todos</option><option value="viajes">Viajes</option><option value="facturas_conductores">Pagos a choferes</option><option value="empresas">Empresas</option><option value="conductores">Choferes</option><option value="adelantos_conductores">Adelantos y descuentos</option><option value="gastos_operativos">Gastos operativos</option><option value="vehiculos">Vehículos</option><option value="cambios_aceite">Cambios de aceite</option><option value="dias_no_trabajados">Días no trabajados</option><option value="tarifas_extra_cliente">Tarifas de clientes</option><option value="pasajeros">Pasajeros</option><option value="rutas">Rutas</option><option value="perfiles">Usuarios</option><option value="copia">Copias</option></select></label>
+              <label class="text-xs text-slate-400">Tipo<select id="hist-tipo" onchange="cargarHistorial()" class="mt-1 block w-full min-h-[44px] sm:min-h-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm"><option value="">Todos</option><option value="viajes">Viajes</option><option value="facturas_conductores">Pagos a choferes</option><option value="facturas_empresas">Facturas de empresas</option><option value="facturas_empresas_renglones">Viajes de las facturas</option><option value="facturas_conductores_renglones">Viajes de pagos a choferes</option><option value="empresas">Empresas</option><option value="conductores">Choferes</option><option value="adelantos_conductores">Adelantos y descuentos</option><option value="gastos_operativos">Gastos operativos</option><option value="vehiculos">Vehículos</option><option value="cambios_aceite">Cambios de aceite</option><option value="dias_no_trabajados">Días no trabajados</option><option value="tarifas_extra_cliente">Tarifas de clientes</option><option value="pasajeros">Pasajeros</option><option value="rutas">Rutas</option><option value="perfiles">Usuarios</option><option value="copia">Copias</option></select></label>
               <label class="text-xs text-slate-400">Desde<input id="hist-desde" type="date" onchange="cargarHistorial()" class="mt-1 block w-full min-h-[44px] sm:min-h-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm" /></label>
               <label class="text-xs text-slate-400">Hasta<input id="hist-hasta" type="date" onchange="cargarHistorial()" class="mt-1 block w-full min-h-[44px] sm:min-h-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm" /></label>
             </div>
@@ -816,6 +830,11 @@
             <h3 id="dn-admin-titulo" tabindex="-1" class="font-semibold text-white">Días no trabajados</h3>
             <div id="dn-admin-cuerpo" class="space-y-3"></div>
           </section>
+          <div id="fz-bloque" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4">
+            <h3 class="font-semibold text-white">Facturas de empresas</h3>
+            <div id="fz-cuerpo" class="space-y-4"></div>
+            <input type="file" id="fz-archivo" accept="application/pdf,image/jpeg,image/png" class="hidden" aria-label="Archivo de la factura" onchange="fzAdjuntar(this)" />
+          </div>
           <details id="factura-empresa" class="hidden bg-slate-900 border border-slate-800 rounded-xl">
             <summary class="cursor-pointer p-4 flex items-center justify-between gap-3">
               <span><span class="font-semibold text-white">Factura para una empresa</span>
@@ -874,6 +893,14 @@
             <div id="fg-resumen" class="tira"></div>
             <div id="fg-lista" class="divide-y divide-slate-800"></div>
           </div>
+          <details id="gan-bloque" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4" ontoggle="if (this.open) ganCargar()">
+            <summary class="cursor-pointer font-semibold text-white py-3">Cuánto te deja cada empresa</summary>
+            <div class="grid grid-cols-2 gap-3 mt-2">
+              <label class="block min-w-0 text-base sm:text-sm text-slate-300">Desde<input id="gan-desde" type="date" onchange="ganCargar()" class="mt-1 w-full min-w-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white" /></label>
+              <label class="block min-w-0 text-base sm:text-sm text-slate-300">Hasta<input id="gan-hasta" type="date" onchange="ganCargar()" class="mt-1 w-full min-w-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white" /></label>
+            </div>
+            <div id="gan-cuerpo" class="mt-3 space-y-3"></div>
+          </details>
           <div id="crud-barra" class="bg-slate-900 border border-slate-800 rounded-xl p-3 space-y-3">
             <div class="barra-lista">
               <div class="buscar relative">
@@ -1037,6 +1064,10 @@
             <button type="button" role="tab" id="cc-tab-dias" aria-controls="cc-dias" aria-selected="false" tabindex="-1" onclick="pestanaCobrosC('dias')" class="chip-ruta min-h-[44px] sm:min-h-0 text-sm font-semibold px-4 py-1.5 rounded-full border">Días no trabajados</button>
           </div></div>
           <div id="cc-cobros" role="tabpanel" aria-labelledby="cc-tab-cobros" class="space-y-6">
+          <div id="cf-bloque" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+            <h3 class="font-semibold text-white">Tus facturas</h3>
+            <div id="cf-cuerpo" class="space-y-3"></div>
+          </div>
           <div class="grid grid-cols-1 md:grid-cols-3 gap-3" id="c-cobros-kpis"></div>
           <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
             <h3 class="font-semibold text-white mb-2">Condiciones del servicio</h3>
@@ -1334,7 +1365,7 @@ function pintarRed(sin) {
 }
 // Recargar borraría lo escrito: ante la duda, no se recarga
 function hayAlgoAMedias() {
-  if (rt.cambios || rtBorrador || gr.cambios || diasSelC.length || puntos.length || editPuntos || editExtraC || planCambios()) return true;
+  if (rt.cambios || rtBorrador || gr.cambios || diasSelC.length || puntos.length || editPuntos || editExtraC || planCambios() || fzAMedias() || pgAMedias()) return true;
   if (['factura-doc', 'factura-doc-e'].some(id => !$(id).classList.contains('hidden'))) return true;
   if (!$('p-crud').classList.contains('hidden') && !$('form-crud').classList.contains('hidden')) return true;
   return [...document.querySelectorAll('[data-tocado]')].some(el => el.offsetParent !== null
@@ -1388,6 +1419,9 @@ async function salir() {
   await detenerGPS(true);
   salirEnVivo();
   salirCliente();
+  fzLimpiar();
+  pgLimpiar();
+  ganLimpiar();
   await db.auth.signOut();
 }
 
@@ -1535,6 +1569,7 @@ const SECCIONES = {
       { k: 'dia_corte', l: 'Día de corte', t: 'select', ops: () => opciones(['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo']) },
       { k: 'tarifa_por_pasajero_usd', l: 'Tarifa por pasajero (USD)', t: 'number' },
       { k: 'tarifa_base_mensual_usd', l: 'Tarifa base mensual (USD)', t: 'number' },
+      { k: 'forma_pago', l: 'Cómo te paga', t: 'select', req: true, ops: () => [{ v: 'dolares', t: 'En dólares' }, { v: 'bcv', t: 'En bolívares, tasa BCV del dólar' }, { v: 'euro', t: 'En bolívares, tasa BCV del euro' }] },
       { k: 'periodo_facturacion', l: 'Período de facturación', t: 'select', ops: () => opciones(['Semanal','Quincenal','Mensual']) },
       { k: 'rutas_incluidas_manana', l: 'Rutas incluidas (mañana)', t: 'number', paso: '1' },
       { k: 'rutas_incluidas_tarde', l: 'Rutas incluidas (tarde)', t: 'number', paso: '1' },
@@ -1616,9 +1651,10 @@ const SECCIONES = {
     ],
     campos: [
       { k: 'fecha', l: 'Fecha', t: 'date', req: true },
-      { k: 'categoria', l: 'Categoría', t: 'select', ops: () => opciones(['Publicidad','Internet y teléfono','Sistema y página web','Papelería','Comisiones bancarias','Otro']), req: true },
+      { k: 'categoria', l: 'Categoría', t: 'select', ops: () => opciones(['Publicidad','Internet y teléfono','Sistema y página web','Papelería','Comisiones bancarias','Chofer de fuera','Otro']), req: true },
       { k: 'descripcion', l: 'Descripción', t: 'text', req: true },
       { k: 'monto_usd', l: 'Monto (USD)', t: 'number', req: true },
+      { k: 'empresa_id', l: 'De qué empresa fue (vacío: de todo el negocio)', t: 'select', ops: () => cat.empresas },
     ],
   },
   adelantos: {
@@ -1763,8 +1799,10 @@ async function mostrar(tab) {
   $('garage').classList.toggle('hidden', tab !== 'vehiculos');
   $('factura-chofer').classList.toggle('hidden', tab !== 'adelantos');
   $('factura-empresa').classList.toggle('hidden', tab !== 'adelantos');
+  $('fz-bloque').classList.toggle('hidden', tab !== 'adelantos');
   $('dn-admin').classList.toggle('hidden', tab !== 'adelantos');
   $('facturas-guardadas').classList.toggle('hidden', tab !== 'adelantos');
+  $('gan-bloque').classList.toggle('hidden', tab !== 'adelantos');
   if (tab !== 'envivo') { salirRutaInd(); salirEnVivo(); }
   if (tab === 'envivo') return entrarEnVivo();
   if (tab === 'inicio') return cargarInicio();
@@ -1778,7 +1816,7 @@ async function mostrar(tab) {
   if (tab === 'pasajeros') cargarExternosAdmin();
   await cargarTabla();
   if (tab === 'vehiculos') await pintarGarage();
-  if (tab === 'adelantos') { cargarDiasAdmin(); prepararFacturaE(); await prepararFactura(); await actualizarFacturasSinPagar(); await pintarFacturasGuardadas(); }
+  if (tab === 'adelantos') { cargarDiasAdmin(); fzCargar(); prepararFacturaE(); await prepararFactura(); await actualizarFacturasSinPagar(); await pintarFacturasGuardadas(); }
 }
 
 /* ---------- Inicio ---------- */
@@ -1858,7 +1896,7 @@ async function cargarPorResolver() {
     db.from('solicitudes').select('id', { count: 'exact', head: true }).eq('tipo', 'servicio_extra').not('servicio_finalizado_en', 'is', null).is('viaje_id', null),
     db.from('rutas').select('nombre, turno, empresas(nombre)').eq('activa', true).is('conductor_id', null).order('nombre'),
     db.rpc('admin_rutas_sin_salida'),
-    db.from('facturas_conductores').select('neto_usd').eq('pagada', false).lt('hasta', hoy()),
+    db.from('facturas_conductores').select('neto_usd, costo_real_usd').eq('pagada', false).lt('hasta', hoy()),
     db.from('ruta_ejecuciones').select('fecha, iniciada_en, finalizada_en, rutas(nombre, turno), conductores(nombre)').gte('fecha', hace6.toISOString().slice(0, 10)).not('finalizada_en', 'is', null).order('fecha', { ascending: false }),
     db.from('vehiculos').select('placa, marca_modelo, kilometraje_actual, proximo_cambio_aceite_km').eq('activo', true),
     db.rpc('admin_dias_no_trabajados'),
@@ -1879,7 +1917,7 @@ async function cargarPorResolver() {
   if (plv.count) items.push([pl(plv.count, 'viaje planificado sin chofer', 'viajes planificados sin chofer'), 'De hoy a los próximos 7 días.', 'Asignar chofer', "mostrar('tarde')"]);
   if (sp.count) items.push([pl(sp.count, 'servicio extra terminado sin precio', 'servicios extra terminados sin precio'), 'Sin precio no entran en lo que cobras ni en lo que te queda.', 'Poner precio', "spFiltro='sin'; mostrar('gastos')"]);
   if (nSS) items.push([pl(nSS, 'ruta sin salida registrada', 'rutas sin salida registrada'), 'De los últimos 7 días.' + (avisadas ? ' El chofer avisó que sí hizo ' + avisadas + '.' : ' Si se hizo, regístrala.'), 'Ver cuáles', 'verSinSalida(true)']);
-  if (fa.data?.length) items.push([pl(fa.data.length, 'pago a chofer atrasado', 'pagos a choferes atrasados'), 'De quincenas que ya cerraron: ' + usd(fa.data.reduce((s, x) => s + Number(x.neto_usd || 0), 0)) + '.', 'Ver pagos', "mostrar('adelantos')"]);
+  if (fa.data?.length) items.push([pl(fa.data.length, 'pago a chofer atrasado', 'pagos a choferes atrasados'), 'De quincenas que ya cerraron: ' + usd(fa.data.reduce((s, x) => s + costoPago(x), 0)) + '.', 'Ver pagos', "mostrar('adelantos')"]);
   const porDecidir = (dn.data || []).filter(d => d.estado === 'Pendiente').sort((a, b) => a.fecha.localeCompare(b.fecha));
   if (porDecidir.length) items.push([pl(porDecidir.length, 'día no trabajado por decidir', 'días no trabajados por decidir'),
     [...new Set(porDecidir.map(d => d.empresa))].map(n => n + ': ' + porDecidir.filter(d => d.empresa === n).map(d => diaCorto(d.fecha)).join(', ')).join(' · '), 'Decidir', 'verDiasNoTrabajados()']);
@@ -2017,6 +2055,108 @@ function filtrarPuntualidad(clave, valor) {
   $(clave === 'max' ? 'pu-mas-filas' : 'pu-' + clave)?.focus({ preventScroll: true });   // al repintar se perdería el foco
 }
 
+/* ---------- La cuenta de la quincena (sin pantalla ni base: se puede probar sola) ---------- */
+// Lo que de verdad cuesta un pago: el costo real si lo hay; si no, lo que se le factura al chofer
+const costoPago = (f) => Number(f?.costo_real_usd ?? f?.neto_usd ?? 0);
+// Por cuánto se multiplica cada parte de un pago para saber lo que cuesta
+const factorPago = (p) => p.costo_real_usd == null ? 1 : Number(p.neto_usd) ? costoPago(p) / Number(p.neto_usd) : Number(p.tasa_binance) > 0 ? Number(p.tasa_bcv || 0) / Number(p.tasa_binance) : 0;
+// Lo que de verdad se recibe por una factura de empresa; null si paga en bolívares y la base no lo ha dicho
+function cobroReal(f, real, empresa) {
+  if (real?.real_usd != null) return Number(real.real_usd);
+  return (real?.forma_pago || empresa?.forma_pago || 'dolares') === 'dolares' ? Number(f.monto_usd || 0) : null;
+}
+// El costo de un pago repartido en base fija, extras y descuentos: con costo real, en la misma proporción; los céntimos del redondeo van a la base
+function partesPago(p) {
+  const r2 = (n) => Math.round(n * 100) / 100;
+  const costo = costoPago(p), factor = factorPago(p);
+  const extra = r2(Number(p.extras_usd || 0) * factor), desc = r2(Number(p.descuentos_usd || 0) * factor);
+  return { base: r2(costo - extra + desc), extra, desc };
+}
+const cubre = (d, dia) => d.desde <= dia && d.hasta >= dia;
+const masNuevo = (a, b) => String(b.desde).localeCompare(String(a.desde)) || String(b.hasta).localeCompare(String(a.hasta));
+const masLargo = (a, b) => (Date.parse(b.hasta) - Date.parse(b.desde)) - (Date.parse(a.hasta) - Date.parse(a.desde)) || masNuevo(a, b);
+// El rango lo pone el pago a chofer cargado a mano que cubre hoy; si no hay, la factura de empresa vigente más larga; si no, la quincena de siempre
+function rangoCuenta(dia, facturas, pagos) {
+  const doc = (pagos || []).filter(d => cubre(d, dia)).sort(masNuevo)[0] || (facturas || []).filter(d => cubre(d, dia)).sort(masLargo)[0];
+  if (doc) return { desde: doc.desde, hasta: doc.hasta };
+  const [a, m, d] = dia.split('-').map(Number);
+  const f = (mes, n) => new Date(Date.UTC(a, m - 1 + mes, n)).toISOString().slice(0, 10);
+  return d <= 15 ? { desde: f(0, 1), hasta: f(0, 15) } : { desde: f(0, 16), hasta: f(1, 0) };
+}
+// Los documentos que mandan hoy, por empresa o por chofer (si se cruzan dos, el de período más nuevo)
+function docsVigentes(docs, clave, dia) {
+  const r = new Map();
+  (docs || []).filter(d => cubre(d, dia)).sort(masNuevo).forEach(d => {
+    const v = r.get(d[clave]);
+    if (!v) r.set(d[clave], [d]); else if (v[0].desde === d.desde && v[0].hasta === d.hasta) v.push(d);
+  });
+  return r;
+}
+// Cada argumento es la respuesta de una consulta ({ data, error }). null = no se puede saber
+function cuentaQuincena({ dia, facturas, reales, pagos, viajes, empresas, choferes, dias, gastos }) {
+  const { desde, hasta } = rangoCuenta(dia, facturas.data, (pagos.data || []).filter(p => p.manual !== false));
+  const sinDocs = !!(facturas.error || pagos.error);   // sin saber qué documentos hay, tampoco se sabe el rango
+  const r2 = (n) => Math.round(n * 100) / 100;
+  const suma = (l, f) => l.reduce((t, x) => t + Number(f(x) || 0), 0);
+  const enRango = (viajes.data || []).filter(x => !x.fecha || (x.fecha >= desde && x.fecha <= hasta));
+  const esExtra = x => x.es_viaje_extra || /evolve/i.test(x.empresas?.nombre || '');
+
+  // Cuentan todas las facturas que caben completas en el rango; las que se cruzan y no caben se avisan
+  const docsE = (facturas.data || []).filter(d => d.desde >= desde && d.hasta <= hasta);
+  const porEmpresa = new Set(docsE.map(d => d.empresa_id));
+  const otrasFechas = [...new Set((facturas.data || []).filter(d => d.desde <= hasta && d.hasta >= desde && !(d.desde >= desde && d.hasta <= hasta))
+    .map(d => (empresas.data || []).find(e => e.id === d.empresa_id)?.nombre || 'una empresa'))];
+  const conBase = (empresas.data || []).filter(e => e.activa !== false && !porEmpresa.has(e.id) && Number(e.tarifa_base_mensual_usd) > 0);
+  // Cada factura vigente, a lo que de verdad se recibe: los extras en la misma proporción y los céntimos a la base fija
+  let sinReal = false, convertido = false;
+  const cobrados = docsE.map(d => {
+    const monto = Number(d.monto_usd || 0);
+    const total = cobroReal(d, (reales.data || []).find(x => x.factura_id === d.id), (empresas.data || []).find(e => e.id === d.empresa_id));
+    if (total === null) { sinReal = true; return { base: 0, extra: 0 }; }
+    if (r2(total) !== r2(monto)) convertido = true;
+    const extra = monto ? r2((monto - Number(d.base_usd || 0)) * total / monto) : 0;
+    return { base: r2(total - extra), extra };
+  });
+  const fija = suma(conBase, e => e.tarifa_base_mensual_usd) / 2;
+  const sinTrabajar = conBase.reduce((t, e) => t + descuentoDias((dias.data || []).filter(d => d.empresa_id === e.id), desde, hasta, Number(e.tarifa_base_mensual_usd) / 2), 0);
+  const viajesCobro = enRango.filter(x => !porEmpresa.has(x.empresa_id));
+  const cobroBase = r2(suma(cobrados, d => d.base) + fija - sinTrabajar);
+  const cobroExtra = r2(suma(cobrados, d => d.extra) + suma(viajesCobro, x => x.monto_cobro_usd));
+
+  const activos = choferes.data || [];
+  const porChofer = docsVigentes((pagos.data || []).filter(p => p.manual !== false && activos.some(c => c.id === p.conductor_id)), 'conductor_id', dia);
+  const docsP = [...porChofer.values()].flat(), partes = docsP.map(partesPago);
+  const sinDoc = activos.filter(c => !porChofer.has(c.id));
+  const viajesPago = enRango.filter(x => !porChofer.has(x.conductor_id) && esExtra(x));
+  const pagoBase = r2(suma(partes, p => p.base) + suma(sinDoc, c => c.base_botinfy_usd) / 2);
+  const pagoExtra = r2(suma(partes, p => p.extra) + suma(viajesPago, x => x.monto_pago_conductor_usd));
+  const pagoDesc = r2(suma(partes, p => p.desc));
+
+  const cobro = sinDocs || sinReal || (reales.error && docsE.length) || viajes.error || empresas.error || dias.error ? null : r2(cobroBase + cobroExtra);
+  const pago = sinDocs || viajes.error || choferes.error ? null : r2(pagoBase + pagoExtra - pagoDesc);
+  const gasto = sinDocs || gastos.error ? null : r2(suma(gastos.data || [], x => x.monto_usd));
+  const margen = cobro === null || pago === null || gasto === null ? null : r2(cobro - pago - gasto);
+  const quedaBase = margen === null ? null : r2(cobroBase - pagoBase);
+  const quedaExtra = margen === null ? null : r2(cobroExtra - pagoExtra + pagoDesc);
+
+  const mismoMes = desde.slice(0, 7) === hasta.slice(0, 7), corto = (f) => f.slice(8, 10) + '/' + f.slice(5, 7);
+  const periodo = mismoMes ? 'del ' + Number(desde.slice(8)) + ' al ' + Number(hasta.slice(8)) : 'del ' + corto(desde) + ' al ' + corto(hasta);
+  const titulo = periodo[0].toUpperCase() + periodo.slice(1) + (mismoMes ? ' de ' + new Date(desde + 'T12:00:00Z').toLocaleDateString('es-VE', { month: 'long', timeZone: 'UTC' }) : '');
+  const entre = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000) + 1;
+
+  // Con un documento delante, el texto dice de dónde sale y el desglose sigue en minúscula
+  const frase = (origen, texto) => origen ? origen + ': ' + texto : texto[0].toUpperCase() + texto.slice(1);
+  const deDonde = docsE.length > 1 ? 'Según las ' + docsE.length + ' facturas de estas fechas' : docsE[0]?.desde === desde && docsE[0]?.hasta === hasta ? 'Según la factura ' + periodo : 'Según la factura de estas fechas';
+  const origenCobro = docsE.length ? deDonde + (conBase.length || viajesCobro.some(x => Number(x.monto_cobro_usd)) ? ' (y las demás empresas)' : '') + (convertido ? ', en lo que recibes de verdad' : '') : '';
+  const origenPago = !docsP.length ? ''
+    : (docsP.some(p => p.costo_real_usd != null) ? 'Lo que te cuesta pagarles, al cambio de Binance' : 'Según el pago ' + periodo)
+      + (sinDoc.some(c => Number(c.base_botinfy_usd)) || viajesPago.length ? ' (y los demás choferes)' : '');
+  const notaCobro = frase(origenCobro, 'base fija ' + usd(cobroBase + sinTrabajar) + (sinTrabajar ? ' − días no trabajados ' + usd(sinTrabajar) : '') + ' + extras ' + usd(cobroExtra));
+  const notaPago = frase(origenPago, 'base fija ' + usd(pagoBase) + ' + extras ' + usd(pagoExtra) + (pagoDesc ? ' − descuentos ' + usd(pagoDesc) : ''));
+  return { desde, hasta, cobro, pago, gastos: gasto, margen, cobroBase, cobroExtra, pagoBase, pagoExtra, pagoDesc, quedaBase, quedaExtra,
+    otrasFechas, titulo, diaN: entre(desde, dia), diasTotal: entre(desde, hasta), notaCobro, notaPago };
+}
+
 async function cargarInicio() {
   cargarRutasHoyAdmin();   // sin await: no frena las tarjetas
   cargarPuntualidad();     // solo al abrir el Inicio, no cada minuto
@@ -2029,34 +2169,33 @@ async function cargarInicio() {
   const diasT = ((new Date(hoy() + 'T00:00:00Z').getUTCDay() + 6) % 7);
   const mover = (f, n) => { const d = new Date(f + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
   const desdeAnt = mover(desde, -7), hastaAnt = mover(desde, -7 + diasT);
-  // Quincena: 1–15 y 16–fin de mes
-  const [qa, qm] = hoy().split('-'), qd = Number(hoy().slice(8, 10));
-  const qDesde = qa + '-' + qm + '-' + (qd <= 15 ? '01' : '16');
-  const qHasta = qd <= 15 ? qa + '-' + qm + '-15' : new Date(Date.UTC(Number(qa), Number(qm), 0)).toISOString().slice(0, 10);
-  const [v, vAnt, vq, g, a, emps, chs, dnt] = await Promise.all([
+  // Primero los documentos que mandan hoy: de ellos sale el rango de la cuenta
+  const dia = hoy();
+  const [fe, pm] = await Promise.all([
+    db.from('facturas_empresas').select('id, empresa_id, desde, hasta, base_usd, monto_usd').lte('desde', dia).gte('hasta', dia),
+    db.from('facturas_conductores').select('conductor_id, desde, hasta, base_usd, extras_usd, descuentos_usd, neto_usd, costo_real_usd, manual').eq('manual', true).lte('desde', dia).gte('hasta', dia),
+  ]);
+  const { desde: qDesde, hasta: qHasta } = rangoCuenta(dia, fe.data, pm.data);
+  const [v, vAnt, vq, g, a, emps, chs, dnt, fr, fx] = await Promise.all([
     db.from('viajes').select('estado, es_viaje_extra, empresas(nombre)').gte('fecha', desde),
     db.from('viajes').select('estado, es_viaje_extra, empresas(nombre)').gte('fecha', desdeAnt).lte('fecha', hastaAnt),
-    db.from('viajes').select('monto_cobro_usd, monto_pago_conductor_usd, es_viaje_extra, empresas(nombre)').eq('estado', 'Completado').gte('fecha', qDesde).lte('fecha', qHasta),
+    db.from('viajes').select('fecha, empresa_id, conductor_id, monto_cobro_usd, monto_pago_conductor_usd, es_viaje_extra, empresas(nombre)').eq('estado', 'Completado').gte('fecha', qDesde).lte('fecha', qHasta),
     db.from('gastos_operativos').select('monto_usd').gte('fecha', qDesde).lte('fecha', qHasta),
-    db.from('facturas_conductores').select('neto_usd').eq('pagada', false),
-    db.from('empresas').select('id, nombre, tarifa_base_mensual_usd').eq('activa', true),
-    db.from('conductores').select('base_botinfy_usd').eq('activo', true),
+    db.from('facturas_conductores').select('neto_usd, costo_real_usd').eq('pagada', false),
+    db.from('empresas').select('id, nombre, tarifa_base_mensual_usd, activa, forma_pago'),
+    db.from('conductores').select('id, base_botinfy_usd').eq('activo', true),
     db.rpc('admin_dias_no_trabajados'),
+    db.from('facturas_empresas_real').select('factura_id, forma_pago, real_usd'),
+    db.from('facturas_empresas').select('id, empresa_id, desde, hasta, base_usd, monto_usd').lte('desde', qHasta).gte('hasta', qDesde),
   ]);
-  const suma = (filas, k) => (filas || []).reduce((s, x) => s + Number(x[k] || 0), 0);
   // Al chofer solo se le paga por viaje lo extra (Evolve o viaje extra); lo demás lo cubre su base. Misma regla que las facturas.
   const esExtra = x => x.es_viaje_extra || /evolve/i.test(x.empresas?.nombre || '');
   const nExtra = q => (q.data || []).filter(x => x.estado !== 'Cancelado' && esExtra(x)).length;
-  const adel = suma(a.data, 'neto_usd');   // pagos guardados a choferes que siguen por pagar
-  const conBase = (emps.data || []).filter(e => Number(e.tarifa_base_mensual_usd) > 0);   // empresas con monto fijo
-  const descQ = conBase.reduce((s, e) => s + descuentoDias((dnt.data || []).filter(d => d.empresa_id === e.id), qDesde, qHasta, Number(e.tarifa_base_mensual_usd) / 2), 0);
-  const baseFijaQ = suma(conBase, 'tarifa_base_mensual_usd') / 2 - descQ;
-  const extCobro = suma(vq.data, 'monto_cobro_usd'), extPago = suma((vq.data || []).filter(esExtra), 'monto_pago_conductor_usd');
-  // Margen de la quincena completa = lo que se cobra − lo que ganan los choferes − gastos operativos.
-  // No mira las facturas: guardarlas o pagarlas no cambia lo que cuesta el servicio.
-  const baseChofQ = suma(chs.data, 'base_botinfy_usd') / 2, gastosQ = suma(g.data, 'monto_usd');
-  const margenQ = baseFijaQ + extCobro - baseChofQ - extPago - gastosQ;
-  const margenMal = [vq, g, emps, chs, dnt].some(q => q.error);   // con un dato de menos, el margen saldría falso
+  const adel = (a.data || []).reduce((t, x) => t + costoPago(x), 0);   // pagos guardados a choferes que siguen por pagar
+  // Te queda = por cobrar − choferes − gastos operativos. Los pagos guardados solo cuentan si están cargados a mano
+  const c = cuentaQuincena({ dia, facturas: { data: fx.data, error: fe.error || fx.error }, reales: fr, pagos: pm, viajes: vq, empresas: emps, choferes: chs, dias: dnt, gastos: g });
+  const { cobro: cobroQ, pago: pagoQ, gastos: gastosQ, margen: margenQ } = c;
+  const margenMal = margenQ === null;   // con un dato de menos, el margen saldría falso
 
   // Diferencia contra la semana anterior (solo el número y la flecha, sin juzgar si es bueno o malo)
   const vs = (act, ant, fmt = usd) => {
@@ -2067,13 +2206,9 @@ async function cargarInicio() {
   };
   const nota = (base, cmp) => [base, cmp].filter(Boolean).join(' · ');
 
-  // Cuenta: Te queda = Por cobrar − choferes − gastos operativos
   const NO_CARGO = 'No se pudieron cargar todos los datos. Recarga la página.';
-  const cobroMal = [vq, emps, dnt].some(q => q.error), pagoMal = [vq, chs].some(q => q.error);
-  const cobroQ = baseFijaQ + extCobro, pagoQ = baseChofQ + extPago;
   const facturasNota = a.error ? '' : adel ? 'pagos a choferes por pagar ' + usd(adel) : '';
-  const mesQ = new Date(qDesde + 'T12:00:00Z').toLocaleDateString('es-VE', { month: 'long', timeZone: 'UTC' });
-  const dia1 = Number(qDesde.slice(8)), diaN = Number(qHasta.slice(8));
+  const queda = (de, n) => `<p class="text-sm ${n < 0 ? 'text-amber-300' : 'text-slate-300'}">De ${de} te queda ${(n < 0 ? '−' : '') + usd(Math.abs(n))}</p>`;
   // A dónde va cada dólar cobrado; solo tiene sentido si alcanza para cubrirlo todo
   const partes = [['Choferes', pagoQ, '#5B6871'], ['Operativos', gastosQ, '#AEB9BF'], ['Te queda', margenQ, '#23803A']].filter(p => p[1] > 0);
   // enteros que siempre suman 100: lo que sobra al redondear va a la parte más grande
@@ -2086,16 +2221,18 @@ async function cargarInicio() {
   $('kpis').innerHTML = `<div class="cuentas">
     <div class="cuentas-queda">
       <h3 class="font-semibold">Te queda esta quincena</h3>
-      <p class="text-xs text-slate-400">Del ${dia1} al ${diaN} de ${esc(mesQ)} · día ${qd - dia1 + 1} de ${diaN - dia1 + 1}</p>
+      <p class="text-xs text-slate-400">${esc(c.titulo)} · día ${c.diaN} de ${c.diasTotal}</p>
       <p class="cuentas-cifra ${!margenMal && margenQ < 0 ? 'text-rose-300' : ''}">${margenMal ? '—' : (margenQ < 0 ? '−' : '') + usd(Math.abs(margenQ))}</p>
+      ${margenMal ? '' : '<div class="mb-2">' + queda('la base fija', c.quedaBase) + queda('los extras', c.quedaExtra) + '</div>'}
+      ${margenMal ? '' : c.otrasFechas.map(n => `<p class="text-sm text-amber-300">Hay una factura de ${esc(n)} con otras fechas que no está en esta cuenta</p>`).join('')}
       ${margenMal ? `<p class="text-sm text-rose-300">${NO_CARGO}</p>` : barra ? `<div class="cuentas-barra" aria-hidden="true">${partes.map(p => `<i style="flex:${p[1]} 0 0;--c:${p[2]}"></i>`).join('')}</div>
       <p class="cuentas-clave">${partes.map((p, i) => `<span><i style="--c:${p[2]}"></i>${p[0]} ${pcts[i] || 'menos de 1'} %</span>`).join('')}</p>` : margenQ < 0 ? '<p class="text-sm text-rose-300">Lo que cobras no cubre los choferes y los gastos operativos.</p>' : ''}
       ${v.error ? '' : `<p class="cuentas-extra"><button type="button" class="btn-fila" onclick="mostrar('viajes')">${nExtra(v)} ${nExtra(v) === 1 ? 'viaje extra' : 'viajes extra'} esta semana</button>${vsExtra ? ' · ' + esc(vsExtra) : ''}</p>`}
     </div>
     <div class="cuentas-filas">
-      ${fila('Por cobrar', '', cobroMal ? null : cobroQ, cobroMal ? NO_CARGO : 'Base ' + usd(baseFijaQ + descQ) + (descQ ? ' − días no trabajados ' + usd(descQ) : '') + ' + extras ' + usd(extCobro), 'gastos')}
-      ${fila('Choferes', '− ', pagoMal ? null : pagoQ, pagoMal ? NO_CARGO : nota('Base ' + usd(baseChofQ) + ' + extras ' + usd(extPago), facturasNota), 'adelantos')}
-      ${fila('Gastos operativos', '− ', g.error ? null : gastosQ, g.error ? NO_CARGO : gastosQ ? '' : 'Ninguno registrado', 'operativos')}
+      ${fila('Por cobrar', '', cobroQ, cobroQ === null ? NO_CARGO : c.notaCobro, 'gastos')}
+      ${fila('Choferes', '− ', pagoQ, pagoQ === null ? NO_CARGO : nota(c.notaPago, facturasNota), 'adelantos')}
+      ${fila('Gastos operativos', '− ', gastosQ, gastosQ === null ? NO_CARGO : gastosQ ? '' : 'Ninguno registrado', 'operativos')}
     </div></div>`;
 }
 
@@ -3664,6 +3801,8 @@ const CAMPOS_HIST = {
   estado: 'Estado', es_viaje_extra: 'Servicio extra', pasajeros: 'Pasajeros', origen: 'Origen', destino: 'Destino', distancia_km: 'Distancia (km)',
   monto_cobro_usd: 'Precio', monto_pago_conductor_usd: 'Pago al chofer', cobro_empresa_usd: 'Paga la empresa', pago_chofer_usd: 'Cobra el chofer',
   desde: 'Desde', hasta: 'Hasta', neto_usd: 'Neto', pagada: 'Pagado', pagada_en: 'Pagado el', numero: 'Número', motivo: 'Motivo', descuento_usd: 'Descuento',
+  forma_pago: 'Forma de pago', real_usd: 'Recibido de verdad', tasa_cobro: 'Tasa de cobro', manual: 'Cargado a mano', total_bs: 'Total en Bs', tasa_bcv: 'Tasa BCV', tasa_binance: 'Tasa Binance', costo_real_usd: 'Costo real', tipo: 'Tipo', extras_usd: 'Extras', descuentos_usd: 'Descuentos',
+  base_usd: 'Base', vence: 'Vence', visible_cliente: 'La empresa la ve', archivo: 'Archivo', orden: 'Orden',
   zona: 'Zona', direccion: 'Dirección', lat: 'Latitud', lng: 'Longitud', turno: 'Turno', hora_inicio: 'Hora de salida', dias: 'Días', rol: 'Tipo de usuario', notas: 'Notas',
 };
 const UUID_HIST = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
@@ -3673,6 +3812,8 @@ const campoVisible = (k) => k in CON_NOMBRE || !(k === 'id' || k.endsWith('_id')
 const etiquetaHist = (k) => CAMPOS_HIST[k] || (k[0].toUpperCase() + k.slice(1)).replace(/_usd$/, '').replace(/_/g, ' ');
 function valorHist(k, v) {
   if (v === null || v === undefined || v === '') return 'sin dato';
+  if (k === 'archivo') return 'archivo adjunto';   // la ruta interna no dice nada
+  if (k === 'forma_pago') return { dolares: 'En dólares', bcv: 'En bolívares (BCV dólar)', euro: 'En bolívares (BCV euro)' }[v] || String(v);
   if (k in CON_NOMBRE) return histNombres?.[CON_NOMBRE[k]]?.[v] || 'otro';
   if (typeof v === 'boolean') return v ? 'sí' : 'no';
   if (k.endsWith('_usd') && Number.isFinite(Number(v))) return usd(v);
@@ -4525,6 +4666,7 @@ function salirCliente() {
   trazosC = {}; marcasC = {}; primeraC = true; clienteCtx = null; estadoC = {}; estadoCt = 0; rutaSelC = null; filasVivoC = []; turnoElegidoC = null; turnoAutoC = null;
   opcionesC = []; $('vista-cliente').classList.remove('menu-lateral');
   $('cc-tabs').hidden = true; limpiarDiasC();
+  cfLimpiar();
   // el formulario de servicio extra no pasa de una cuenta a otra
   empresaC = null; pasExtraC = { hay: false, manual: false, puesto: false };
   editExtraC = null; solExtraC = {}; abiertoExtraC = false; notaExtraC = null; pintarEdicionExtraC(); pintarFormExtraC();
@@ -4782,9 +4924,14 @@ async function verDiasNoTrabajados() {
   $('dn-admin').scrollIntoView({ block: 'start' }); $('dn-admin-titulo').focus({ preventScroll: true });
 }
 
-// Quincena en curso (1–15 y 16–fin de mes), igual que en el panel del administrador
-function quincenaC() {
-  const [a, m, d] = hoy().split('-');
+// Quincena en curso (1–15 y 16–fin de mes), igual que en el panel del administrador.
+// Con la opción 'corte_11_25' va del 11 al 25 y del 26 al 10 del mes siguiente.
+function quincenaC(dia = hoy()) {
+  const [a, m, d] = dia.split('-');
+  if (tieneOpcionC('corte_11_25')) {
+    const f = (mes, n) => new Date(Date.UTC(Number(a), Number(m) - 1 + mes, n)).toISOString().slice(0, 10);
+    return Number(d) <= 10 ? { desde: f(-1, 26), hasta: f(0, 10) } : Number(d) <= 25 ? { desde: f(0, 11), hasta: f(0, 25) } : { desde: f(0, 26), hasta: f(1, 10) };
+  }
   const fin = new Date(Date.UTC(Number(a), Number(m), 0)).toISOString().slice(8, 10);
   return Number(d) <= 15 ? { desde: `${a}-${m}-01`, hasta: `${a}-${m}-15` } : { desde: `${a}-${m}-16`, hasta: `${a}-${m}-${fin}` };
 }
@@ -4794,7 +4941,7 @@ function pagoQuincenaC(viajes, dias = []) {
   const ext = viajes.filter(x => x.estado !== 'Cancelado' && x.fecha >= q.desde && x.fecha <= q.hasta && esExtraC(x));
   const extras = sumaCobroC(ext), base = baseC() / 2;
   const desc = descuentoDias(dias, q.desde, q.hasta, base);
-  return { n: ext.length, extras, base, desc, total: dias === null ? null : base - desc + extras, periodo: 'del ' + Number(q.desde.slice(8)) + ' al ' + Number(q.hasta.slice(8)) };
+  return { n: ext.length, extras, base, desc, total: dias === null ? null : base - desc + extras, periodo: q.desde.slice(0, 7) === q.hasta.slice(0, 7) ? 'del ' + Number(q.desde.slice(8)) + ' al ' + Number(q.hasta.slice(8)) : 'del ' + diaCorto(q.desde) + ' al ' + diaCorto(q.hasta) };
 }
 const tarjetasQuincenaC = (p, destino = '') =>
   tarjeta('Servicios extra (quincena)', p ? usd(p.extras) : '-', p ? p.n + ' servicio' + (p.n === 1 ? '' : 's') + ' ' + p.periodo : '', 'text-emerald-300', destino) +
@@ -4851,7 +4998,7 @@ async function cargarInicioC() {
     setTimeout(() => mapaC.mapa.invalidateSize(), 80);
     const [, vj, pend, dias] = await Promise.all([
       cargarBaseC(),
-      db.rpc('cliente_viajes', { p_desde: [inicioSemana(), quincenaC().desde].sort()[0], p_hasta: quincenaC().hasta }),
+      db.rpc('cliente_viajes', { p_desde: [inicioSemana(), hoy().slice(0, 8) + '01', quincenaC().desde].sort()[0], p_hasta: quincenaC().hasta }),
       db.from('solicitudes').select('id', { count: 'exact', head: true }).eq('estado', 'Pendiente'),
       cargarDiasC(),
     ]);
@@ -5041,13 +5188,14 @@ async function cargarViajesC() {
 
 async function cargarCobrosC() {
   try {
+    cargarFacturasC();   // va aparte: si falla, el resto de Cobros sigue
     await cargarBaseC();
     const mesDesde = hoy().slice(0, 8) + '01';
-    const [{ data, error }, dias] = await Promise.all([db.rpc('cliente_viajes', { p_desde: mesDesde, p_hasta: quincenaC().hasta }), cargarDiasC()]);
+    const [{ data, error }, dias] = await Promise.all([db.rpc('cliente_viajes', { p_desde: [mesDesde, quincenaC().desde].sort()[0], p_hasta: quincenaC().hasta }), cargarDiasC()]);
     if (tieneOpcionC('dias_no_trabajados')) pintarListaDiasC(dias);
     if (error) throw new Error(error.message);
     const todos = data || [];
-    const delMes = todos.filter(x => x.fecha <= hoy());
+    const delMes = todos.filter(x => x.fecha >= mesDesde && x.fecha <= hoy());
     const desc = descuentoDias(dias, mesDesde, mesDesde.slice(0, 8) + '31', baseC());
     const mes = sumaCobroC(delMes) + baseC() - desc;
     $('c-cobros-kpis').innerHTML =
@@ -6103,6 +6251,660 @@ async function generarFacturaE() {
   decir(avisos);
 }
 
+/* ---------- Facturas de empresas guardadas: piezas comunes (administrador y cliente) ---------- */
+const FZ_BOTON = 'min-h-[44px] px-4 py-2 rounded-lg text-base sm:text-sm text-white disabled:opacity-50 transition ';
+const FZ_AZUL = FZ_BOTON + 'bg-blue-600 hover:bg-blue-500', FZ_GRIS = FZ_BOTON + 'bg-slate-700 hover:bg-slate-600';
+const FZ_VERDE = FZ_BOTON + 'bg-emerald-700 hover:bg-emerald-600', FZ_ROJO = FZ_BOTON + 'bg-rose-700 hover:bg-rose-600';
+const FZ_CAMPO = 'mt-1 w-full min-w-0 min-h-[44px] bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white';
+const FZ_COLUMNAS = 'id, empresa_id, numero, desde, hasta, base_usd, monto_usd, vence, pagada, pagada_en, visible_cliente, archivo';
+const FZ_RENGLON = 'id, factura_id, fecha, categoria, descripcion, monto_usd, orden';
+const FZ_DEPOSITO = 'facturas-empresas';
+const FZ_REAL = 'factura_id, forma_pago, total_bs, tasa_cobro, tasa_binance, real_usd';
+const FZ_CATEGORIAS = ['Extra transporte', 'Delivery'];   // solo si la empresa todavía no tiene ninguna
+const FZ_TIPOS = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png' };
+
+const fzOrdenados = (rs) => [...rs].sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)) || Number(a.orden || 0) - Number(b.orden || 0));
+function fzGrupos(rs) {
+  const g = new Map();
+  fzOrdenados(rs).forEach(r => { if (!g.has(r.categoria)) g.set(r.categoria, []); g.get(r.categoria).push(r); });
+  return [...g].map(([categoria, filas]) => ({ categoria, filas, total: round2(filas.reduce((t, r) => t + Number(r.monto_usd || 0), 0)) }));
+}
+// «12,50», «12.50» o «1.234,50»; NaN si no se entiende
+function fzMonto(texto) {
+  let t = String(texto ?? '').replace(/[\s$]/g, '');
+  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+  else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
+  return /^\d+(\.\d{1,2})?$/.test(t) ? Number(t) : NaN;
+}
+// El período que sigue al anterior; sin anterior, la quincena en curso
+function fzPeriodo(hastaAnterior, dia = hoy(), desdeAnterior = '') {
+  const iso = (a, m, d) => new Date(Date.UTC(a, m - 1, d)).toISOString().slice(0, 10);
+  if (!hastaAnterior) {
+    const [a, m, d] = dia.split('-').map(Number);
+    return d <= 15 ? { desde: iso(a, m, 1), hasta: iso(a, m, 15) } : { desde: iso(a, m, 16), hasta: iso(a, m + 1, 0) };
+  }
+  const [a0, m0, d0] = hastaAnterior.split('-').map(Number);
+  if (desdeAnterior && (Date.parse(hastaAnterior) - Date.parse(desdeAnterior)) / 86400000 < 7) {
+    const lunes = d0 + ((8 - new Date(Date.UTC(a0, m0 - 1, d0)).getUTCDay()) % 7 || 7);
+    return { desde: iso(a0, m0, lunes), hasta: iso(a0, m0, lunes + 4) };
+  }
+  const desde = iso(a0, m0, d0 + 1), [a, m, d] = desde.split('-').map(Number);
+  return { desde, hasta: d === 11 ? iso(a, m, 25) : d === 26 ? iso(a, m + 1, 10) : d === 1 ? iso(a, m, 15) : d === 16 ? iso(a, m + 1, 0) : '' };
+}
+const fzEnPeriodo = (f, fecha) => !!fecha && fecha >= f.desde && fecha <= f.hasta;
+const fzPeriodoTxt = (f) => 'del ' + diaCorto(f.desde) + ' al ' + diaCorto(f.hasta) + (String(f.hasta).slice(0, 4) !== hoy().slice(0, 4) ? ' de ' + String(f.hasta).slice(0, 4) : '');
+const fzExtras = (rs) => round2(rs.reduce((t, r) => t + Number(r.monto_usd || 0), 0));
+const fzPartesTxt = (f) => 'Base ' + usd(f.base_usd) + ' + extras ' + usd(round2(Number(f.monto_usd || 0) - Number(f.base_usd || 0)));
+// Primero la base fija, aparte los servicios extra con su total y al final el TOTAL («medio»: el formulario del administrador)
+function fzCuerpoHtml(f, rs, botones, medio = '') {
+  const linea = (t, v, clase) => `<p class="flex justify-between gap-3 text-base sm:text-sm ${clase}"><span>${t}</span><span class="whitespace-nowrap">${usd(v)}</span></p>`;
+  return linea('Base fija', f.base_usd, 'font-semibold text-white') + medio
+    + `<div class="space-y-3 border-t border-slate-800 pt-3"><h3 class="font-semibold text-white">Servicios extra</h3>${fzListaHtml(rs, botones)}${linea('Total servicios extra', fzExtras(rs), 'text-slate-100')}</div>`
+    + linea('TOTAL', f.monto_usd, 'font-bold text-white border-t border-slate-800 pt-3');
+}
+// Renglones por categoría; «botones» pone las acciones de cada uno (solo el administrador)
+function fzListaHtml(rs, botones) {
+  return fzGrupos(rs).map(g => `<section><h4 class="flex justify-between gap-3 font-semibold text-white text-base sm:text-sm border-b border-slate-800 pb-1"><span class="min-w-0 break-words">${esc(g.categoria)}</span><span class="whitespace-nowrap">${usd(g.total)}</span></h4>
+    <ul class="divide-y divide-slate-800">${g.filas.map(r => `<li class="py-2 space-y-2"><div class="flex justify-between gap-3 text-base sm:text-sm">
+      <p class="min-w-0 break-words text-slate-100">${esc(r.descripcion)}<span class="block text-slate-400">${esc(fechaC(r.fecha))}</span></p>
+      <p class="whitespace-nowrap text-slate-100">${usd(r.monto_usd)}</p></div>${botones ? botones(r) : ''}</li>`).join('')}</ul></section>`).join('')
+    || '<p class="text-base sm:text-sm text-slate-400">Todavía no tiene servicios extra.</p>';
+}
+function fzDocHtml(f, rs, emp) {
+  const e = emp || {}, grupos = fzGrupos(rs);
+  const fila = (t, v, clase = '') => `<tr class="${clase}"><td>${esc(t)}</td><td class="der">${usd(v)}</td></tr>`;
+  return `
+    <div style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-start">
+      <div style="display:flex;gap:12px;align-items:center">
+        <img src="logo.jpg" alt="" style="height:56px;width:auto" />
+        <div><h4>Fino Transportes</h4><div style="font-size:.8rem;color:#55625b">RIF: 274321250 · 0412-8809811</div></div>
+      </div>
+      <div style="text-align:right"><h4>Factura de servicios${f.numero ? ' N.º ' + esc(f.numero) : ''}</h4>
+        <div style="font-size:.8rem;color:#55625b">Emitida: ${esc(fechaC(hoy()))}<br>Período: ${esc(fechaC(f.desde))} al ${esc(fechaC(f.hasta))}${f.vence ? '<br>Vence: ' + esc(fechaC(f.vence)) : ''}${f.pagada ? '<br><strong>Pagada' + (f.pagada_en ? ' el ' + esc(fechaC(f.pagada_en)) : '') + '</strong>' : ''}</div></div>
+    </div>
+    <div style="margin-top:14px;font-size:.9rem"><strong>Cliente:</strong> ${esc(e.nombre)}
+      ${e.rif ? ' · <strong>RIF:</strong> ' + esc(e.rif) : ''}${e.persona_contacto ? ' · <strong>Contacto:</strong> ' + esc(e.persona_contacto) : ''}${e.telefono ? ' · <strong>Tel.:</strong> ' + esc(e.telefono) : ''}</div>
+    <table><tbody>${fila('Base fija', f.base_usd, 'tot')}</tbody></table>
+    <h4 style="margin-top:14px">Servicios extra</h4>
+    ${grupos.map(g => `<table>
+      <thead><tr><th colspan="3">${esc(g.categoria)}</th></tr><tr><th>Fecha</th><th>Descripción</th><th class="der">Monto</th></tr></thead>
+      <tbody>${g.filas.map(r => `<tr><td>${esc(fechaC(r.fecha))}</td><td>${esc(r.descripcion)}</td><td class="der">${usd(r.monto_usd)}</td></tr>`).join('')}
+      <tr class="tot"><td colspan="2">Subtotal ${esc(g.categoria)}</td><td class="der">${usd(g.total)}</td></tr></tbody></table>`).join('')}
+    <table><tbody>${fila('Total servicios extra', fzExtras(rs), 'tot')}${fila('TOTAL', f.monto_usd, 'neto')}</tbody></table>`;
+}
+function fzImprimir(f, rs, emp) {
+  $('factura-doc-g').innerHTML = fzDocHtml(f, rs, emp);
+  marcarImpresion('factura-doc-g');
+  window.print();
+}
+async function fzVerArchivo(rutaArchivo, decir) {
+  const w = window.open('', '_blank');   // se abre antes de esperar: si no, el teléfono la bloquea
+  let url, falla;
+  try { const r = await db.storage.from(FZ_DEPOSITO).createSignedUrl(rutaArchivo, 60); url = r.data?.signedUrl; falla = r.error; }
+  catch (e) { falla = e; }
+  if (!url) { w?.close(); return decir(('No se pudo abrir el archivo. ' + textoFallo(falla)).trim()); }
+  if (w) { w.opener = null; w.location.href = url; decir(''); } else decir('El teléfono no dejó abrir la ventana. El enlace dura 1 minuto.', url);
+}
+const fzEnlaceHtml = (url) => url ? `<p><a href="${esc(url)}" target="_blank" rel="noopener" class="inline-flex items-center min-h-[44px] text-base sm:text-sm text-blue-400 underline">Abrir archivo</a></p>` : '';
+
+/* ---------- Facturas de empresas: administrador ---------- */
+const fzFormVacio = () => ({ fecha: '', categoria: '', otra: false, texto: '', descripcion: '', monto: '' });
+const FZ_NADA = () => ({ lista: null, reales: [], empresas: [], falla: '', abierta: null, renglones: null, fallaDetalle: '', categorias: [], form: fzFormVacio(), editando: null, nueva: null, datos: null, msgDatos: '', enlace: '', msg: '', msgForm: '', msgAccion: '', enfocar: '' });
+const fz = { turno: 0, turnoDetalle: 0, ocupado: false, ...FZ_NADA() };
+const fzActual = () => fz.lista?.find(f => f.id === fz.abierta) || null;
+const fzEmpresa = (id) => fz.empresas.find(e => e.id === id);
+const fzNombre = (id) => fzEmpresa(id)?.nombre || 'Empresa';
+const fzAMedias = () => !!(fz.nueva || fz.datos || fz.editando || (fz.abierta && (fz.form.descripcion || fz.form.monto)));
+const fzBoton = (clase, accion, texto) => `<button type="button" class="${clase}" onclick="${accion}" ${fz.ocupado ? 'disabled' : ''}>${texto}</button>`;
+function fzLimpiar() {
+  fz.turno++; fz.turnoDetalle++; fz.ocupado = false; Object.assign(fz, FZ_NADA());
+  $('fz-cuerpo').innerHTML = ''; $('factura-doc-g').innerHTML = '';
+}
+async function fzCargar() {
+  const turno = ++fz.turno;
+  fz.falla = ''; fzPintar();
+  let em, fa, re;
+  try {
+    [em, fa, re] = await Promise.all([
+      db.from('empresas').select('id, nombre, rif, persona_contacto, telefono, tarifa_base_mensual_usd, activa, forma_pago').order('nombre'),
+      db.from('facturas_empresas').select(FZ_COLUMNAS).order('desde', { ascending: false }),
+      db.from('facturas_empresas_real').select(FZ_REAL),
+    ]);
+  } catch (e) { fa = { error: e }; }
+  if (turno !== fz.turno) return;
+  const error = em?.error || fa.error;
+  if (error) { fz.falla = textoFallo(error) || 'Revisa tu conexión.'; return fzPintar(); }
+  fz.empresas = em.data || []; fz.lista = fa.data || []; fz.reales = re?.error ? [] : re?.data || [];
+  if (fz.abierta && !fzActual()) { fz.abierta = null; fz.form = fzFormVacio(); fz.editando = null; }
+  fzPintar();
+  if (fz.abierta) await fzDetalle();
+}
+// Renglones de la factura abierta y categorías ya usadas en las facturas de esa empresa
+async function fzDetalle() {
+  const turno = ++fz.turnoDetalle, f = fzActual();
+  if (!f) return;
+  const ids = fz.lista.filter(x => x.empresa_id === f.empresa_id).map(x => x.id);
+  let r, c;
+  try {
+    [r, c] = await Promise.all([
+      db.from('facturas_empresas_renglones').select(FZ_RENGLON).eq('factura_id', f.id).order('fecha').order('orden'),
+      db.from('facturas_empresas_renglones').select('categoria').in('factura_id', ids),
+    ]);
+  } catch (e) { r = { error: e }; }
+  if (turno !== fz.turnoDetalle) return;
+  const error = r.error || c.error;
+  if (error) { fz.fallaDetalle = textoFallo(error) || 'Revisa tu conexión.'; return fzPintar(); }
+  fz.fallaDetalle = ''; fz.renglones = r.data || [];
+  const usadas = [...new Set([...(c.data || []), ...fz.renglones].map(x => x.categoria).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  fz.categorias = usadas.length ? usadas : [...FZ_CATEGORIAS];
+  if (!fz.editando && !fzEnPeriodo(f, fz.form.fecha)) fz.form.fecha = fzFechaPropuesta(f);
+  fzPintar();
+}
+// Hoy si cae en el período; si no, la última que se usó
+function fzFechaPropuesta(f, ultima = '') {
+  if (fzEnPeriodo(f, hoy())) return hoy();
+  return ultima || fzOrdenados(fz.renglones || []).pop()?.fecha || f.desde;
+}
+async function fzAbrir(id) {
+  if (fz.ocupado) return;
+  if (fz.abierta !== id) { fz.renglones = null; fz.form = fzFormVacio(); fz.editando = null; fz.datos = null; }
+  fz.abierta = id; fz.nueva = null; fz.msg = ''; fz.msgForm = ''; fz.msgDatos = ''; fz.msgAccion = ''; fz.enlace = ''; fz.fallaDetalle = '';
+  fzPintar();
+  await fzDetalle();
+}
+function fzVolver() {
+  if (fz.ocupado) return;
+  if ((fz.form.descripcion || fz.form.monto) && !confirm('Hay un viaje sin guardar. ¿Salir sin guardarlo?')) return;
+  fz.turnoDetalle++; fz.abierta = null; fz.renglones = null; fz.form = fzFormVacio(); fz.editando = null; fz.datos = null; fz.msg = ''; fz.msgForm = ''; fz.msgDatos = ''; fz.msgAccion = ''; fz.enlace = '';
+  fzPintar();
+}
+// Una sola operación a la vez: botones apagados mientras tanto
+async function fzHacer(tarea, donde = 'msg') {
+  if (fz.ocupado) return;
+  fz.ocupado = true; fz.msg = ''; fz.msgForm = ''; fz.msgDatos = ''; fz.msgAccion = ''; fz.enlace = ''; fzPintar();
+  try { await tarea(); }
+  catch (e) { fz[donde] = 'No se pudo: ' + (textoFallo(e) || 'revisa tu conexión.'); }
+  finally {
+    fz.ocupado = false; fzPintar();
+    if (fz.msgAccion) $('fz-msg-accion')?.scrollIntoView({ block: 'nearest' });
+  }
+}
+// Aviso de las acciones de abajo (archivo, mostrar, pagar, borrar)
+function fzAvisar(t, url = '') { fz.msgAccion = t; fz.enlace = url; fzPintar(); $('fz-msg-accion')?.scrollIntoView({ block: 'nearest' }); }
+// El total lo calcula la base: después de cambiar algo se vuelve a leer
+// Lo calcula la base: aquí solo se lee
+async function fzLeerReal(id) {
+  let r;
+  try { r = await db.from('facturas_empresas_real').select(FZ_REAL).eq('factura_id', id).maybeSingle(); }
+  catch (e) { r = { error: e }; }
+  fz.reales = fz.reales.filter(x => x.factura_id !== id).concat(!r.error && r.data ? [r.data] : []);
+}
+async function fzRefrescar(id) {
+  const { data, error } = await db.from('facturas_empresas').select(FZ_COLUMNAS).eq('id', id).maybeSingle();
+  if (error) { fz.msg = 'Se guardó, pero no se pudo actualizar la pantalla. Recarga la página.'; return; }
+  if (data && fz.lista) fz.lista = fz.lista.map(f => f.id === id ? data : f);
+  await fzLeerReal(id);
+  ganRefrescar();
+  if (fz.abierta === id) await fzDetalle();
+}
+
+function fzNueva(empresaId) {
+  if (fz.ocupado) return;
+  const activas = fz.empresas.filter(e => e.activa !== false);
+  const emp = activas.find(e => e.id === empresaId) || activas[0];
+  if (!emp) { fz.msg = 'No hay empresas activas.'; return fzPintar(); }
+  const ultima = (fz.lista || []).filter(f => f.empresa_id === emp.id).sort((a, b) => String(a.hasta).localeCompare(String(b.hasta)) || String(a.desde).localeCompare(String(b.desde))).pop();
+  const base = round2(Number(emp.tarifa_base_mensual_usd || 0) / 2);
+  fz.nueva = { empresa: emp.id, ...fzPeriodo(ultima?.hasta, undefined, ultima?.desde), base: base ? String(base).replace('.', ',') : '' };
+  fz.msg = ''; fzPintar();
+}
+function fzCancelarNueva() { if (fz.ocupado) return; fz.nueva = null; fz.msg = ''; fzPintar(); }
+async function fzCrear(ev) {
+  ev?.preventDefault();
+  const n = fz.nueva;
+  if (!n || fz.ocupado) return;
+  const base = n.base.trim() === '' ? 0 : fzMonto(n.base);
+  if (!n.desde || !n.hasta || n.desde > n.hasta) { fz.msg = 'Revisa las fechas: «Desde» no puede ser posterior a «Hasta».'; return fzPintar(); }
+  if (Number.isNaN(base)) { fz.msg = 'No entendí la base. Escribe solo el número, por ejemplo 12,50.'; return fzPintar(); }
+  let abrir = null, aviso = '';
+  await fzHacer(async () => {
+    const ya = await db.from('facturas_empresas').select('id').eq('empresa_id', n.empresa).eq('desde', n.desde).eq('hasta', n.hasta).limit(1);
+    if (ya.error) throw ya.error;
+    if (ya.data?.length) { abrir = ya.data[0].id; aviso = 'Ya había una factura de ' + fzNombre(n.empresa) + ' ' + fzPeriodoTxt(n) + '. Te la abrí.'; }
+    else {
+      const { data, error } = await db.from('facturas_empresas')
+        .insert({ empresa_id: n.empresa, desde: n.desde, hasta: n.hasta, base_usd: base, monto_usd: base }).select(FZ_COLUMNAS).single();
+      if (error) throw error;
+      fz.lista = [data, ...(fz.lista || [])]; abrir = data.id;
+      await fzLeerReal(data.id);
+    }
+    fz.nueva = null;
+  });
+  if (!abrir) return;
+  if (!fz.lista?.some(f => f.id === abrir)) { await fzCargar(); }
+  await fzAbrir(abrir);
+  if (aviso) { fz.msg = aviso; fzPintar(); }
+}
+
+function fzCategoria(i) {
+  if (fz.ocupado) return;
+  fz.form.otra = i < 0; fz.form.categoria = i < 0 ? '' : fz.categorias[i]; fz.msgForm = '';
+  fz.enfocar = i < 0 ? 'fz-otra' : ''; fzPintar();
+}
+async function fzGuardarRenglon(ev) {
+  ev?.preventDefault();
+  const f = fzActual(), v = fz.form;
+  if (!f || f.pagada || fz.ocupado) return;
+  const decir = (t) => { fz.msgForm = t; fzPintar(); };
+  if (!fzEnPeriodo(f, v.fecha)) return decir('Esa fecha está fuera del período (' + fzPeriodoTxt(f) + '). No se guardó.');
+  let categoria = (v.otra ? v.texto : v.categoria).trim();
+  categoria = fz.categorias.find(c => c.toLowerCase() === categoria.toLowerCase()) || categoria;
+  const descripcion = v.descripcion.trim(), monto = fzMonto(v.monto);
+  if (!categoria) return decir('Elige una categoría.');
+  if (categoria.length > 40) return decir('La categoría es muy larga (máximo 40 letras).');
+  if (!descripcion) return decir('Escribe la descripción.');
+  if (Number.isNaN(monto)) return decir('Escribe el monto con números, por ejemplo 12,50.');
+  const editando = fz.editando, datos = { fecha: v.fecha, categoria, descripcion, monto_usd: monto };
+  await fzHacer(async () => {
+    const t = db.from('facturas_empresas_renglones');
+    const { error } = editando ? await t.update(datos).eq('id', editando) : await t.insert({ factura_id: f.id, ...datos });
+    if (error) throw error;
+    if (!fz.categorias.includes(categoria)) fz.categorias.push(categoria);
+    fz.editando = null;
+    fz.form = { ...fzFormVacio(), fecha: v.fecha, categoria: editando ? '' : categoria };   // para cargar el siguiente
+    fz.msgForm = (editando ? 'Cambios guardados: ' : 'Agregado: ') + descripcion + ', ' + usd(monto) + '.';
+    fz.enfocar = 'fz-desc';
+    await fzRefrescar(f.id);
+  }, 'msgForm');
+}
+function fzEditar(id) {
+  const f = fzActual(), r = fz.renglones?.find(x => x.id === id);
+  if (!f || f.pagada || !r || fz.ocupado) return;
+  fz.editando = id; fz.msgForm = '';
+  fz.form = { fecha: r.fecha, categoria: r.categoria, otra: !fz.categorias.includes(r.categoria), texto: r.categoria, descripcion: r.descripcion, monto: Number(r.monto_usd).toFixed(2).replace('.', ',') };
+  fz.enfocar = 'fz-desc'; fzPintar();
+}
+function fzCancelarEdicion() {
+  const f = fzActual();
+  if (!f || fz.ocupado) return;
+  fz.editando = null; fz.msgForm = ''; fz.form = { ...fzFormVacio(), fecha: fzFechaPropuesta(f) };
+  fzPintar();
+}
+async function fzBorrarRenglon(id) {
+  const f = fzActual(), r = fz.renglones?.find(x => x.id === id);
+  if (!f || f.pagada || !r || fz.ocupado || !confirm('¿Borrar «' + r.descripcion + '» de ' + usd(r.monto_usd) + '?')) return;
+  await fzHacer(async () => {
+    const { error } = await db.from('facturas_empresas_renglones').delete().eq('id', id);
+    if (error) return alert('No se pudo borrar: ' + textoFallo(error));
+    if (fz.editando === id) { fz.editando = null; fz.form = { ...fzFormVacio(), fecha: fzFechaPropuesta(f) }; }
+    await fzRefrescar(f.id);
+  });
+}
+
+function fzAbrirDatos() {
+  const f = fzActual();
+  if (!f || f.pagada || fz.ocupado) return;
+  fz.datos = { base: Number(f.base_usd || 0).toFixed(2).replace('.', ','), numero: f.numero || '' }; fz.msgDatos = ''; fzPintar();
+}
+function fzCerrarDatos() { if (fz.ocupado) return; fz.datos = null; fz.msgDatos = ''; fzPintar(); }
+// Al cambiar la base, el total lo recalcula la base de datos: se vuelve a leer la fila
+async function fzGuardarDatos(ev) {
+  ev?.preventDefault();
+  const f = fzActual(), d = fz.datos;
+  if (!f || f.pagada || !d || fz.ocupado) return;
+  const base = d.base.trim() === '' ? 0 : fzMonto(d.base), numero = d.numero.trim();
+  const decir = (t) => { fz.msgDatos = t; fzPintar(); };
+  if (Number.isNaN(base)) return decir('No entendí la base. Escribe solo el número, por ejemplo 12,50.');
+  if (numero.length > 40) return decir('El número es muy largo (máximo 40).');
+  await fzHacer(async () => {
+    const { data, error } = await db.from('facturas_empresas').update({ base_usd: base, numero: numero || null }).eq('id', f.id).eq('pagada', false).select('id');
+    if (error) throw error;
+    if (!data?.length) throw new Error('La factura ya no se puede cambiar.');
+    fz.datos = null;
+    await fzRefrescar(f.id);
+  }, 'msgDatos');
+}
+function fzDatosHtml(f) {
+  if (f.pagada) return '';
+  const d = fz.datos;
+  if (!d) return `<div>${fzBoton(FZ_GRIS, 'fzAbrirDatos()', 'Cambiar base o número')}</div>`;
+  const campo = (k, mas) => `<input value="${esc(d[k])}" oninput="fz.datos.${k}=this.value" class="${FZ_CAMPO}" ${mas}>`;
+  return `<form onsubmit="fzGuardarDatos(event)" novalidate class="border border-slate-800 rounded-xl p-3 space-y-3">
+    <label class="block text-base sm:text-sm text-slate-300">Base fija ($)${campo('base', 'inputmode="decimal" autocomplete="off"')}</label>
+    <label class="block text-base sm:text-sm text-slate-300">Número de factura${campo('numero', 'maxlength="40"')}</label>
+    <p role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(fz.msgDatos)}</p>
+    <div class="flex flex-wrap gap-2"><button type="submit" class="${FZ_AZUL}" ${fz.ocupado ? 'disabled' : ''}>${fz.ocupado ? 'Guardando…' : 'Guardar'}</button>${fzBoton(FZ_GRIS, 'fzCerrarDatos()', 'Cancelar')}</div>
+  </form>`;
+}
+
+async function fzCambiar(f, cambios) {
+  await fzHacer(async () => {
+    const { error } = await db.from('facturas_empresas').update(cambios).eq('id', f.id);
+    if (error) throw error;
+    await fzRefrescar(f.id);
+  }, 'msgAccion');
+}
+async function fzMostrar(si) {
+  const f = fzActual();
+  if (!f || f.pagada || fz.ocupado) return;
+  if (si && !confirm(fzNombre(f.empresa_id) + ' verá esta factura ' + fzPeriodoTxt(f) + ' por ' + usd(f.monto_usd) + '. ¿Mostrarla?')) return;
+  await fzCambiar(f, { visible_cliente: si });
+}
+async function fzPagar(si) {
+  const f = fzActual();
+  if (!f || fz.ocupado) return;
+  if (si) { fz.editando = null; fz.form = fzFormVacio(); fz.datos = null; }
+  await fzCambiar(f, { pagada: si, pagada_en: si ? hoy() : null });
+}
+function fzElegirArchivo() { if (!fz.ocupado) $('fz-archivo').click(); }
+// Orden seguro: subir, guardar la ruta y solo entonces borrar el anterior
+async function fzAdjuntar(input) {
+  const archivo = input.files?.[0], f = fzActual();
+  input.value = '';
+  if (!archivo || !f || f.pagada || fz.ocupado) return;
+  const ext = FZ_TIPOS[archivo.type];
+  if (!ext) return fzAvisar('Ese archivo no sirve. Tiene que ser un PDF o una foto (JPG o PNG).');
+  if (archivo.size > 10 * 1024 * 1024) return fzAvisar('El archivo pesa más de 10 MB. Elige uno más pequeño.');
+  await fzHacer(async () => {
+    const deposito = db.storage.from(FZ_DEPOSITO), nueva = f.empresa_id + '/' + crypto.randomUUID() + '.' + ext, vieja = f.archivo;
+    const subida = await deposito.upload(nueva, archivo, { contentType: archivo.type });
+    if (subida.error) throw subida.error;
+    let guardado;
+    try { guardado = await db.from('facturas_empresas').update({ archivo: nueva }).eq('id', f.id).eq('pagada', false).select('id'); }
+    catch (e) { guardado = { error: e }; }
+    if (guardado.error || !guardado.data?.length) {
+      await deposito.remove([nueva]);
+      throw guardado.error || new Error('La factura ya no se puede cambiar.');
+    }
+    if (vieja) await deposito.remove([vieja]);
+    fz.msgAccion = 'Archivo adjuntado.';
+    await fzRefrescar(f.id);
+  }, 'msgAccion');
+}
+async function fzQuitarArchivo() {
+  const f = fzActual();
+  if (!f?.archivo || f.pagada || fz.ocupado || !confirm('¿Quitar el archivo de esta factura?')) return;
+  await fzHacer(async () => {
+    const { error } = await db.from('facturas_empresas').update({ archivo: null }).eq('id', f.id);
+    if (error) throw error;
+    await db.storage.from(FZ_DEPOSITO).remove([f.archivo]);
+    await fzRefrescar(f.id);
+  }, 'msgAccion');
+}
+async function fzBorrar() {
+  const f = fzActual();
+  if (!f || f.pagada || fz.ocupado) return;
+  if (!confirm('¿Borrar la factura de ' + fzNombre(f.empresa_id) + ' ' + fzPeriodoTxt(f) + ' por ' + usd(f.monto_usd) + ' con todos sus viajes? No se puede deshacer.')) return;
+  await fzHacer(async () => {
+    const { data, error } = await db.from('facturas_empresas').delete().eq('id', f.id).eq('pagada', false).select('archivo');
+    if (error) throw error;
+    if (!data?.length) { fz.msgAccion = 'No se borró: la factura está pagada o ya no existe.'; return; }
+    if (data[0].archivo) await db.storage.from(FZ_DEPOSITO).remove([data[0].archivo]);
+    fz.lista = fz.lista.filter(x => x.id !== f.id);
+    fz.turnoDetalle++; fz.abierta = null; fz.renglones = null; fz.form = fzFormVacio(); fz.editando = null;
+    fz.msg = 'Factura borrada.';
+  }, 'msgAccion');
+}
+function fzArchivo() {
+  const f = fzActual();
+  if (f?.archivo) fzVerArchivo(f.archivo, fzAvisar);
+}
+function fzPdf() {
+  const f = fzActual();
+  if (f && fz.renglones) fzImprimir(f, fz.renglones, fzEmpresa(f.empresa_id));
+}
+
+// Si la empresa no paga en dólares, lo que de verdad entra (nunca se muestra a la empresa)
+function fzRealHtml(f, clase) {
+  const r = fz.reales.find(x => x.factura_id === f.id);
+  if ((r?.forma_pago || fzEmpresa(f.empresa_id)?.forma_pago || 'dolares') === 'dolares') return '';
+  if (r?.real_usd == null) return `<p class="${clase} text-amber-300">Todavía no se sabe lo que recibes de verdad.</p>`;
+  return `<p class="${clase} text-slate-400 break-words">${esc(['Recibes de verdad ' + usd(r.real_usd), r.total_bs != null ? pgBs(r.total_bs) : '', r.tasa_cobro != null ? 'tasa ' + pgNumero(r.tasa_cobro) : '', r.tasa_binance != null ? 'Binance ' + pgNumero(r.tasa_binance) : ''].filter(Boolean).join(' · '))}</p>`;
+}
+function fzEstadoHtml(f) {
+  const [t, c] = f.pagada ? ['Pagada', OK] : f.visible_cliente ? ['La empresa la ve', 'border-slate-700 text-slate-300'] : ['Borrador', WARN];
+  return `<span class="inline-block text-base sm:text-sm px-2 py-0.5 rounded-full border ${c}">${t}</span>`;
+}
+function fzFormHtml(f) {
+  const v = fz.form;
+  const chip = (i, texto, on) => `<button type="button" aria-pressed="${on}" onclick="fzCategoria(${i})" class="chip-ruta ${on ? 'chip-on' : ''} min-h-[44px] max-w-full break-words px-4 py-2 rounded-full border text-base sm:text-sm" ${fz.ocupado ? 'disabled' : ''}>${esc(texto)}</button>`;
+  const campo = (id, k, mas) => `<input id="${id}" value="${esc(v[k])}" oninput="fz.form.${k}=this.value" class="${FZ_CAMPO}" ${mas}>`;
+  return `<form onsubmit="fzGuardarRenglon(event)" novalidate class="border border-slate-800 rounded-xl p-3 space-y-3">
+    <h4 class="font-semibold text-white">${fz.editando ? 'Editar viaje' : 'Agregar viaje'}</h4>
+    <label class="block text-base sm:text-sm text-slate-300">Fecha${campo('fz-fecha', 'fecha', 'type="date"')}</label>
+    <div><p class="text-base sm:text-sm text-slate-300 mb-1">Categoría</p><div role="group" aria-label="Categoría" class="flex flex-wrap gap-2">${fz.categorias.map((c, i) => chip(i, c, !v.otra && v.categoria === c)).join('')}${chip(-1, 'Otra', v.otra)}</div>
+      ${v.otra ? `<label class="block text-base sm:text-sm text-slate-300 mt-2">Nombre de la categoría${campo('fz-otra', 'texto', 'maxlength="40"')}</label>` : ''}</div>
+    <label class="block text-base sm:text-sm text-slate-300">Descripción${campo('fz-desc', 'descripcion', 'maxlength="200"')}</label>
+    <label class="block text-base sm:text-sm text-slate-300">Monto ($)${campo('fz-monto', 'monto', 'inputmode="decimal" autocomplete="off"')}</label>
+    <p role="status" class="text-base sm:text-sm text-amber-300 break-words">${esc(fz.msgForm)}</p>
+    <div class="flex flex-wrap gap-2"><button type="submit" class="${FZ_AZUL}" ${fz.ocupado ? 'disabled' : ''}>${fz.ocupado ? 'Guardando…' : fz.editando ? 'Guardar cambios' : 'Agregar'}</button>${fz.editando ? fzBoton(FZ_GRIS, 'fzCancelarEdicion()', 'Cancelar') : ''}</div>
+  </form>`;
+}
+function fzAbiertaHtml(f) {
+  const rs = fz.renglones;
+  const cabeza = `${fzBoton(FZ_GRIS, 'fzVolver()', '← Volver a la lista')}
+    <div class="space-y-1"><p class="text-white font-semibold break-words">${esc(fzNombre(f.empresa_id))}</p>
+      <p class="text-base sm:text-sm text-slate-300">${esc(fzPeriodoTxt(f))}${f.numero ? ' · N.º ' + esc(f.numero) : ''}</p>${fzEstadoHtml(f)}${f.pagada ? `<span class="ml-2 text-base sm:text-sm text-slate-400">${f.visible_cliente ? 'La empresa la ve' : 'La empresa no la ve'}</span>` : ''}
+      <p class="text-4xl font-bold text-white break-words">${usd(f.monto_usd)}</p>${fzRealHtml(f, 'text-base sm:text-sm')}</div>
+    <p role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(fz.msg)}</p>`;
+  if (fz.fallaDetalle) return cabeza + `<p class="text-base sm:text-sm text-rose-400">No se pudieron cargar los viajes. ${esc(fz.fallaDetalle)}</p>${fzBoton(FZ_AZUL, 'fzDetalle()', 'Reintentar')}`;
+  if (!rs) return cabeza + '<p class="text-base sm:text-sm text-slate-400">Cargando…</p>';
+  const acciones = f.pagada ? null : (r) => `<div class="flex flex-wrap justify-end gap-3">${fzBoton(FZ_GRIS, `fzEditar('${esc(r.id)}')`, 'Editar')}${fzBoton(FZ_ROJO, `fzBorrarRenglon('${esc(r.id)}')`, 'Borrar')}</div>`;
+  return cabeza + fzDatosHtml(f)
+    + fzCuerpoHtml(f, rs, acciones, f.pagada ? '<p class="text-base sm:text-sm text-slate-300">Está pagada y no se puede cambiar. Para cambiarla o mostrarla, toca «Deshacer pago».</p>' : fzFormHtml(f))
+    + `<p id="fz-msg-accion" role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(fz.msgAccion)}</p>${fzEnlaceHtml(fz.enlace)}
+    <div class="flex flex-wrap gap-3 border-t border-slate-800 pt-3">
+      ${f.pagada ? '' : fzBoton(FZ_GRIS, `fzMostrar(${!f.visible_cliente})`, f.visible_cliente ? 'Ocultar a la empresa' : 'Mostrar a la empresa')}
+      ${f.pagada ? fzBoton(FZ_GRIS, 'fzPagar(false)', 'Deshacer pago') : fzBoton(FZ_VERDE, 'fzPagar(true)', 'Marcar pagada')}
+      ${fzBoton(FZ_GRIS, 'fzPdf()', 'Imprimir / guardar PDF')}
+      ${f.archivo ? fzBoton(FZ_GRIS, 'fzArchivo()', 'Ver archivo') : ''}
+      ${f.pagada ? '' : fzBoton(FZ_GRIS, 'fzElegirArchivo()', f.archivo ? 'Cambiar archivo' : 'Adjuntar archivo')}
+      ${f.archivo && !f.pagada ? fzBoton(FZ_GRIS, 'fzQuitarArchivo()', 'Quitar archivo') : ''}
+      ${f.pagada ? '' : fzBoton(FZ_ROJO, 'fzBorrar()', 'Borrar factura')}</div>`;
+}
+function fzNuevaHtml() {
+  const n = fz.nueva;
+  const campo = (k, mas) => `<input value="${esc(n[k])}" oninput="fz.nueva.${k}=this.value" class="${FZ_CAMPO}" ${mas}>`;
+  return `<form onsubmit="fzCrear(event)" novalidate class="border border-slate-800 rounded-xl p-3 space-y-3">
+    <h4 class="font-semibold text-white">Nueva factura</h4>
+    <label class="block text-base sm:text-sm text-slate-300">Empresa<select onchange="fzNueva(this.value)" class="${FZ_CAMPO}">${fz.empresas.filter(e => e.activa !== false).map(e => `<option value="${esc(e.id)}" ${e.id === n.empresa ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select></label>
+    <div class="grid sm:grid-cols-3 gap-3">
+      <label class="block text-base sm:text-sm text-slate-300">Desde${campo('desde', 'type="date"')}</label>
+      <label class="block text-base sm:text-sm text-slate-300">Hasta${campo('hasta', 'type="date"')}</label>
+      <label class="block text-base sm:text-sm text-slate-300">Base ($)${campo('base', 'inputmode="decimal" autocomplete="off"')}</label></div>
+    <p role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(fz.msg)}</p>
+    <div class="flex flex-wrap gap-2"><button type="submit" class="${FZ_AZUL}" ${fz.ocupado ? 'disabled' : ''}>${fz.ocupado ? 'Creando…' : 'Crear factura'}</button>${fzBoton(FZ_GRIS, 'fzCancelarNueva()', 'Cancelar')}</div>
+  </form>`;
+}
+function fzListadoHtml() {
+  if (fz.nueva) return fzNuevaHtml();
+  const orden = [...fz.lista].sort((a, b) => !!a.pagada - !!b.pagada || String(b.desde).localeCompare(String(a.desde)));
+  return fzBoton(FZ_AZUL, 'fzNueva()', 'Nueva factura')
+    + `<p role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(fz.msg)}</p>`
+    + (orden.length ? `<ul class="divide-y divide-slate-800">${orden.map(f => `<li class="py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="min-w-0"><p class="text-slate-100 break-words">${esc(fzNombre(f.empresa_id))}</p><p class="text-base sm:text-sm text-slate-400">${esc(fzPeriodoTxt(f))}</p>${fzEstadoHtml(f)}</div>
+      <div class="flex flex-wrap items-center gap-3"><div><span class="text-lg font-semibold text-white whitespace-nowrap">${usd(f.monto_usd)}</span><p class="text-base sm:text-sm text-slate-400">${fzPartesTxt(f)}</p>${fzRealHtml(f, 'text-base sm:text-xs')}</div>${fzBoton(FZ_GRIS, `fzAbrir('${esc(f.id)}')`, 'Abrir')}</div></li>`).join('')}</ul>`
+      : '<p class="text-base sm:text-sm text-slate-400">Todavía no hay facturas de empresas.</p>');
+}
+function fzPintar() {
+  const f = fzActual();
+  $('fz-cuerpo').innerHTML = fz.falla ? `<p class="text-base sm:text-sm text-rose-400">No se pudieron cargar las facturas. ${esc(fz.falla)}</p>${fzBoton(FZ_AZUL, 'fzCargar()', 'Reintentar')}`
+    : !fz.lista ? '<p class="text-base sm:text-sm text-slate-400">Cargando…</p>'
+    : f ? fzAbiertaHtml(f) : fzListadoHtml();
+  const el = fz.enfocar && !fz.ocupado && $(fz.enfocar);
+  if (el) { fz.enfocar = ''; el.focus(); }
+}
+
+/* ---------- Facturas de empresas: cliente (solo lectura) ---------- */
+const cf = { turno: 0, lista: [], falla: false, abierta: null, renglones: {}, msg: '', enlace: '', ocupado: false };
+function cfLimpiar() {
+  cf.turno++; Object.assign(cf, { lista: [], falla: false, abierta: null, renglones: {}, msg: '', enlace: '', ocupado: false });
+  $('cf-bloque').classList.add('hidden'); $('cf-cuerpo').innerHTML = ''; $('factura-doc-g').innerHTML = '';
+}
+async function cargarFacturasC() {
+  if (!clienteCtx) return;
+  const turno = ++cf.turno;
+  let r;
+  try {
+    r = await db.from('facturas_empresas').select(FZ_COLUMNAS).eq('empresa_id', clienteCtx.empresaId).eq('visible_cliente', true).order('desde', { ascending: false });
+  } catch (e) { r = { error: e }; }
+  if (turno !== cf.turno) return;
+  cf.falla = !!r.error; cf.lista = r.data || []; cf.renglones = {}; cf.msg = ''; cf.enlace = ''; cf.ocupado = false;
+  cfPintar();
+  if (cf.abierta) await cfLeer(cf.abierta);
+}
+async function cfLeer(id) {
+  if (cf.renglones[id]) return cf.renglones[id];
+  const turno = cf.turno;
+  let r;
+  try { r = await db.from('facturas_empresas_renglones').select(FZ_RENGLON).eq('factura_id', id).order('fecha').order('orden'); }
+  catch (e) { r = { error: e }; }
+  if (turno !== cf.turno) return null;
+  if (r.error) { cf.msg = 'No se pudo cargar el detalle. ' + textoFallo(r.error); cfPintar(); return null; }
+  cf.renglones[id] = r.data || []; cf.msg = ''; cfPintar();
+  return cf.renglones[id];
+}
+async function cfDetalle(id) {
+  cf.abierta = cf.abierta === id ? null : id; cf.msg = ''; cf.enlace = ''; cfPintar();
+  if (cf.abierta) await cfLeer(id);
+}
+async function cfPdf(id) {
+  if (cf.ocupado) return;
+  cf.ocupado = true; cfPintar();
+  const rs = await cfLeer(id), f = cf.lista.find(x => x.id === id);
+  cf.ocupado = false; cfPintar();
+  if (rs && f) fzImprimir(f, rs, empresaC);
+}
+function cfArchivo(id) {
+  const f = cf.lista.find(x => x.id === id);
+  if (f?.archivo) fzVerArchivo(f.archivo, (t, url = '') => { cf.msg = t; cf.enlace = url; cfPintar(); });
+}
+function cfPintar() {
+  $('cf-bloque').classList.toggle('hidden', !cf.falla && !cf.lista.length);
+  const boton = (clase, accion, texto) => `<button type="button" class="${clase}" onclick="${accion}" ${cf.ocupado ? 'disabled' : ''}>${texto}</button>`;
+  $('cf-cuerpo').innerHTML = cf.falla ? `<p class="text-base sm:text-sm text-rose-400">No se pudieron cargar tus facturas.</p>${boton(FZ_AZUL, 'cargarFacturasC()', 'Reintentar')}`
+    : `<p role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(cf.msg)}</p>${fzEnlaceHtml(cf.enlace)}
+    <ul class="divide-y divide-slate-800">${cf.lista.map(f => { const abierta = cf.abierta === f.id, rs = cf.renglones[f.id]; return `<li class="py-3 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2"><div><p class="text-slate-100">Factura ${esc(fzPeriodoTxt(f))}</p>
+        <span class="inline-block text-base sm:text-sm px-2 py-0.5 rounded-full border ${f.pagada ? OK : WARN}">${f.pagada ? 'Pagada' : 'Por pagar'}</span></div>
+        <div><span class="text-2xl font-bold text-white whitespace-nowrap">${usd(f.monto_usd)}</span><p class="text-base sm:text-sm text-slate-400">${fzPartesTxt(f)}</p></div></div>
+      <div class="flex flex-wrap gap-2">${boton(FZ_AZUL, `cfDetalle('${esc(f.id)}')`, abierta ? 'Ocultar detalle' : 'Ver detalle')}${boton(FZ_GRIS, `cfPdf('${esc(f.id)}')`, 'Descargar PDF')}${f.archivo ? boton(FZ_GRIS, `cfArchivo('${esc(f.id)}')`, 'Ver archivo') : ''}</div>
+      ${abierta ? (rs ? `<div class="space-y-3">${fzCuerpoHtml(f, rs)}</div>` : cf.msg ? '' : '<p class="text-base sm:text-sm text-slate-400">Cargando…</p>') : ''}</li>`; }).join('')}</ul>`;
+}
+
+/* ---------- Cuánto deja cada empresa (solo administrador) ---------- */
+// Cada renglón cuenta una vez, por su fecha. Una base fija solo entra si el período completo de su factura cae dentro de las fechas
+function gananciaPorEmpresa({ desde, hasta, empresas, facturas, reales, renglones, pagos, renglonesPago, gastos = [] }) {
+  const r2 = (n) => Math.round(n * 100) / 100;
+  const suma = (l) => r2(l.reduce((t, x) => t + Number(x.monto_usd || 0), 0));
+  const dentro = (r) => r.fecha >= desde && r.fecha <= hasta;
+  const completa = (d) => d.desde >= desde && d.hasta <= hasta, toca = (d) => d.desde <= hasta && d.hasta >= desde;
+  const filas = new Map();
+  const fila = (id) => {
+    if (!filas.has(id)) filas.set(id, { id, nombre: empresas.find(e => e.id === id)?.nombre || 'Empresa', cobrado: 0, choferes: 0, otros: 0, sinFactura: true, sinReal: false });
+    return filas.get(id);
+  };
+  let baseCobrada = 0, baseChoferes = 0, sinEmpresa = 0, nSinEmpresa = 0, descuentos = 0, solos = 0, pagosFuera = 0;
+  const basesFuera = [];
+
+  facturas.forEach(f => {
+    const rs = renglones.filter(r => r.factura_id === f.id && dentro(r)), entra = completa(f);
+    if (!entra && toca(f) && Number(f.base_usd)) basesFuera.push({ id: f.empresa_id, nombre: empresas.find(e => e.id === f.empresa_id)?.nombre || 'Empresa', desde: f.desde, hasta: f.hasta });
+    if (!entra && !rs.length) return;
+    const g = fila(f.empresa_id), monto = Number(f.monto_usd || 0);
+    g.sinFactura = false;
+    const total = cobroReal(f, reales.find(x => x.factura_id === f.id), empresas.find(e => e.id === f.empresa_id));
+    if (total === null) { g.sinReal = true; return; }
+    const factor = monto ? total / monto : 0;
+    g.cobrado = r2(g.cobrado + r2(suma(rs) * factor));
+    if (entra) baseCobrada = r2(baseCobrada + total - r2((monto - Number(f.base_usd || 0)) * factor));
+  });
+
+  pagos.forEach(p => {
+    const rs = renglonesPago.filter(r => r.factura_id === p.id && dentro(r)).sort((a, b) => a.fecha.localeCompare(b.fecha));
+    const entra = completa(p), factor = factorPago(p);
+    // Reparto acumulado: la suma de las partes convertidas da exactamente la conversión de la suma
+    let junto = 0, dado = 0;
+    rs.filter(r => r.tipo === 'extra').forEach(r => {
+      junto += Number(r.monto_usd || 0);
+      const v = r2(r2(junto * factor) - dado);
+      dado = r2(dado + v);
+      if (r.empresa_id) fila(r.empresa_id).choferes = r2(fila(r.empresa_id).choferes + v);
+      else { sinEmpresa = r2(sinEmpresa + v); nSinEmpresa++; }
+    });
+    descuentos = r2(descuentos + r2(suma(rs.filter(r => r.tipo === 'descuento')) * factor));
+    if (entra) {
+      const partes = partesPago(p);
+      baseChoferes = r2(baseChoferes + partes.base);
+      // Un pago calculado solo no trae renglones: sus extras no tienen empresa
+      if (!rs.length && (partes.extra || partes.desc)) { sinEmpresa = r2(sinEmpresa + partes.extra); descuentos = r2(descuentos + partes.desc); solos++; }
+    } else if (toca(p)) pagosFuera++;
+  });
+
+  // Gastos por su fecha: los de una empresa van en su fila; los demás son de todo el negocio
+  let gastosNegocio = 0;
+  gastos.filter(dentro).forEach(x => {
+    if (x.empresa_id) fila(x.empresa_id).otros = r2(fila(x.empresa_id).otros + Number(x.monto_usd || 0));
+    else gastosNegocio = r2(gastosNegocio + Number(x.monto_usd || 0));
+  });
+
+  const lista = [...filas.values()].sort((a, b) => a.nombre.localeCompare(b.nombre))
+    .map(g => ({ ...g, cobrado: g.sinReal ? null : g.cobrado, deja: g.sinReal ? null : r2(g.cobrado - g.choferes - g.otros) }));
+  const falta = lista.some(g => g.sinReal);
+  const total = falta ? null : r2(lista.reduce((t, g) => t + g.deja, 0) - sinEmpresa + baseCobrada - baseChoferes + descuentos - gastosNegocio);
+  return { filas: lista, sinEmpresa, nSinEmpresa, baseCobrada: falta ? null : baseCobrada, baseChoferes, descuentos, gastosNegocio, total, basesFuera, pagosFuera, solos };
+}
+
+function ganHtml(c) {
+  const dinero = (n) => n === null ? '—' : (n < 0 ? '−' : '') + usd(Math.abs(n));
+  const linea = (t, n, clase = 'text-slate-100') => `<p class="flex justify-between gap-3 text-base sm:text-sm"><span class="min-w-0 break-words text-slate-300">${t}</span><span class="whitespace-nowrap ${n < 0 ? 'text-amber-300' : clase}">${dinero(n)}</span></p>`;
+  const aviso = (t) => `<p class="text-base sm:text-sm text-amber-300 break-words">${t}</p>`;
+  return (c.nSinEmpresa ? aviso('Falta decir de qué empresa ' + (c.nSinEmpresa === 1 ? 'es 1 viaje' : 'son ' + c.nSinEmpresa + ' viajes') + ': la ganancia puede cambiar') : '')
+    + c.filas.filter(g => g.sinReal).map(g => aviso('Falta lo que recibes de verdad de ' + esc(g.nombre) + ': no se puede dar el total.')).join('')
+    + c.basesFuera.map(b => aviso('La base fija de ' + esc(b.nombre) + ' ' + esc(fzPeriodoTxt(b)) + ' no entra: su período no cae completo en estas fechas.')).join('')
+    + (c.pagosFuera ? aviso('La base fija de ' + (c.pagosFuera === 1 ? '1 pago a chofer' : c.pagosFuera + ' pagos a choferes') + ' no entra: su período no cae completo en estas fechas.') : '')
+    + (c.solos ? aviso('Hay pagos calculados solos: sus extras van en «Extras de choferes sin empresa».') : '')
+    + (c.filas.length ? c.filas.map(g => `<div class="border-t border-slate-800 pt-3 space-y-1"><h4 class="font-semibold text-white break-words">${esc(g.nombre)}</h4>
+        ${g.sinFactura ? aviso('Sin factura en estas fechas.') : ''}${linea('Extras cobrados', g.cobrado)}${linea('Extras de choferes', -g.choferes || 0)}${g.otros ? linea('Otros gastos de estos viajes', -g.otros) : ''}${linea('<strong>Te deja</strong>', g.deja, 'font-bold text-emerald-300')}</div>`).join('')
+      : '<p class="text-base sm:text-sm text-slate-400">No hay viajes de empresas en estas fechas.</p>')
+    + `<div class="border-t border-slate-800 pt-3 space-y-1">${linea('Extras de choferes sin empresa', -c.sinEmpresa || 0)}${linea('Base fija cobrada', c.baseCobrada)}${linea('Base fija de choferes', -c.baseChoferes || 0)}${linea('Descuentos a choferes', c.descuentos)}${linea('Gastos operativos', -c.gastosNegocio || 0)}${linea('<strong>Total</strong>', c.total, 'font-bold text-white')}</div>
+    <p class="text-base sm:text-xs text-slate-400">Sale de las facturas y pagos que están guardados y de los gastos operativos.</p>`;
+}
+
+const gan = { turno: 0 };
+function ganLimpiar() {
+  gan.turno++; $('gan-desde').value = ''; $('gan-hasta').value = ''; $('gan-cuerpo').innerHTML = ''; $('gan-bloque').open = false;
+}
+function ganRefrescar() { if ($('gan-bloque').open) ganCargar(); }
+async function ganCargar() {
+  const turno = ++gan.turno, decir = (t, clase = 'text-slate-400') => { $('gan-cuerpo').innerHTML = `<p class="text-base sm:text-sm ${clase}">${t}</p>`; };
+  decir('Cargando…');
+  let r, desde = $('gan-desde').value, hasta = $('gan-hasta').value;
+  try {
+    r = await Promise.all([
+      db.from('facturas_empresas').select('id, empresa_id, desde, hasta, base_usd, monto_usd'),
+      db.from('facturas_empresas_real').select('factura_id, forma_pago, real_usd'),
+      db.from('empresas').select('id, nombre, forma_pago'),
+      db.from('facturas_conductores').select('id, desde, hasta, base_usd, extras_usd, descuentos_usd, neto_usd, costo_real_usd, tasa_bcv, tasa_binance'),
+    ]);
+    if (turno !== gan.turno) return;
+    if (!r.some(x => x.error)) {
+      // Sin fechas elegidas: el período de la factura vigente
+      if (!desde || !hasta) { const p = rangoCuenta(hoy(), r[0].data, []); desde = desde || p.desde; hasta = hasta || p.hasta; $('gan-desde').value = desde; $('gan-hasta').value = hasta; }
+      if (desde > hasta) return decir('Revisa las fechas: «Desde» no puede ser posterior a «Hasta».', 'text-amber-300');
+      r = r.concat(await Promise.all([
+        db.from('facturas_empresas_renglones').select('factura_id, fecha, monto_usd').gte('fecha', desde).lte('fecha', hasta),
+        db.from('facturas_conductores_renglones').select('factura_id, fecha, tipo, monto_usd, empresa_id').gte('fecha', desde).lte('fecha', hasta),
+        db.from('gastos_operativos').select('fecha, monto_usd, empresa_id').gte('fecha', desde).lte('fecha', hasta),
+      ]));
+    }
+  } catch (e) { r = [{ error: e }]; }
+  if (turno !== gan.turno) return;
+  if (r.some(x => x.error)) return decir('No se pudieron cargar todos los datos. Vuelve a intentarlo.', 'text-rose-400');
+  const [facturas, reales, empresas, pagos, renglones, renglonesPago, gastos] = r.map(x => x.data || []);
+  $('gan-cuerpo').innerHTML = ganHtml(gananciaPorEmpresa({ desde, hasta, empresas, facturas, reales, renglones, pagos, renglonesPago, gastos }));
+}
+
 /* ---------- Pagos guardados a choferes: por pagar / pagados ---------- */
 let facturaActual = null;
 const round2 = (n) => Math.round(Number(n) * 100) / 100;
@@ -6140,26 +6942,344 @@ async function refrescarFacturasGuardadas() {
   if (n !== null) $('fc-msg').textContent = n ? (n === 1 ? '1 pago actualizado' : `${n} pagos actualizados`) + ' con los extras y descuentos nuevos.' : 'Los pagos por pagar ya están al día.';
 }
 
+/* El chofer cobra en bolívares a la tasa BCV; al dueño le cuesta los bolívares entre la tasa Binance. Las tasas y los bolívares los pone la base:
+   aquí solo se leen. Todo esto es solo del administrador */
+const PG_COLUMNAS = 'id, conductor_id, desde, hasta, base_usd, extras_usd, descuentos_usd, neto_usd, pagada, pagada_en, manual, total_bs, tasa_bcv, tasa_binance, costo_real_usd, conductores(nombre)';
+const pgFormVacio = () => ({ fecha: '', tipo: '', descripcion: '', monto: '', empresa: '' });
+const PG_NADA = () => ({ abierta: null, renglones: null, fallaDetalle: '', form: pgFormVacio(), editando: null, dividir: null, msg: '', msgForm: '', enfocar: '' });
+const pg = { turno: 0, turnoDetalle: 0, ocupado: false, lista: null, leida: null, empresas: null, ...PG_NADA() };
+const pgActual = () => pg.lista?.find(f => f.id === pg.abierta) || null;
+const pgAMedias = () => !!(pg.editando || pg.dividir || (pg.abierta && (pg.form.descripcion || pg.form.monto)));
+const pgBoton = (clase, accion, texto) => `<button type="button" class="${clase}" onclick="${accion}" ${pg.ocupado ? 'disabled' : ''}>${texto}</button>`;
+function pgLimpiar() {
+  pg.turno++; pg.turnoDetalle++; pg.ocupado = false; pg.lista = null; pg.leida = null; pg.empresas = null; Object.assign(pg, PG_NADA());
+  $('fg-lista').innerHTML = ''; $('fg-resumen').innerHTML = '';
+}
+const pgBs = (n) => 'Bs ' + FMT_USD.format(Number(n || 0));
+const pgNumero = (n) => Number(n).toLocaleString('es-VE', { maximumFractionDigits: 4 });
+// Base + extras − descuentos, desde los renglones
+function pgSumar(base, rs) {
+  const de = (tipo) => round2(rs.filter(r => r.tipo === tipo).reduce((t, r) => t + Number(r.monto_usd || 0), 0));
+  const extras_usd = de('extra'), descuentos_usd = de('descuento');
+  return { extras_usd, descuentos_usd, neto_usd: round2(Number(base || 0) + extras_usd - descuentos_usd) };
+}
+const pgDescuadrado = (f, rs) => !!(f.manual && !f.pagada && rs && pgSumar(f.base_usd, rs).neto_usd !== round2(f.neto_usd));
+const pgPartes = (f) => 'Base fija ' + usd(f.base_usd) + ' + extras ' + usd(f.extras_usd) + (Number(f.descuentos_usd) ? ' − descuentos ' + usd(f.descuentos_usd) : '');
+const pgDetalleBs = (f) => ['Al chofer: ' + usd(f.neto_usd), f.total_bs != null ? pgBs(f.total_bs) : '', f.tasa_bcv != null ? 'BCV ' + pgNumero(f.tasa_bcv) : '', f.tasa_binance != null ? 'Binance ' + pgNumero(f.tasa_binance) : ''].filter(Boolean).join(' · ');
+// De cuándo es la tasa de un pago sin pagar; en ámbar si tiene más de 6 horas
+function pgTasaTexto(leida, ahora = new Date()) {
+  const d = new Date(leida || '');
+  if (isNaN(d)) return null;
+  const dia = (x) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Caracas' }).format(x);
+  const cuando = (dia(d) === dia(ahora) ? 'hoy' : dia(d) === dia(new Date(ahora - 86400000)) ? 'ayer' : 'el ' + fechaC(dia(d))) + ' a las ' + horaLocal(leida);
+  const vieja = ahora - d > 6 * 3600000;
+  return { vieja, texto: vieja ? 'La tasa es de' + (cuando.startsWith('el ') ? 'l ' + cuando.slice(3) : ' ' + cuando) : 'Con la última tasa · ' + cuando };
+}
+function pgTasaHtml(f) {
+  if (f.costo_real_usd == null) return '';
+  if (f.pagada) return '<p class="text-base sm:text-xs text-slate-400">Con la tasa del día en que lo pagaste</p>';
+  const t = pgTasaTexto(pg.leida);
+  return t ? `<p class="text-base sm:text-xs ${t.vieja ? 'text-amber-300' : 'text-slate-400'}">${esc(t.texto)}</p>` : '';
+}
+const pgImporteHtml = (f, grande) => {
+  const color = f.pagada ? 'text-emerald-300' : 'text-amber-300';
+  return (f.costo_real_usd != null
+    ? `<p class="${grande} font-semibold ${color}">Te cuesta ${usd(f.costo_real_usd)}</p>${pgTasaHtml(f)}<p class="text-base sm:text-xs text-slate-400 break-words">${esc(pgDetalleBs(f))}</p>`
+    : `<p class="${grande} font-semibold ${color}">${usd(f.neto_usd)}</p>`);
+};
+
+async function pgLeerTasa() {
+  try {
+    const { data, error } = await db.from('tasas').select('leida_en').order('leida_en', { ascending: false }).limit(1);
+    return error ? null : data?.[0]?.leida_en || null;
+  } catch (e) { return null; }   // sin la hora de la tasa, simplemente no se muestra esa línea
+}
+// Para decir de qué empresa es cada extra; si no carga, no se muestra el selector (y no se pisa lo guardado)
+async function pgLeerEmpresas() {
+  try { const { data, error } = await db.from('empresas').select('id, nombre, activa').order('nombre'); return error ? null : data || []; }
+  catch (e) { return null; }
+}
+const pgOpciones = (elegida) => '<option value="">Sin asignar</option>' + pg.empresas.filter(e => e.activa !== false || e.id === elegida)
+  .map(e => `<option value="${esc(e.id)}" ${e.id === elegida ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('');
+const pgSinEmpresa = (rs) => rs.filter(r => r.tipo === 'extra' && !r.empresa_id).length;
+// Solo mientras el pago no esté pagado; no cambia ningún monto
+async function pgEmpresa(id, valor) {
+  const f = pgActual(), r = pg.renglones?.find(x => x.id === id);
+  if (!f || f.pagada || !r || !pg.empresas || pg.ocupado) return;
+  await pgHacer(async () => {
+    try {
+      const ya = await db.from('facturas_conductores').select('pagada').eq('id', f.id).maybeSingle();
+      if (ya.error) throw ya.error;
+      if (!ya.data || ya.data.pagada) throw new Error('Ese pago ya está pagado o no existe.');
+      const { error } = await db.from('facturas_conductores_renglones').update({ empresa_id: valor || null }).eq('id', id);
+      if (error) throw error;
+      r.empresa_id = valor || null;
+      ganRefrescar();
+    } catch (e) { alert('No se pudo cambiar la empresa: ' + textoFallo(e)); }
+  });
+}
 async function pintarFacturasGuardadas() {
-  const { data, error } = await db.from('facturas_conductores')
-    .select('id, conductor_id, desde, hasta, neto_usd, pagada, pagada_en, conductores(nombre)')
-    .order('hasta', { ascending: false }).order('creado_en', { ascending: false });
-  if (error) { $('fg-lista').innerHTML = `<p class="py-3 text-sm text-rose-300">No se pudieron cargar los pagos: ${esc(textoFallo(error))}</p>`; return; }
-  const f = data || [];
-  const sin = f.filter(x => !x.pagada), liq = f.filter(x => x.pagada);
-  const suma = (l) => l.reduce((s, x) => s + Number(x.neto_usd || 0), 0);
-  $('fg-resumen').innerHTML =
-    tarjeta('Por pagar', usd(suma(sin)), sin.length + (sin.length === 1 ? ' pago' : ' pagos'), 'text-amber-300') +
-    tarjeta('Pagados', usd(suma(liq)), liq.length + (liq.length === 1 ? ' pago' : ' pagos'), 'text-emerald-300');
-  $('fg-lista').innerHTML = f.length ? f.map(x => `<div class="py-2 flex flex-wrap items-center justify-between gap-2">
-      <div><p class="text-slate-100">${esc(x.conductores?.nombre)} <span class="text-xs text-slate-400">Del ${esc(fechaC(x.desde))} al ${esc(fechaC(x.hasta))}</span></p>
-        <p class="text-xs ${x.pagada ? 'text-emerald-300' : 'text-amber-300'}">${x.pagada ? 'Pagado' + (x.pagada_en ? ' el ' + esc(fechaC(x.pagada_en)) : '') : 'Por pagar'}</p></div>
-      <div class="flex items-center gap-3"><span class="font-semibold ${x.pagada ? 'text-emerald-300' : 'text-amber-300'}">${usd(x.neto_usd)}</span>
+  const turno = ++pg.turno;
+  const [{ data, error }, leida, empresas] = await Promise.all([
+    db.from('facturas_conductores').select(PG_COLUMNAS).order('hasta', { ascending: false }).order('creado_en', { ascending: false }),
+    pgLeerTasa(),
+    pgLeerEmpresas(),
+  ]);
+  if (turno !== pg.turno) return;
+  if (error) { $('fg-resumen').innerHTML = ''; $('fg-lista').innerHTML = `<p class="py-3 text-sm text-rose-300">No se pudieron cargar los pagos: ${esc(textoFallo(error))}</p>`; return; }
+  pg.lista = data || []; pg.leida = leida; pg.empresas = empresas;
+  ganRefrescar();
+  const sin = pg.lista.filter(x => !x.pagada), liq = pg.lista.filter(x => x.pagada);
+  const tira = (titulo, l, color) => tarjeta(titulo, usd(l.reduce((t, x) => t + costoPago(x), 0)),
+    l.length + (l.length === 1 ? ' pago' : ' pagos') + (l.some(x => x.costo_real_usd != null) ? ' · lo que te cuesta' : ''), color);
+  $('fg-resumen').innerHTML = tira('Por pagar', sin, 'text-amber-300') + tira('Pagados', liq, 'text-emerald-300');
+  if (pg.abierta && !pgActual()) Object.assign(pg, PG_NADA());
+  pgPintar();
+  if (pg.abierta) await pgDetalle();
+}
+async function pgDetalle() {
+  const turno = ++pg.turnoDetalle, f = pgActual();
+  if (!f) return;
+  let r;
+  try { r = await db.from('facturas_conductores_renglones').select('id, factura_id, fecha, tipo, descripcion, monto_usd, orden, empresa_id').eq('factura_id', f.id).order('fecha').order('orden'); }
+  catch (e) { r = { error: e }; }
+  if (turno !== pg.turnoDetalle) return;
+  if (r.error) { pg.fallaDetalle = textoFallo(r.error) || 'Revisa tu conexión.'; return pgPintar(); }
+  pg.fallaDetalle = ''; pg.renglones = fzOrdenados(r.data || []);
+  if (!pg.editando && !fzEnPeriodo(f, pg.form.fecha)) pg.form.fecha = fzEnPeriodo(f, hoy()) ? hoy() : pg.renglones[pg.renglones.length - 1]?.fecha || f.desde;
+  pgPintar();
+}
+async function pgAbrir(id) {
+  if (pg.ocupado) return;
+  Object.assign(pg, PG_NADA()); pg.abierta = id;
+  pgPintar();
+  await pgDetalle();
+}
+function pgVolver() {
+  if (pg.ocupado) return;
+  if ((pg.dividir || pg.form.descripcion || pg.form.monto) && !confirm('Hay un viaje o descuento sin guardar. ¿Salir sin guardarlo?')) return;
+  pg.turnoDetalle++; Object.assign(pg, PG_NADA()); pgPintar();
+}
+async function pgHacer(tarea, donde = 'msg') {
+  if (pg.ocupado) return;
+  pg.ocupado = true; pg.msg = ''; pg.msgForm = ''; pgPintar();
+  try { await tarea(); }
+  catch (e) { pg[donde] = 'No se pudo: ' + (textoFallo(e) || 'revisa tu conexión.'); }
+  finally { pg.ocupado = false; pgPintar(); }
+}
+// Lo que dice la base ahora mismo (puede haber cambiado en otro equipo); solo si se puede tocar
+async function pgLeer(id) {
+  const { data, error } = await db.from('facturas_conductores').select('id, base_usd, pagada, manual').eq('id', id).maybeSingle();
+  if (error) throw error;
+  if (!data || data.pagada || !data.manual) throw new Error('Ese pago ya está pagado o no existe: no se puede cambiar.');
+  return data;
+}
+// Guarda el total sumando otra vez los renglones de la base, nunca los de la pantalla. Los bolívares y las tasas los pone la base
+async function pgRecalcular(id) {
+  const f = await pgLeer(id);
+  const r = await db.from('facturas_conductores_renglones').select('tipo, monto_usd').eq('factura_id', id);
+  if (r.error) throw r.error;
+  const { data, error } = await db.from('facturas_conductores').update(pgSumar(f.base_usd, r.data || [])).eq('id', id).eq('pagada', false).select('id');
+  if (error) throw error;
+  if (!data?.length) throw new Error('Ese pago ya no se puede cambiar.');
+}
+// Después de tocar un renglón: recalcula y vuelve a leer todo
+async function pgTrasRenglon(id) {
+  try { await pgRecalcular(id); }
+  catch (e) { pg.msg = 'El cambio se guardó, pero el total no se actualizó. Toca «Actualizar total». ' + textoFallo(e); }
+  await pintarFacturasGuardadas();
+}
+
+function pgTipo(tipo) { if (pg.ocupado) return; pg.form.tipo = tipo; pg.msgForm = ''; pgPintar(); }
+async function pgGuardarRenglon(ev) {
+  ev?.preventDefault();
+  const f = pgActual(), v = pg.form;
+  if (!f || !f.manual || f.pagada || pg.ocupado) return;
+  const decir = (t) => { pg.msgForm = t; pgPintar(); };
+  if (!fzEnPeriodo(f, v.fecha)) return decir('Esa fecha está fuera del período (' + fzPeriodoTxt(f) + '). No se guardó.');
+  if (!v.tipo) return decir('Toca «Viaje extra» o «Descuento».');
+  const descripcion = v.descripcion.trim(), monto = fzMonto(v.monto);
+  if (!descripcion) return decir('Escribe la descripción.');
+  if (descripcion.length > 200) return decir('La descripción es muy larga (máximo 200 letras).');
+  if (Number.isNaN(monto)) return decir('Escribe el monto con números, por ejemplo 12,50.');
+  const editando = pg.editando, datos = { fecha: v.fecha, tipo: v.tipo, descripcion, monto_usd: monto };
+  if (pg.empresas) datos.empresa_id = v.tipo === 'extra' && v.empresa ? v.empresa : null;
+  await pgHacer(async () => {
+    await pgLeer(f.id);
+    const t = db.from('facturas_conductores_renglones');
+    const { error } = editando ? await t.update(datos).eq('id', editando) : await t.insert({ factura_id: f.id, ...datos });
+    if (error) throw error;
+    pg.editando = null;
+    pg.form = { ...pgFormVacio(), fecha: v.fecha, tipo: editando ? '' : v.tipo };
+    pg.msgForm = (editando ? 'Cambios guardados: ' : 'Agregado: ') + descripcion + ', ' + usd(monto) + '.';
+    pg.enfocar = 'pg-desc';
+    await pgTrasRenglon(f.id);
+  }, 'msgForm');
+}
+function pgEditar(id) {
+  const f = pgActual(), r = pg.renglones?.find(x => x.id === id);
+  if (!f || !f.manual || f.pagada || !r || pg.ocupado) return;
+  pg.editando = id; pg.msgForm = ''; pg.dividir = null;
+  pg.form = { fecha: r.fecha, tipo: r.tipo, descripcion: r.descripcion, monto: Number(r.monto_usd).toFixed(2).replace('.', ','), empresa: r.empresa_id || '' };
+  pg.enfocar = 'pg-desc'; pgPintar();
+}
+function pgCancelarEdicion() {
+  const f = pgActual();
+  if (!f || pg.ocupado) return;
+  pg.editando = null; pg.msgForm = ''; pg.form = { ...pgFormVacio(), fecha: fzEnPeriodo(f, hoy()) ? hoy() : f.desde };
+  pgPintar();
+}
+async function pgBorrar(id) {
+  const f = pgActual(), r = pg.renglones?.find(x => x.id === id);
+  if (!f || !f.manual || f.pagada || !r || pg.ocupado || !confirm('¿Borrar «' + r.descripcion + '» de ' + usd(r.monto_usd) + '?')) return;
+  await pgHacer(async () => {
+    try {
+      await pgLeer(f.id);
+      const { error } = await db.from('facturas_conductores_renglones').delete().eq('id', id);
+      if (error) throw error;
+    } catch (e) { return alert('No se pudo borrar: ' + textoFallo(e)); }   // junto al botón que se tocó
+    if (pg.editando === id) { pg.editando = null; pg.form = pgFormVacio(); }
+    await pgTrasRenglon(f.id);
+  });
+}
+/* Dividir un extra que junta varios viajes: las partes tienen que sumar exactamente el original */
+const pgCentimos = (n) => Math.round(Number(n) * 100);
+function pgDividir(id) {
+  const f = pgActual(), r = pg.renglones?.find(x => x.id === id);
+  if (!f || !f.manual || f.pagada || !r || r.tipo !== 'extra' || pg.ocupado) return;
+  const parte = () => ({ monto: '', empresa: r.empresa_id || '', descripcion: r.descripcion });
+  pg.dividir = { id, partes: [parte(), parte()], msg: '' }; pg.editando = null; pg.msg = ''; pgPintar();
+}
+function pgCerrarDividir() { if (pg.ocupado) return; pg.dividir = null; pgPintar(); }
+function pgOtraParte() {
+  const d = pg.dividir, r = pg.renglones?.find(x => x.id === d?.id);
+  if (!r || pg.ocupado || d.partes.length >= 10) return;
+  d.partes.push({ monto: '', empresa: r.empresa_id || '', descripcion: r.descripcion }); pgPintar();
+}
+function pgQuitarParte(i) { if (pg.ocupado || !pg.dividir || pg.dividir.partes.length <= 2) return; pg.dividir.partes.splice(i, 1); pgPintar(); }
+function pgResto() {
+  const d = pg.dividir, r = pg.renglones?.find(x => x.id === d?.id);
+  if (!r) return '';
+  const falta = pgCentimos(r.monto_usd) - d.partes.reduce((t, p) => t + (pgCentimos(fzMonto(p.monto)) || 0), 0);
+  return falta > 0 ? 'Falta repartir ' + usd(falta / 100) : falta < 0 ? 'Te pasaste por ' + usd(-falta / 100) : 'Las partes suman ' + usd(r.monto_usd) + '.';
+}
+function pgParte(i, k, valor) { pg.dividir.partes[i][k] = valor; if (k === 'monto') $('pg-resto').textContent = pgResto(); }
+async function pgGuardarDivision(ev) {
+  ev?.preventDefault();
+  const f = pgActual(), d = pg.dividir, r = pg.renglones?.find(x => x.id === d?.id);
+  if (!f || !f.manual || f.pagada || !r || pg.ocupado) return;
+  const decir = (t) => { d.msg = t; pgPintar(); };
+  const partes = d.partes.map(p => ({ monto_usd: fzMonto(p.monto), descripcion: p.descripcion.trim(), empresa: p.empresa }));
+  if (partes.some(p => !(p.monto_usd > 0))) return decir('Cada parte necesita un monto mayor que cero.');
+  if (partes.some(p => !p.descripcion || p.descripcion.length > 200)) return decir('Cada parte necesita una descripción (máximo 200 letras).');
+  if (partes.reduce((t, p) => t + pgCentimos(p.monto_usd), 0) !== pgCentimos(r.monto_usd)) return decir('Las partes tienen que sumar ' + usd(r.monto_usd) + '. ' + pgResto());
+  d.msg = '';
+  await pgHacer(async () => {
+    const tabla = () => db.from('facturas_conductores_renglones');
+    try {
+      await pgLeer(f.id);
+      const antes = await tabla().select('id, monto_usd').eq('id', r.id).maybeSingle();
+      if (antes.error) throw antes.error;
+      if (!antes.data || pgCentimos(antes.data.monto_usd) !== pgCentimos(r.monto_usd)) throw new Error('Ese viaje cambió en otro equipo. Vuelve a abrir el pago.');
+      const nuevas = await tabla().insert(partes.map(p => ({ factura_id: f.id, fecha: r.fecha, tipo: 'extra', descripcion: p.descripcion, monto_usd: p.monto_usd,
+        ...(pg.empresas ? { empresa_id: p.empresa || null } : { empresa_id: r.empresa_id ?? null }) }))).select('id');
+      if (nuevas.error) throw nuevas.error;
+      const borrado = await tabla().delete().eq('id', r.id).select('id');
+      if (borrado.error || !borrado.data?.length) {
+        // Solo se quitan las partes si el original sigue ahí: así nunca se pierde el viaje
+        const sigue = await tabla().select('id').eq('id', r.id).maybeSingle();
+        if (sigue.error) throw new Error('No se pudo terminar: revisa que el viaje no haya quedado repetido.');
+        if (sigue.data) {
+          const quitar = await tabla().delete().in('id', (nuevas.data || []).map(x => x.id));
+          if (quitar.error) throw new Error('No se pudo terminar y quedaron partes repetidas: bórralas a mano.');
+          throw borrado.error || new Error('No se pudo quitar el viaje original. No se cambió nada.');
+        }
+      }
+      pg.dividir = null;
+    } catch (e) { d.msg = 'No se pudo dividir: ' + (textoFallo(e) || 'revisa tu conexión.'); }
+    await pgTrasRenglon(f.id);
+  });
+}
+function pgDividirHtml(r) {
+  const d = pg.dividir;
+  const campo = (i, k, mas) => `<input value="${esc(d.partes[i][k])}" oninput="pgParte(${i}, '${k}', this.value)" class="${FZ_CAMPO}" ${mas}>`;
+  return `<form onsubmit="pgGuardarDivision(event)" novalidate class="border border-slate-800 rounded-xl p-3 space-y-3">
+    <h4 class="font-semibold text-white">Dividir ${usd(r.monto_usd)}</h4>
+    ${d.partes.map((p, i) => `<fieldset class="border-t border-slate-800 pt-2 space-y-2"><legend class="text-base sm:text-sm text-slate-300">Parte ${i + 1}</legend>
+      <label class="block text-base sm:text-sm text-slate-300">Monto ($)${campo(i, 'monto', 'inputmode="decimal" autocomplete="off"')}</label>
+      ${pg.empresas ? `<label class="block text-base sm:text-sm text-slate-300">Empresa<select onchange="pgParte(${i}, 'empresa', this.value)" class="${FZ_CAMPO}">${pgOpciones(p.empresa)}</select></label>` : ''}
+      <label class="block text-base sm:text-sm text-slate-300">Descripción${campo(i, 'descripcion', 'maxlength="200"')}</label>
+      ${d.partes.length > 2 ? pgBoton(FZ_GRIS, `pgQuitarParte(${i})`, 'Quitar esta parte') : ''}</fieldset>`).join('')}
+    <p id="pg-resto" role="status" class="text-base sm:text-sm text-slate-100">${esc(pgResto())}</p>
+    <p role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(d.msg)}</p>
+    <div class="flex flex-wrap gap-2"><button type="submit" class="${FZ_AZUL}" ${pg.ocupado ? 'disabled' : ''}>${pg.ocupado ? 'Guardando…' : 'Guardar partes'}</button>${pgBoton(FZ_GRIS, 'pgOtraParte()', 'Otra parte')}${pgBoton(FZ_GRIS, 'pgCerrarDividir()', 'Cancelar')}</div>
+  </form>`;
+}
+
+async function pgActualizarTotal() {
+  const f = pgActual();
+  if (!f || !f.manual || f.pagada || pg.ocupado) return;
+  await pgHacer(async () => { await pgRecalcular(f.id); await pintarFacturasGuardadas(); });
+}
+
+function pgEstadoHtml(f) {
+  return `<p class="text-base sm:text-sm ${f.pagada ? 'text-emerald-300' : 'text-amber-300'}">${f.pagada ? 'Pagado' + (f.pagada_en ? ' el ' + esc(fechaC(f.pagada_en)) : '') : 'Por pagar'}</p>`;
+}
+function pgListaHtml() {
+  return pg.lista.length ? pg.lista.map(x => `<div class="py-2 flex flex-wrap items-center justify-between gap-2">
+      <div class="min-w-0"><p class="text-slate-100 break-words">${esc(x.conductores?.nombre)} <span class="text-base sm:text-xs text-slate-400">Del ${esc(fechaC(x.desde))} al ${esc(fechaC(x.hasta))}</span></p>${pgEstadoHtml(x)}</div>
+      <div class="min-w-0">${pgImporteHtml(x, 'text-base')}<p class="text-base sm:text-xs text-slate-400 break-words">${esc(pgPartes(x))}</p></div>
+      <div class="flex flex-wrap items-center gap-3">${pgBoton('btn-fila bg-slate-700 hover:bg-slate-600 text-white px-3 py-1 rounded-lg text-xs', `pgAbrir('${esc(x.id)}')`, 'Abrir')}
         ${x.pagada
           ? `<button type="button" onclick="marcarFactura('${esc(x.id)}', false)" class="btn-fila text-xs text-slate-400 hover:text-slate-200">Deshacer</button>`
           : `<button type="button" onclick="marcarFactura('${esc(x.id)}', true)" class="btn-fila bg-emerald-700 hover:bg-emerald-600 text-white px-3 py-1 rounded-lg text-xs">Marcar pagado</button>`}
         <button type="button" onclick="borrarFacturaGuardada('${esc(x.id)}')" class="btn-fila text-xs text-rose-300 hover:text-rose-200">Borrar</button></div>
     </div>`).join('') : '<p class="py-3 text-sm text-slate-400">Todavía no hay pagos guardados.</p>';
+}
+function pgFormHtml() {
+  const v = pg.form;
+  const tipo = (k, t) => `<button type="button" aria-pressed="${v.tipo === k}" onclick="pgTipo('${k}')" class="chip-ruta ${v.tipo === k ? 'chip-on' : ''} flex-1 min-h-[44px] px-4 py-2 rounded-full border text-base" ${pg.ocupado ? 'disabled' : ''}>${t}</button>`;
+  const campo = (id, k, mas) => `<input id="${id}" value="${esc(v[k])}" oninput="pg.form.${k}=this.value" class="${FZ_CAMPO}" ${mas}>`;
+  return `<form onsubmit="pgGuardarRenglon(event)" novalidate class="border border-slate-800 rounded-xl p-3 space-y-3">
+    <h4 class="font-semibold text-white">${pg.editando ? 'Editar viaje o descuento' : 'Agregar viaje o descuento'}</h4>
+    <label class="block text-base sm:text-sm text-slate-300">Fecha${campo('pg-fecha', 'fecha', 'type="date"')}</label>
+    <div role="group" aria-label="Tipo" class="flex gap-2">${tipo('extra', 'Viaje extra')}${tipo('descuento', 'Descuento')}</div>
+    ${pg.empresas && v.tipo !== 'descuento' ? `<label class="block text-base sm:text-sm text-slate-300">Empresa (opcional)<select onchange="pg.form.empresa=this.value" class="${FZ_CAMPO}">${pgOpciones(v.empresa)}</select></label>` : ''}
+    <label class="block text-base sm:text-sm text-slate-300">Descripción${campo('pg-desc', 'descripcion', 'maxlength="200"')}</label>
+    <label class="block text-base sm:text-sm text-slate-300">Monto ($)${campo('pg-monto', 'monto', 'inputmode="decimal" autocomplete="off"')}</label>
+    <p role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(pg.msgForm)}</p>
+    <div class="flex flex-wrap gap-2"><button type="submit" class="${FZ_AZUL}" ${pg.ocupado ? 'disabled' : ''}>${pg.ocupado ? 'Guardando…' : pg.editando ? 'Guardar cambios' : 'Agregar'}</button>${pg.editando ? pgBoton(FZ_GRIS, 'pgCancelarEdicion()', 'Cancelar') : ''}</div>
+  </form>`;
+}
+function pgAbiertaHtml(f) {
+  const rs = pg.renglones, editable = f.manual && !f.pagada;
+  const linea = (t, v, clase = 'text-slate-100') => `<div class="flex justify-between gap-3"><dt class="text-slate-300">${t}</dt><dd class="whitespace-nowrap ${clase}">${v}</dd></div>`;
+  const cabeza = `<div class="py-3 space-y-3">${pgBoton(FZ_GRIS, 'pgVolver()', '← Volver a los pagos')}
+    <div class="space-y-1"><p class="text-white font-semibold break-words">${esc(f.conductores?.nombre)}</p><p class="text-base sm:text-sm text-slate-300">${esc(fzPeriodoTxt(f))}</p>${pgEstadoHtml(f)}${pgImporteHtml(f, 'text-2xl')}</div>
+    <p role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(pg.msg)}</p>
+    <dl class="text-base sm:text-sm space-y-1">${linea('Base fija', usd(f.base_usd))}${linea('Servicios extra', '+ ' + usd(f.extras_usd))}${linea('Descuentos', '− ' + usd(f.descuentos_usd))}${linea('Total al chofer', usd(f.neto_usd), 'font-bold text-white')}</dl>`;
+  if (pg.fallaDetalle) return cabeza + `<p class="text-base sm:text-sm text-rose-400">No se pudieron cargar los viajes. ${esc(pg.fallaDetalle)}</p>${pgBoton(FZ_AZUL, 'pgDetalle()', 'Reintentar')}</div>`;
+  if (!rs) return cabeza + '<p class="text-base sm:text-sm text-slate-400">Cargando…</p></div>';
+  return cabeza
+    + (pgDescuadrado(f, rs) ? `<p class="text-base sm:text-sm text-amber-300">El total no coincide con los viajes y descuentos.</p><div>${pgBoton(FZ_AZUL, 'pgActualizarTotal()', 'Actualizar total')}</div>` : '')
+    + (editable ? pgFormHtml() : f.pagada ? '<p class="text-base sm:text-sm text-slate-300">Está pagado y no se puede cambiar. Para cambiarlo, vuelve a los pagos y toca «Deshacer».</p>'
+      : '<p class="text-base sm:text-sm text-slate-300">Este pago se calcula solo con los viajes: aquí no se agregan.</p>')
+    + (pg.empresas && pgSinEmpresa(rs) ? `<p class="text-base sm:text-sm text-amber-300">${pgSinEmpresa(rs) === 1 ? '1 viaje' : pgSinEmpresa(rs) + ' viajes'} sin empresa</p>` : '')
+    + (rs.length ? `<h4 class="font-semibold text-white">Servicios extra y descuentos</h4><ul class="divide-y divide-slate-800">${rs.map(r => `<li class="py-2 space-y-2"><div class="flex justify-between gap-3 text-base sm:text-sm">
+        <p class="min-w-0 break-words text-slate-100">${esc(r.descripcion)}<span class="block text-slate-400">${esc(fechaC(r.fecha))} · ${r.tipo === 'descuento' ? 'Descuento' : 'Extra'}</span></p>
+        <p class="whitespace-nowrap ${r.tipo === 'descuento' ? 'text-amber-300' : 'text-slate-100'}">${r.tipo === 'descuento' ? '− ' : '+ '}${usd(r.monto_usd)}</p></div>
+        ${r.tipo !== 'extra' || !pg.empresas ? '' : f.pagada ? `<p class="text-base sm:text-sm text-slate-400">Empresa: ${esc(pg.empresas.find(e => e.id === r.empresa_id)?.nombre || 'Sin asignar')}</p>`
+          : `<label class="block text-base sm:text-sm text-slate-300">Empresa<select onchange="pgEmpresa('${esc(r.id)}', this.value)" class="${FZ_CAMPO}" ${pg.ocupado ? 'disabled' : ''}>${pgOpciones(r.empresa_id)}</select></label>`}
+        ${editable ? `<div class="flex flex-wrap justify-end gap-3">${pgBoton(FZ_GRIS, `pgEditar('${esc(r.id)}')`, 'Editar')}${r.tipo === 'extra' ? pgBoton(FZ_GRIS, `pgDividir('${esc(r.id)}')`, 'Dividir') : ''}${pgBoton(FZ_ROJO, `pgBorrar('${esc(r.id)}')`, 'Borrar')}</div>` : ''}${editable && pg.dividir?.id === r.id ? pgDividirHtml(r) : ''}</li>`).join('')}</ul>`
+      : f.manual ? '<p class="text-base sm:text-sm text-slate-400">Todavía no tiene viajes ni descuentos.</p>' : '')
+    + '</div>';
+}
+function pgPintar() {
+  if (!pg.lista) return;
+  const f = pgActual();
+  $('fg-lista').innerHTML = f ? pgAbiertaHtml(f) : pgListaHtml();
+  const el = pg.enfocar && !pg.ocupado && $(pg.enfocar);
+  if (el) { pg.enfocar = ''; el.focus(); }
 }
 
 async function marcarFactura(id, pagada) {
