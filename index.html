@@ -4,13 +4,22 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Fino Transportes — Panel de Control</title>
+  <script>
+    // Antes que las librerías, para no perder sus fallos de carga; se registran cuando el panel está listo y hay sesión
+    var fallosPendientes = [], anotarFallo = null;
+    function guardarFallo(e) {
+      const de = (x) => String(x.message || x.reason?.message || x.target?.src || x.reason);
+      if (fallosPendientes.length < 10 && !fallosPendientes.some(x => de(x) === de(e))) fallosPendientes.push(e);
+    }
+    function recibirFallo(e) { if (anotarFallo) anotarFallo(e); else guardarFallo(e); }
+    window.addEventListener('error', recibirFallo, true);
+    window.addEventListener('unhandledrejection', recibirFallo);
+  </script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
   <script src="mapa-base.js"></script>
-  <script src="https://unpkg.com/three@0.128.0/build/three.min.js" integrity="sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu" crossorigin="anonymous"></script>
-  <script src="https://unpkg.com/three@0.128.0/examples/js/controls/OrbitControls.js" integrity="sha384-wagZhIFgY4hD+7awjQjR4e2E294y6J2HSnd8eTNc15ZubTeQeVRZwhQJ+W6hnBsf" crossorigin="anonymous"></script>
   <link rel="icon" href="logo.jpg" />
   <link rel="manifest" href="manifest.webmanifest" />
   <meta name="theme-color" content="#1A2027" />
@@ -351,6 +360,26 @@
       #tabla-cuerpo td[colspan] { display:block; text-align:left; }
       #tabla-cuerpo td[colspan]::before { content:none; }
     }
+    /* Sin conexión: en el flujo, pegada bajo la cabecera y sin meterse sobre el menú lateral */
+    #banda-red { position: sticky; top: var(--alto-cabecera, 3.5rem); z-index: 1050; background: #FBEBB8; color: #5C3D00; border-bottom: 1px solid #E3C25A; padding: .4rem 1rem; font-size: .875rem; font-weight: 600; text-align: center; }
+    #banda-red:empty { display: none; }
+    @media (min-width: 768px) {
+      body:has(#vista-app:not(.hidden) #vista-admin:not(.hidden)) #banda-red, body:has(#vista-app:not(.hidden) #vista-chofer:not(.hidden)) #banda-red,
+      body:has(#vista-app:not(.hidden) #vista-cliente.menu-lateral:not(.hidden)) #banda-red { margin-left: var(--lateral); }
+    }
+    /* Teléfono: todo lo que se toca mide al menos 44 px de alto. Fuera quedan los controles y marcadores del mapa */
+    @media (max-width: 639.98px) {
+      body :is(button, select, summary, textarea, input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="range"])):not(.leaflet-control *):not(.leaflet-marker-icon *) { min-height: 44px !important; }
+      body a:is(.rounded, .rounded-lg, .rounded-full, .btn-wa):not(.hidden):not([hidden]):not(.leaflet-control *):not(.leaflet-marker-icon *) { min-height: 44px !important; display: inline-flex; align-items: center; justify-content: center; }
+      body a[href*="google.com/maps"]:not(.hidden):not(.leaflet-control *) { min-height: 44px !important; display: inline-flex; align-items: center; }
+      body summary:not(.flex):not(.leaflet-control *) { align-content: center; }
+      #btn-menu, #visor-colores button, td button { min-width: 44px; }
+      #tabla-cuerpo td.acciones { gap: 1rem; }
+      #visor-colores { flex-wrap: wrap; }
+      #rutas-gestion label:has(select) { min-width: 0; max-width: 100%; }
+      #rutas-gestion select { max-width: 100%; }
+      body [onclick^="borrar"] { margin-inline-start: .5rem; }
+    }
     @media print {
       body * { visibility:hidden !important; }
       .fdoc.imprimir, .fdoc.imprimir * { visibility:visible !important; }
@@ -377,6 +406,7 @@
       </div>
     </div>
   </header>
+  <div id="banda-red" role="status"></div>
 
   <div id="velo-menu" onclick="cerrarMenu(true)" aria-hidden="true"></div>
   <main class="max-w-7xl mx-auto px-4 py-6">
@@ -640,6 +670,19 @@
             <p id="hist-estado" role="status" class="text-sm text-slate-400 empty:hidden"></p>
             <ul id="hist-lista" class="divide-y divide-slate-800 text-sm"></ul>
             <button type="button" id="hist-mas" onclick="cargarHistorial(true)" class="hidden min-h-[44px] sm:min-h-0 text-sm bg-slate-700 hover:bg-slate-600 disabled:opacity-50 text-white px-4 py-2 rounded-lg transition">Ver más</button>
+          </section>
+          <section class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3" aria-labelledby="disp-titulo">
+            <h3 id="disp-titulo" class="font-semibold text-white">Avisos en el teléfono</h3>
+            <p class="text-sm text-slate-300">Cada persona los activa en su propio teléfono, con el botón Activar avisos.</p>
+            <ul id="disp-lista" class="divide-y divide-slate-800 text-sm"></ul>
+          </section>
+          <section class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3" aria-labelledby="fallos-titulo">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 id="fallos-titulo" class="font-semibold text-white">Fallos del panel</h3>
+              <button type="button" id="fallos-vistos" onclick="marcarFallosVistos()" class="hidden text-sm bg-slate-700 hover:bg-slate-600 disabled:opacity-50 text-white px-4 py-2 rounded-lg transition">Marcar como vistos</button>
+            </div>
+            <p id="fallos-msg" role="status" class="text-sm text-rose-400 empty:hidden"></p>
+            <ul id="fallos-lista" class="divide-y divide-slate-800 text-sm"></ul>
           </section>
         </div>
 
@@ -1175,6 +1218,106 @@ function tarjeta(titulo, valor, nota = '', color = 'text-white', destino = '') {
    ===================================================================== */
 let usuarioActual = null;
 let iniciando = false;
+let rolActual = '';
+
+/* ---------- Registro de fallos del panel: nunca lleva formularios, datos de personas ni lo que va tras ? o # en una dirección ---------- */
+const fallosVistos = new Set();
+let fallosEnviados = 0, registrandoFallo = false;
+function limpiarTexto(t) {
+  return String(t ?? '')
+    // direcciones: fuera parámetros y hash, conservando :línea:columna
+    .replace(/((?:https?:|file:|blob:)?\/[^\s'"()<>?#]*)[?#][^\s'"()<>]*?(?=(?::\d+){0,2}(?:[\s'"()<>]|$))/g, '$1')
+    .replace(/[?#&][\w-]+=[^\s'"()<>&]*/g, '')
+    .replace(/eyJ[\w-]+(\.[\w-]+)*/g, 'clave')
+    .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, 'correo')
+    .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, 'id')
+    .replace(/=\([^)]*\)/g, '=(…)')   // valores que devuelve la base
+    .replace(/\+?\d[\d\s().-]{5,}\d(?![\d:])/g, m => m.replace(/\D/g, '').length >= 7 ? 'número' : m)
+    // lo que va entre comillas solo se queda si parece un nombre de código
+    .replace(/(["'])((?:(?!\1)[^\n])*)\1/g, (m, c, dentro) => /^[\w$.#\[\]-]{0,40}$/.test(dentro) ? m : c + '…' + c);
+}
+const seccionVisible = () => rolActual === 'admin' ? actual : rolActual === 'conductor' ? secChofer
+  : TABS_CLIENTE.find(([k]) => !$(k).classList.contains('hidden'))?.[0] || '';
+function navegadorCorto() {
+  const ua = navigator.userAgent || '';
+  const n = ua.match(/(Edg|OPR|SamsungBrowser|Firefox|FxiOS|CriOS|Chrome|Version)\/(\d+)/);
+  const so = (ua.match(/Android|iPhone|iPad|Windows|Mac OS|Linux/) || ['otro'])[0];
+  return (n ? (n[1] === 'Version' ? 'Safari' : n[1]) + ' ' + n[2] : 'navegador') + ' · ' + so;
+}
+const esDeLaBase = (r) => !!r && typeof r === 'object' && (typeof r.code === 'string' || 'details' in r || 'hint' in r);
+const soloCodigo = (r) => 'Error de la base' + (r.code ? ' (código ' + String(r.code).slice(0, 20) + ')' : ' sin código');
+function datosDelFallo(e) {
+  const objetivo = e.target;
+  if (e.type === 'error' && objetivo && objetivo !== window && objetivo.tagName) {   // carga de un archivo: solo interesan los scripts
+    return objetivo.tagName === 'SCRIPT' ? { mensaje: 'No cargó un script: ' + limpiarTexto(objetivo.src), pila: '' } : null;
+  }
+  if (e.type === 'unhandledrejection') {
+    const r = e.reason;
+    if (esDeLaBase(r)) return { mensaje: soloCodigo(r), pila: r.stack };
+    if (r instanceof Error || r?.stack) return { mensaje: String(r.message || r.name || 'Error'), pila: r.stack };
+    if (typeof r === 'string') return { mensaje: r, pila: '' };
+    return { mensaje: 'Promesa rechazada sin mensaje', pila: '' };   // un objeto suelto no se serializa
+  }
+  if (e.message === 'Script error.' && !e.error && !e.filename) return null;
+  if (esDeLaBase(e.error)) return { mensaje: soloCodigo(e.error), pila: e.error.stack };
+  return { mensaje: String(e.message || 'Error'), pila: e.error?.stack || (e.filename ? e.filename + ':' + e.lineno + ':' + e.colno : '') };
+}
+function registrarFallo(e) {
+  if (registrandoFallo || fallosEnviados >= 10) return;
+  try {
+    const d = datosDelFallo(e);
+    if (!d || /ResizeObserver loop/i.test(d.mensaje)) return;
+    if (navigator.onLine === false && /fetch|network|load failed|No cargó un script/i.test(d.mensaje)) return;
+    // los errores de JSON citan un trozo de la respuesta
+    const mensaje = /JSON/.test(d.mensaje) ? 'La respuesta no era JSON válido' : limpiarTexto(d.mensaje).slice(0, 300);
+    if (!usuarioActual) { guardarFallo(e); return; }
+    if (fallosVistos.has(mensaje)) return;
+    fallosVistos.add(mensaje);
+    fallosEnviados++;
+    registrandoFallo = true;
+    // la primera línea de la pila repite el mensaje: se quita
+    const pila = String(d.pila || '').split('\n').filter(l => /:\d+|^\s*at |@/.test(l)).slice(0, 4).join('\n');
+    db.rpc('registrar_error', { p_mensaje: mensaje, p_donde: (rolActual + ' · ' + seccionVisible()).slice(0, 60),
+      p_detalle: (navegadorCorto() + '\n' + limpiarTexto(pila)).slice(0, 1000) }).then(() => {}, () => {});   // si no se registra, no se insiste
+  } catch (x) { /* registrar nunca debe provocar otro fallo */ } finally { registrandoFallo = false; }
+}
+function enviarFallosPendientes() { fallosPendientes.splice(0).forEach(registrarFallo); }
+anotarFallo = registrarFallo;
+
+/* ---------- Sin conexión ---------- */
+function medirCabecera() {
+  const alto = document.querySelector('header')?.offsetHeight;
+  if (alto) document.documentElement.style.setProperty?.('--alto-cabecera', alto + 'px');
+}
+function pintarRed(sin) {
+  if (sin) medirCabecera();
+  $('banda-red').textContent = sin ? 'Sin conexión. Lo que ves puede no estar al día y no se guardarán los cambios.' : '';
+}
+// Recargar borraría lo escrito: ante la duda, no se recarga
+function hayAlgoAMedias() {
+  if (rt.cambios || rtBorrador || gr.cambios || diasSelC.length || puntos.length || editPuntos || editExtraC) return true;
+  if (['factura-doc', 'factura-doc-e'].some(id => !$(id).classList.contains('hidden'))) return true;
+  if (!$('p-crud').classList.contains('hidden') && !$('form-crud').classList.contains('hidden')) return true;
+  return [...document.querySelectorAll('[data-tocado]')].some(el => el.offsetParent !== null
+    && (el.type === 'checkbox' || el.type === 'radio' ? el.checked !== el.defaultChecked : String(el.value || '') !== ''));
+}
+function anotarTocado(e) {
+  const el = e.target;
+  // los buscadores y filtros no son un formulario a medias
+  if (el?.dataset && el.type !== 'search' && !/^(hist|crud|pu)-/.test(el.id || '')) el.dataset.tocado = '1';
+}
+function volvioLaRed() {
+  pintarRed(false);
+  if (!usuarioActual || $('vista-app').classList.contains('hidden') || hayAlgoAMedias()) return;
+  if (rolActual === 'admin') return actual === 'envivo' ? cargarEnVivo() : mostrar(actual);
+  if (rolActual === 'conductor') { cargarExtras(); return panelChofer(); }
+  return mostrarC(seccionVisible() || 'c-inicio');
+}
+window.addEventListener('offline', () => pintarRed(true));
+window.addEventListener('online', volvioLaRed);
+window.addEventListener('resize', medirCabecera);
+document.addEventListener('input', anotarTocado, true);
+document.addEventListener('change', anotarTocado, true);
 
 function vista(v) {
   $('vista-login').classList.toggle('hidden', v !== 'login');
@@ -1237,6 +1380,8 @@ async function iniciar() {
 
     const opciones = p.rol === 'cliente' ? await leerOpcionesC() : [];
     usuarioActual = session.user.id;
+    rolActual = p.rol;
+    enviarFallosPendientes();
     if (p.rol === 'admin' || p.rol === 'cliente') detenerExtras();
     errorLogin('');
     vista('app');
@@ -1518,6 +1663,7 @@ function mostrarChofer(sec) {
   document.querySelectorAll('.sec-chofer').forEach(el => el.classList.toggle('hidden', el.id !== 'sec-chofer-' + sec));
   pintarMenuChofer();
   window.scrollTo({ top: 0 });
+  if (sec === 'vehiculo') prepararVisor();
   // los mapas y el visor 3D calculan mal su tamaño mientras están ocultos
   setTimeout(() => {
     try { (mapasRuta || []).forEach(m => m.mapa.invalidateSize()); } catch (e) {}
@@ -1665,7 +1811,7 @@ async function cargarPorResolver() {
   if (!$('pr-lista')) return;
   const turno = ++prTurno;
   const hace6 = new Date(hoy() + 'T00:00:00Z'); hace6.setUTCDate(hace6.getUTCDate() - 6);
-  const [sol, sp, ru, ss, fa, ej, ve, dn, ext, cop] = await Promise.all([
+  const [sol, sp, ru, ss, fa, ej, ve, dn, ext, cop, err, disp] = await Promise.all([
     // los servicios ya terminados se cuentan en "sin precio", no dos veces
     db.from('solicitudes').select('id', { count: 'exact', head: true }).eq('estado', 'Pendiente').is('servicio_finalizado_en', null),
     db.from('solicitudes').select('id', { count: 'exact', head: true }).eq('tipo', 'servicio_extra').not('servicio_finalizado_en', 'is', null).is('viaje_id', null),
@@ -1677,6 +1823,8 @@ async function cargarPorResolver() {
     db.rpc('admin_dias_no_trabajados'),
     db.from('externo_personas').select('codigo', { count: 'exact', head: true }).is('pasajero_id', null),
     ultimaCopia(),
+    db.from('errores_panel').select('id', { count: 'exact', head: true }).is('visto_en', null),
+    db.rpc('admin_dispositivos_avisos'),
   ]);
   if (turno !== prTurno) return;   // ya hay una carga más nueva
   const pl = (n, uno, varios) => n + ' ' + (n === 1 ? uno : varios);
@@ -1695,6 +1843,9 @@ async function cargarPorResolver() {
   if (ext.count) items.push([pl(ext.count, 'persona por enlazar', 'personas por enlazar'), 'Se anotan en la página de su empresa; sin enlace no salen como pasajeros en las rutas.', 'Enlazar', 'verExternos()']);
   const sinCopia = cop.error ? null : diasSinCopia(cop.data?.[0]);
   if (sinCopia !== null && sinCopia > 7) items.push(['Copia de seguridad pendiente', sinCopia === Infinity ? 'Todavía no has descargado ninguna.' : 'Última: hace ' + sinCopia + ' días', 'Descargar', "mostrar('seguridad')"]);
+  if (err.count) items.push([pl(err.count, 'fallo del panel sin revisar', 'fallos del panel sin revisar'), 'Errores que les salieron a quienes usan el panel.', 'Ver', "mostrar('seguridad')"]);
+  const yo = (disp.data || []).find(p => p.usuario === usuarioActual);   // solo la cuenta que está usando el panel
+  if (yo && !Number(yo.dispositivos)) items.push(['No recibes avisos en ningún teléfono', 'Te enteras de las solicitudes solo si abres el panel.', 'Activar', 'activarAvisosAdmin()']);
   const raros = (ve.data || []).filter(kmDudoso);
   if (raros.length) items.push([pl(raros.length, 'carro con el kilometraje por revisar', 'carros con el kilometraje por revisar'), raros.map(x => x.marca_modelo + ' (' + x.placa + '): tiene ' + km(x.kilometraje_actual) + ', próximo aceite ' + km(x.proximo_cambio_aceite_km)).join(' · '), 'Corregir', "mostrar('vehiculos')"]);
   const aceite = (ve.data || []).filter(x => !kmDudoso(x) && x.proximo_cambio_aceite_km != null && x.kilometraje_actual != null)
@@ -1705,7 +1856,7 @@ async function cargarPorResolver() {
     const s = Math.round((new Date(e.finalizada_en) - new Date(e.iniciada_en)) / 1000);
     if (s < RUTA_CORTA_MIN * 60) items.push([nomRuta(e.rutas) + ' duró ' + (s < 60 ? pl(s, 'segundo', 'segundos') : pl(Math.floor(s / 60), 'minuto', 'minutos')) + ' el ' + fechaC(e.fecha), (e.conductores?.nombre || 'El chofer') + ' la inició y la finalizó casi seguido. Recuérdale finalizarla al llegar.', '', '']);
   });
-  const fallo = [sol, sp, ru, ss, fa, ej, ve, dn, ext, cop].some(q => q.error);
+  const fallo = [sol, sp, ru, ss, fa, ej, ve, dn, ext, cop, err, disp].some(q => q.error);
   $('pr-cuenta').textContent = items.length || '';
   $('pr-lista').innerHTML = items.map(([t, d, b, acc]) => `<li class="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
       <div class="min-w-0 flex-1" style="min-width:14rem"><p class="text-slate-100 font-semibold">${esc(t)}</p><p class="text-xs text-slate-400">${esc(d)}</p></div>
@@ -2005,6 +2156,7 @@ async function grCargar() {
   $('gr-estado').textContent = 'Cargando…';
   const fija = (r.ruta_paradas || []).slice().sort((a, b) => a.orden - b.orden).map(x => x.pasajero_id);
   gr.conLista = false;
+  gr.cambios = false;
   if (gr.modo === 'dia') {
     const { data } = await db.from('ruta_paradas_dia').select('pasajero_id, orden').eq('ruta_id', r.id).eq('fecha', gr.fecha).order('orden');
     if (data && data.length) { gr.sel = data.map(x => x.pasajero_id); gr.conLista = true; } else gr.sel = fija;
@@ -2032,9 +2184,9 @@ function grPintar() {
   const libres = todos.filter(p => !gr.sel.includes(p.id));
   $('gr-disp').innerHTML = libres.length ? libres.map(p => `<li><button type="button" onclick="grAgregar('${esc(p.id)}')" class="w-full text-left px-3 py-2 text-sm hover:bg-slate-800/60 flex justify-between gap-2"><span class="text-slate-100">${esc(p.nombre)}</span><span class="text-xs text-slate-500">${esc(p.zona || '')} +</span></button></li>`).join('') : '<li class="px-3 py-3 text-sm text-slate-500">No quedan pasajeros por agregar.</li>';
 }
-function grMover(i, d) { const j = i + d; if (j < 0 || j >= gr.sel.length) return; [gr.sel[i], gr.sel[j]] = [gr.sel[j], gr.sel[i]]; grPintar(); }
-function grQuitar(i) { gr.sel.splice(i, 1); grPintar(); }
-function grAgregar(id) { gr.sel.push(id); grPintar(); }
+function grMover(i, d) { const j = i + d; if (j < 0 || j >= gr.sel.length) return; [gr.sel[i], gr.sel[j]] = [gr.sel[j], gr.sel[i]]; gr.cambios = true; grPintar(); }
+function grQuitar(i) { gr.sel.splice(i, 1); gr.cambios = true; grPintar(); }
+function grAgregar(id) { gr.sel.push(id); gr.cambios = true; grPintar(); }
 
 async function grGuardar(btn) {
   if (gr.modo === 'dia' && (!gr.fecha || gr.fecha < hoy())) { alert('Elige un día de hoy en adelante.'); return; }
@@ -3351,7 +3503,49 @@ const quienHist = (n) => n === 'Sistema' ? 'Automático' : n || 'Sin nombre';
 async function cargarSeguridad() {
   histNombres = null;
   $('copia-msg').textContent = '';
-  await Promise.all([pintarUltimaCopia(), cargarHistorial()]);
+  await Promise.all([pintarUltimaCopia(), cargarHistorial(), pintarDispositivos(), pintarFallos()]);
+}
+
+const ROL_TEXTO = { admin: 'Administrador', conductor: 'Chofer', cliente: 'Cliente' };
+async function pintarDispositivos() {
+  const { data, error } = await db.rpc('admin_dispositivos_avisos');
+  $('disp-lista').innerHTML = error ? '<li class="py-3 text-rose-400">No se pudo cargar quién recibe avisos. Recarga la página.</li>'
+    : !(data || []).length ? '<li class="py-3 text-slate-400">No hay usuarios.</li>'
+    : data.map(p => { const n = Number(p.dispositivos || 0); return `<li class="py-2 flex flex-wrap items-center justify-between gap-2">
+      <div class="min-w-0 break-words"><p class="text-slate-100">${esc(p.nombre || 'Sin nombre')}</p><p class="text-xs text-slate-400">${esc([ROL_TEXTO[p.rol] || p.rol, p.empresa].filter(Boolean).join(' · '))}</p></div>
+      <span class="text-xs px-2 py-0.5 rounded-full border ${n ? OK : WARN}">${n ? 'Activos en ' + n + (n === 1 ? ' dispositivo' : ' dispositivos') : 'Sin activar'}</span></li>`; }).join('');
+}
+// Desde «Por resolver»: activar en este equipo, o decir cómo si no se puede con un toque
+async function activarAvisosAdmin() {
+  if (pushSoportado() && Notification.permission === 'denied') {
+    alert('Los avisos están bloqueados en este navegador. Abre los ajustes del sitio (el icono junto a la dirección), permite las notificaciones y recarga la página.');
+    return;
+  }
+  await activarPush();   // si el equipo no lo admite, explica cómo
+  cargarPorResolver();
+}
+
+async function pintarFallos() {
+  const { data, error } = await db.from('errores_panel').select('id, en, veces, quien_nombre, rol, mensaje, donde, detalle, visto_en').order('en', { ascending: false }).limit(30);
+  $('fallos-vistos').classList.toggle('hidden', !(data || []).some(x => !x.visto_en));
+  $('fallos-lista').innerHTML = error ? '<li class="py-3 text-rose-400">No se pudieron cargar los fallos. Recarga la página.</li>'
+    : !(data || []).length ? '<li class="py-3 text-slate-400">Sin fallos registrados.</li>'
+    : data.map(x => `<li class="py-3 space-y-1">
+      <p class="font-semibold text-slate-100 break-words">${esc(x.mensaje)}${x.visto_en ? '' : ' <span class="text-xs font-normal px-2 py-0.5 rounded-full border ' + WARN + '">Sin revisar</span>'}</p>
+      <p class="text-xs text-slate-400 break-words">${esc([x.donde, x.quien_nombre, 'última vez ' + cuandoHist(x.en), Number(x.veces) === 1 ? '1 vez' : Number(x.veces) + ' veces'].filter(Boolean).join(' · '))}</p>
+      ${x.detalle ? `<details><summary class="cursor-pointer py-1 text-slate-400">Detalle</summary><pre class="text-xs whitespace-pre-wrap break-all text-slate-300">${esc(x.detalle)}</pre></details>` : ''}</li>`).join('');
+}
+async function marcarFallosVistos() {
+  const b = $('fallos-vistos');
+  if (b.disabled) return;
+  b.disabled = true;
+  $('fallos-msg').textContent = '';
+  let error;
+  try { ({ error } = await db.rpc('admin_errores_vistos')); }
+  catch (e) { error = e; }
+  b.disabled = false;
+  if (error) { $('fallos-msg').textContent = 'No se pudieron marcar. Revisa tu conexión y prueba de nuevo.'; return; }
+  await pintarFallos();
 }
 async function pintarUltimaCopia() {
   const { data, error } = await ultimaCopia();
@@ -5673,14 +5867,44 @@ async function pintarGarage() {
   garaje.vehiculos = v.data || [];
   garaje.cambios = c.data || [];
   if (!garaje.vehiculos.some(x => x.id === garaje.sel)) garaje.sel = garaje.vehiculos[0]?.id ?? null;
-  if (!visor3d) {
-    visor3d = crearVisor3D($('visor-3d'));
-    const aviso = $('visor-aviso');
-    aviso.textContent = visor3d ? '' : 'No se pudo cargar el visor 3D. Revisa tu conexión a internet y recarga la página.';
-    aviso.classList.toggle('hidden', !!visor3d);
-  }
   pintarChipsGaraje();
   pintarGarajeSel();
+  if (visorALaVista()) prepararVisor();   // sin await: el resto del garaje no espera al 3D
+}
+
+/* ---------- Visor 3D: three.js se descarga la primera vez que se ve el garaje ---------- */
+const LIBRERIAS_3D = [
+  ['https://unpkg.com/three@0.128.0/build/three.min.js', 'sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu', () => !!window.THREE],
+  ['https://unpkg.com/three@0.128.0/examples/js/controls/OrbitControls.js', 'sha384-wagZhIFgY4hD+7awjQjR4e2E294y6J2HSnd8eTNc15ZubTeQeVRZwhQJ+W6hnBsf', () => !!window.THREE?.OrbitControls],
+];
+let carga3D = null;   // una sola descarga compartida
+function cargarScript(src, integrity) {
+  return new Promise((bien, mal) => {
+    const s = document.createElement('script');
+    s.src = src; s.integrity = integrity; s.crossOrigin = 'anonymous';
+    s.onload = bien;
+    s.onerror = () => { s.remove(); mal(new Error('No cargó ' + src)); };
+    document.head.appendChild(s);
+  });
+}
+function cargar3D() {
+  return carga3D ||= (async () => {
+    for (const [src, integrity, ya] of LIBRERIAS_3D) if (!ya()) await cargarScript(src, integrity);
+  })().catch((e) => { carga3D = null; throw e; });   // al volver a entrar se reintenta
+}
+const visorALaVista = () => !$('vista-admin').classList.contains('hidden') ? actual === 'vehiculos'
+  : !$('vista-chofer').classList.contains('hidden') && secChofer === 'vehiculo';
+async function prepararVisor() {
+  if (visor3d) return;
+  const aviso = $('visor-aviso'), decir = (t) => { aviso.textContent = t; aviso.classList.toggle('hidden', !t); };
+  if (!window.THREE?.OrbitControls) {
+    decir('Cargando el carro…');
+    try { await cargar3D(); } catch (e) { console.warn('Visor 3D:', e); }
+  }
+  if (visor3d || !visorALaVista()) return;   // ya está, o se salió de la sección
+  visor3d = crearVisor3D($('visor-3d'));
+  decir(visor3d ? '' : 'No se pudo cargar el visor 3D. Revisa tu conexión a internet y recarga la página.');
+  if (visor3d && garaje.sel) pintarGarajeSel();   // le pone su color
 }
 
 function pintarChipsGaraje() {
@@ -7399,6 +7623,7 @@ async function olvideClave() {
   msgEn('olvide-msg', 'Si ese correo tiene cuenta, te llegó un enlace para elegir una contraseña nueva.', true);
 }
 
+if (navigator.onLine === false) pintarRed(true);
 db.auth.onAuthStateChange((evento) => {
   if (evento === 'PASSWORD_RECOVERY') pedirClave = true;
   if (evento === 'SIGNED_IN' || evento === 'SIGNED_OUT' || evento === 'INITIAL_SESSION' || evento === 'PASSWORD_RECOVERY') setTimeout(iniciar, 0);
