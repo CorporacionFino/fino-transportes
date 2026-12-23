@@ -50,12 +50,29 @@
     return e;
   }
 
+  // El complemento reacomoda el mapa un instante después de cambiar de tamaño o acercarse. Si en ese
+  // instante el mapa ya se quitó, falla: aquí se hace lo mismo, pero solo si el mapa sigue puesto.
+  function protegerRetiro() {
+    L.MaplibreGL.prototype._transitionEnd = function () {
+      L.Util.requestAnimFrame(() => {
+        const mapa = this._map, gl = this._glMap;
+        if (!mapa || !gl) return;
+        const zoom = mapa.getZoom(), center = mapa.getCenter();
+        const offset = mapa.latLngToContainerPoint(mapa.getBounds().getNorthWest());
+        this._resizeContainer();
+        L.DomUtil.setTransform(gl._actualCanvas, offset, 1);
+        gl.once('moveend', () => { if (this._map && this._glMap) this._zoomEnd(); });
+        gl.jumpTo({ center, zoom: zoom - 1 });
+      });
+    };
+  }
+
   let preparado = null;   // una sola descarga para todos los mapas de la página
   const preparar = () => preparado ||= (async () => {
     if (!document.createElement('canvas').getContext('webgl2')) throw new Error('sin WebGL');
     const [r] = await Promise.all([
       fetch(ESTILO, { signal: AbortSignal.timeout(12000) }),
-      cargarScript(LIBRERIAS[0]).then(() => cargarScript(LIBRERIAS[1])),
+      cargarScript(LIBRERIAS[0]).then(() => cargarScript(LIBRERIAS[1])).then(protegerRetiro),
     ]);
     if (!r.ok) throw new Error('estilo ' + r.status);
     return pintarEstilo(await r.json());
