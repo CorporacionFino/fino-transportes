@@ -2377,6 +2377,7 @@ let adminEmp = null;
 let empSel = null;
 let mapaEmp = null;        // mapa de la empresa elegida
 let capasEmp = [];         // una capa por ruta: { id, nombre, color, puntos, capa }
+let sedeEmp = null;        // punto fijo de la empresa elegida: { punto, marca }
 let grisesEmp = null;      // pasajeros con punto que no van en ninguna ruta: { puntos, capa }
 let rutaSelEmp = null;     // ruta elegida en ese mapa (null = todas)
 let notaEmp = '';          // aviso general bajo ese mapa (pasajeros sin ubicar)
@@ -2388,7 +2389,7 @@ async function cargarRutas() {
     db.from('rutas').select('id, empresa_id, nombre, turno, hora_inicio, destino, dias, conductor_id, conductores(nombre, telefono), ruta_paradas(orden, pasajero_id, pasajeros(nombre))')
       .eq('activa', true).order('nombre'),
     db.from('ruta_ejecuciones').select('ruta_id, iniciada_en, finalizada_en').eq('fecha', hoy()),
-    db.from('empresas').select('id, nombre, tarifa_base_mensual_usd, periodo_facturacion, rutas_incluidas_manana, rutas_incluidas_tarde, rutas_incluidas_noche, tarifa_por_pasajero_usd, origen_predeterminado, hora_salida_predeterminada')
+    db.from('empresas').select('id, nombre, tarifa_base_mensual_usd, periodo_facturacion, rutas_incluidas_manana, rutas_incluidas_tarde, rutas_incluidas_noche, tarifa_por_pasajero_usd, origen_predeterminado, hora_salida_predeterminada, origen_lat, origen_lng, opciones_panel')
       .eq('activa', true).order('nombre'),
     db.from('pasajeros').select('id, nombre, zona, direccion, lat, lng, empresa_id').eq('activo', true).order('zona').order('nombre'),
     db.from('ruta_paradas_dia').select('ruta_id, pasajero_id, orden').eq('fecha', fecha).order('orden'),
@@ -2983,7 +2984,8 @@ const armadaEmp = (r) => !esDiaria(r.turno) || paradasEmp(r).length > 0;
 function pintarMapaEmpresa(emp) {
   capasEmp.forEach(c => c.capa.remove());   // quita lo de antes; un trazo que llegue tarde cae en una capa ya descartada
   grisesEmp?.capa.remove();
-  capasEmp = []; grisesEmp = null;
+  sedeEmp?.marca.remove();
+  capasEmp = []; grisesEmp = null; sedeEmp = null;
   $('empresa-mapa-bloque').classList.toggle('hidden', !emp);
   if (!emp) return;
   $('em-titulo').textContent = 'Mapa de ' + emp.nombre;
@@ -3014,6 +3016,9 @@ function pintarMapaEmpresa(emp) {
   grisesEmp = { puntos: sueltos, capa: L.layerGroup() };
   sueltos.forEach(p => L.circleMarker([p.lat, p.lng], { radius: 6, color: '#fff', weight: 2, fillColor: '#5B6871', fillOpacity: 1 })
     .bindTooltip(esc(p.nombre), { direction: 'top' }).addTo(grisesEmp.capa));
+
+  const sede = sedeDe(emp);
+  if (sede) sedeEmp = { punto: sede, marca: marcaSede(sede, (emp.opciones_panel || []).includes('plan_semanal')).addTo(mapaEmp.mapa) };
 
   const sinPunto = misPas.filter(p => !conPunto(p)).length;
   notaEmp = !misPas.length ? `${emp.nombre} todavía no tiene pasajeros cargados.`
@@ -3046,6 +3051,7 @@ function mostrarRutasEmp() {
 function encuadrarMapaEmp() {
   const pts = capasEmp.filter(c => !rutaSelEmp || c.id === rutaSelEmp).flatMap(c => c.puntos);
   if (!rutaSelEmp && grisesEmp) pts.push(...grisesEmp.puntos);
+  if (!rutaSelEmp && sedeEmp) pts.push(sedeEmp.punto);
   if (rutaSelEmp && !pts.length) return;   // ruta sin trazo: el mapa se queda donde está
   encuadrar(mapaEmp, pts);
 }
@@ -3275,6 +3281,13 @@ function textoRuta(info) {
   const tiempo = h ? `${h} h ${mm} min` : `${Math.max(1, mm)} min`;
   return `${tiempo} · ${fmtKm(info.km)} km`;
 }
+
+// Punto fijo de la empresa (de donde salen o a donde llegan sus traslados), si tiene ubicación guardada
+const sedeDe = (emp) => emp?.origen_lat != null && emp?.origen_lng != null
+  ? { lat: Number(emp.origen_lat), lng: Number(emp.origen_lng), nombre: emp.origen_predeterminado || 'Punto de la empresa' } : null;
+// Con plan semanal hay viajes de entrada y de salida; sin él, siempre se sale de ahí
+const marcaSede = (sede, idaYVuelta) => L.circleMarker([sede.lat, sede.lng], { radius: 10, color: '#1e3a8a', weight: 3, fillColor: '#2563eb', fillOpacity: .9 })
+  .bindTooltip((idaYVuelta ? 'Llegada o salida: ' : 'Salida: ') + esc(sede.nombre), { permanent: true, direction: 'top', offset: [0, -8] });
 
 function encuadrar(m, lista) {
   if (lista.length === 1) m.mapa.setView([lista[0].lat, lista[0].lng], 15);
@@ -4830,6 +4843,7 @@ let relojExtraC = null;
 let verCarroC = null;   // carro a centrar en el mapa al abrir Inicio
 let clienteCtx = null, mapaC = null, relojC = null, trazosC = {}, marcasC = {}, rutasC = [], empresaC = null, kpiC = {}, primeraC = true, estadoC = {}, estadoCt = 0;
 let rutaSelC = null, filasVivoC = [];   // ruta elegida (null = todas, o todas las del turno) y últimos carros recibidos
+let sedeC = null;   // marca del punto fijo de la empresa en su mapa
 let turnoElegidoC = null, turnoAutoC = null;   // con la opción de turnos: el que tocó; sin tocar, el de la hora al pintar
 
 const fechaC = (f) => f ? String(f).split('-').reverse().join('/') : '-';
@@ -4843,6 +4857,7 @@ function salirCliente() {
   clearInterval(relojC); relojC = null;
   clearInterval(relojExtraC); relojExtraC = null;
   if (mapaC) { Object.values(trazosC).forEach(c => mapaC.mapa.removeLayer(c)); Object.values(marcasC).forEach(m => mapaC.mapa.removeLayer(m)); }
+  sedeC?.remove(); sedeC = null;
   trazosC = {}; marcasC = {}; primeraC = true; clienteCtx = null; estadoC = {}; estadoCt = 0; rutaSelC = null; filasVivoC = []; turnoElegidoC = null; turnoAutoC = null;
   opcionesC = []; $('vista-cliente').classList.remove('menu-lateral');
   $('c-accesos-msg').textContent = '';
@@ -5260,6 +5275,9 @@ async function cargarInicioC() {
 }
 
 function pintarRutasMapaC() {
+  sedeC?.remove();
+  const sede = sedeDe(empresaC);
+  sedeC = sede && marcaSede(sede, tieneOpcionC('plan_semanal')).addTo(mapaC.mapa);
   Object.values(trazosC).forEach(c => mapaC.mapa.removeLayer(c)); trazosC = {};
   rutasC.forEach((r, i) => {
     const color = COLORES_RUTA[i % COLORES_RUTA.length];
@@ -5334,6 +5352,8 @@ function encuadrarMapaC() {
     (r.paradas || []).forEach(p => { if (p.lat != null && p.lng != null && !(rutaSelC && p.ausente)) pts.push({ lat: p.lat, lng: p.lng }); });
     if (rutaSelC && (saleDeHesperia(r.turno) || esHesperia(r.destino))) pts.push({ lat: HESPERIA.lat, lng: HESPERIA.lng });
   });
+  const sede = !rutaSelC && sedeDe(empresaC);
+  if (sede) pts.push(sede);
   // con turnos: los carros de las rutas que se ven; si no tienen puntos, los que haya
   const carros = !tieneOpcionC('turnos') ? filasVivoC.filter(u => !rutaSelC || u.ruta_id === rutaSelC)
     : pts.length ? filasVivoC.filter(u => rutaVisibleC(u.ruta_id)) : filasVivoC;
@@ -8537,7 +8557,7 @@ function ahoraHtml() {
       e.enCurso ? 'En curso desde las ' + esc(horaLocal(ejec.iniciada_en)) : 'Salida a las ' + esc(hora(r.hora_inicio)), punto)
       + aviso + `<div class="ahora-botones">${estadoRutaHtml(r, true)}${comoLlegarHtml(aviso.includes('punto de inicio</a>') ? '' : url)}</div>`);
   }
-  const s = e.extra, paradas = extraPas[s.id] || [], primera = paradas[0];
+  const s = e.extra, paradas = recorridoExtra(s, extraPas[s.id] || []), primera = paradas[0];
   const lugar = s.origen || primera?.nombre || '';
   const url = e.enCurso ? enlaceParadasExtra(paradas) || buscarEnMapa(s.destino)
     : primera && primera.lat != null && primera.lng != null ? enlaceLlegar(primera.lat, primera.lng) : buscarEnMapa(s.origen);
@@ -9020,11 +9040,17 @@ function enlaceParadasExtra(paradas) {
   return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(pts[pts.length - 1])}&travelmode=driving`
     + (medio ? `&waypoints=${encodeURIComponent(medio)}` : '');
 }
+// Paradas del servicio con el punto fijo de la empresa: al final si llega ahí; al principio si sale de ahí y aún no ha salido
+function recorridoExtra(s, paradas) {
+  if (!s?.sede_en || s.sede_lat == null || s.sede_lng == null) return paradas;
+  const punto = { nombre: s.sede_nombre, lat: s.sede_lat, lng: s.sede_lng };
+  return s.sede_en === 'llegada' ? [...paradas, punto] : s.servicio_iniciado_en ? paradas : [punto, ...paradas];
+}
 // Antes de aceptar: nombre y zona. Aceptado por él: lista numerada con dirección y la ruta en Maps
-function pasajerosExtraHtml(paradas, mio, terminado) {
+function pasajerosExtraHtml(paradas, mio, terminado, servicio) {
   if (!paradas.length) return '';
   if (!mio) return `<ul class="text-sm text-slate-200">${paradas.map(p => `<li>${esc(p.nombre)}${p.zona ? ' <span class="text-xs text-slate-400">· ' + esc(p.zona) + '</span>' : ''}</li>`).join('')}</ul>`;
-  const mapa = terminado ? null : enlaceParadasExtra(paradas);
+  const mapa = terminado ? null : enlaceParadasExtra(recorridoExtra(servicio, paradas));
   return `<ol class="list-decimal pl-5 text-sm text-slate-200 space-y-1">${paradas.map(p => `<li>${esc(p.nombre)}<span class="block text-xs text-slate-400">${esc([p.direccion, p.zona].filter(Boolean).join(' · '))}</span></li>`).join('')}</ol>`
     + (mapa ? `<a href="${esc(mapa)}" target="_blank" rel="noopener" class="inline-flex items-center min-h-[44px] mt-2 text-sm bg-slate-700 hover:bg-slate-600 text-white px-4 rounded-lg transition">Abrir ruta en Google Maps</a>` : '');
 }
@@ -9296,7 +9322,7 @@ async function cargarExtras() {
         <p class="text-sm text-slate-200">${esc(extraFecha(s.fecha))}${s.hora ? ' · ' + esc(hora(s.hora)) : ''}${s.num_pasajeros != null ? ' · ' + esc(s.num_pasajeros) + ' pasajero' + (Number(s.num_pasajeros) === 1 ? '' : 's') : ''}</p>
         ${s.modificada_en ? `<p class="text-sm font-semibold text-amber-300">La empresa lo cambió ${esc(cuandoCambio(s.modificada_en))} Revisa hora y pasajeros.</p>` : ''}
         ${ruta ? `<p class="text-sm text-slate-300">${ruta}</p>` : ''}
-        ${pasajerosExtraHtml(extraPas[s.id] || [], s.aceptada_por_mi, !!s.servicio_finalizado_en)}
+        ${pasajerosExtraHtml(extraPas[s.id] || [], s.aceptada_por_mi, !!s.servicio_finalizado_en, s)}
         ${s.mensaje ? `<p class="text-sm text-slate-400">${esc(s.mensaje)}</p>` : ''}
         <p class="text-xs text-slate-500">Pedido ${esc(horaLocal(s.creado_en))}</p>
         ${miPago}
