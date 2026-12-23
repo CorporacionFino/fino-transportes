@@ -397,12 +397,12 @@
       .fdoc.imprimir { overflow:visible; position:absolute; left:0; top:0; width:100%; border:0; border-radius:0; }
     }
     /* Bloques de facturas de empresas: fácil de tocar y de leer */
-    :is(#fz-bloque, #facturas-guardadas, #gan-bloque) :is(input:not([type="file"]), select) { min-height: 44px; }
-    @media (max-width: 639.98px) { #fz-bloque, #cf-bloque, #facturas-guardadas, #gan-bloque, :is(#fz-bloque, #cf-bloque, #facturas-guardadas, #gan-bloque) h4 { font-size: 1rem !important; } }
+    :is(#vs-bloque, #fz-bloque, #facturas-guardadas, #gan-bloque) :is(input:not([type="file"]), select) { min-height: 44px; }
+    @media (max-width: 639.98px) { #vs-bloque, #fz-bloque, #cf-bloque, #facturas-guardadas, #gan-bloque, :is(#vs-bloque, #fz-bloque, #cf-bloque, #facturas-guardadas, #gan-bloque) h4 { font-size: 1rem !important; } }
     /* Documento de una factura guardada: fuera de la pantalla; al imprimir sale solo él y puede ocupar varias páginas */
     #factura-doc-g { display: none; }
     @media print {
-      #fz-bloque, #cf-bloque, #facturas-guardadas, #gan-bloque { display: none !important; }   /* que no sumen hojas en blanco a los otros documentos */
+      #vs-bloque, #fz-bloque, #cf-bloque, #facturas-guardadas, #gan-bloque { display: none !important; }   /* que no sumen hojas en blanco a los otros documentos */
       body:has(> #factura-doc-g.imprimir) { min-height: 0; background: #fff !important; }
       body:has(> #factura-doc-g.imprimir) > :not(#factura-doc-g) { display: none !important; }
       #factura-doc-g.imprimir { display: block; position: static; }
@@ -876,6 +876,11 @@
             <h3 id="dn-admin-titulo" tabindex="-1" class="font-semibold text-white">Días no trabajados</h3>
             <div id="dn-admin-cuerpo" class="space-y-3"></div>
           </section>
+          <div id="vs-bloque" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3" style="scroll-margin-top:6rem">
+            <h3 class="font-semibold text-white">Viajes por sumar</h3>
+            <p id="vs-msg" role="status" class="text-base sm:text-sm text-emerald-300 break-words empty:hidden"></p>
+            <div id="vs-cuerpo" class="space-y-3"></div>
+          </div>
           <div id="fz-bloque" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4">
             <h3 class="font-semibold text-white">Facturas de empresas</h3>
             <div id="fz-cuerpo" class="space-y-4"></div>
@@ -1473,6 +1478,7 @@ async function salir() {
   await detenerGPS(true);
   salirEnVivo();
   salirCliente();
+  vsLimpiar();
   fzLimpiar();
   pgLimpiar();
   ganLimpiar();
@@ -1905,6 +1911,7 @@ async function mostrar(tab) {
   $('factura-chofer').classList.toggle('hidden', tab !== 'adelantos');
   $('factura-empresa').classList.toggle('hidden', tab !== 'adelantos');
   $('como-pagos').classList.toggle('hidden', tab !== 'adelantos');
+  if (tab === 'adelantos') vsEntrar(); else $('vs-bloque').classList.add('hidden');
   $('fz-bloque').classList.toggle('hidden', tab !== 'adelantos');
   $('dn-admin').classList.toggle('hidden', tab !== 'adelantos');
   $('facturas-guardadas').classList.toggle('hidden', tab !== 'adelantos');
@@ -1996,7 +2003,7 @@ async function cargarPorResolver() {
   if (!$('pr-lista')) return;
   const turno = ++prTurno;
   const hace6 = new Date(hoy() + 'T00:00:00Z'); hace6.setUTCDate(hace6.getUTCDate() - 6);
-  const [sol, sp, ru, ss, fa, ej, ve, dn, ext, cop, err, disp, plv] = await Promise.all([
+  const [sol, sp, ru, ss, fa, ej, ve, dn, ext, cop, err, disp, plv, vps] = await Promise.all([
     // los servicios ya terminados se cuentan en "sin precio", no dos veces
     db.from('solicitudes').select('id', { count: 'exact', head: true }).eq('estado', 'Pendiente').is('servicio_finalizado_en', null),
     db.from('solicitudes').select('id', { count: 'exact', head: true }).eq('tipo', 'servicio_extra').not('servicio_finalizado_en', 'is', null).is('viaje_id', null),
@@ -2011,6 +2018,7 @@ async function cargarPorResolver() {
     db.from('errores_panel').select('id', { count: 'exact', head: true }).is('visto_en', null),
     db.rpc('admin_dispositivos_avisos'),
     db.from('solicitudes').select('id', { count: 'exact', head: true }).not('sentido', 'is', null).is('aceptada_chofer', null).eq('estado', 'Aprobada').gte('fecha', hoy()).lte('fecha', planSumar(hoy(), 7)),
+    db.rpc('viajes_por_sumar'),
   ]);
   if (turno !== prTurno) return;   // ya hay una carga más nueva
   const pl = (n, uno, varios) => n + ' ' + (n === 1 ? uno : varios);
@@ -2023,6 +2031,8 @@ async function cargarPorResolver() {
   if (ru.data?.length) items.push([pl(ru.data.length, 'ruta sin chofer', 'rutas sin chofer'), ru.data.map(r => (r.empresas?.nombre ? r.empresas.nombre + ' · ' : '') + nomRuta(r)).join(', '), 'Asignar chofer', ru.data.every(r => esDiaria(r.turno)) ? (ru.data.some(r => r.turno === 'Tarde') ? "rt.turno='Tarde';mostrar('tarde')" : "rt.turno='Noche';mostrar('tarde')") : "gr.abierta=true;mostrar('rutas')"]);
   if (plv.count) items.push([pl(plv.count, 'viaje planificado sin chofer', 'viajes planificados sin chofer'), 'De hoy a los próximos 7 días.', 'Asignar chofer', "mostrar('tarde')"]);
   if (sp.count) items.push([pl(sp.count, 'servicio extra terminado sin precio', 'servicios extra terminados sin precio'), 'Sin precio no entran en lo que cobras ni en lo que te queda.', 'Poner precio', "spFiltro='sin'; mostrar('gastos')"]);
+  const nVS = (vps.data || []).length;
+  if (nVS) items.push([pl(nVS, 'viaje por sumar', 'viajes por sumar'), 'Terminados que faltan en el pago del chofer o en la factura de la empresa.', 'Ver viajes', 'verViajesPorSumar()']);
   if (nSS) items.push([pl(nSS, 'ruta sin salida registrada', 'rutas sin salida registrada'), 'De los últimos 7 días.' + (avisadas ? ' El chofer avisó que sí hizo ' + avisadas + '.' : ' Si se hizo, regístrala.'), 'Ver cuáles', 'verSinSalida(true)']);
   if (fa.data?.length) items.push([pl(fa.data.length, 'pago a chofer atrasado', 'pagos a choferes atrasados'), 'De quincenas que ya cerraron: ' + usd(fa.data.reduce((s, x) => s + costoPago(x), 0)) + '.', 'Ver pagos', "mostrar('adelantos')"]);
   const porDecidir = (dn.data || []).filter(d => d.estado === 'Pendiente').sort((a, b) => a.fecha.localeCompare(b.fecha));
@@ -2044,7 +2054,7 @@ async function cargarPorResolver() {
     const s = Math.round((new Date(e.finalizada_en) - new Date(e.iniciada_en)) / 1000);
     if (s < RUTA_CORTA_MIN * 60) items.push([nomRuta(e.rutas) + ' duró ' + (s < 60 ? pl(s, 'segundo', 'segundos') : pl(Math.floor(s / 60), 'minuto', 'minutos')) + ' el ' + fechaC(e.fecha), (e.conductores?.nombre || 'El chofer') + ' la inició y la finalizó casi seguido. Recuérdale finalizarla al llegar.', '', '']);
   });
-  const fallo = [sol, sp, ru, ss, fa, ej, ve, dn, ext, cop, err, disp, plv].some(q => q.error);
+  const fallo = [sol, sp, ru, ss, fa, ej, ve, dn, ext, cop, err, disp, plv, vps].some(q => q.error);
   $('pr-cuenta').textContent = items.length || '';
   $('pr-lista').innerHTML = items.map(([t, d, b, acc]) => `<li class="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
       <div class="min-w-0 flex-1" style="min-width:14rem"><p class="text-slate-100 font-semibold">${esc(t)}</p><p class="text-xs text-slate-400">${esc(d)}</p></div>
@@ -2208,7 +2218,9 @@ function cuentaQuincena({ dia, facturas, reales, pagos, viajes, empresas, chofer
   const sinDocs = !!(facturas.error || pagos.error);   // sin saber qué documentos hay, tampoco se sabe el rango
   const r2 = (n) => Math.round(n * 100) / 100;
   const suma = (l, f) => l.reduce((t, x) => t + Number(f(x) || 0), 0);
-  const enRango = (viajes.data || []).filter(x => !x.fecha || (x.fecha >= desde && x.fecha <= hasta));
+  const cae = (f) => !f || (f >= desde && f <= hasta);
+  const enRango = (viajes.data || []).filter(x => cae(x.fecha));   // lo que se cobra va por la fecha del viaje
+  const enPago = (viajes.data || []).filter(x => cae(x.fecha_pago || x.fecha));   // lo que se paga, por la quincena en que se paga
   const esExtra = x => x.es_viaje_extra || /evolve/i.test(x.empresas?.nombre || '');
 
   // Cuentan todas las facturas que caben completas en el rango; las que se cruzan y no caben se avisan
@@ -2237,7 +2249,7 @@ function cuentaQuincena({ dia, facturas, reales, pagos, viajes, empresas, chofer
   const porChofer = docsVigentes((pagos.data || []).filter(p => p.manual !== false && activos.some(c => c.id === p.conductor_id)), 'conductor_id', dia);
   const docsP = [...porChofer.values()].flat(), partes = docsP.map(partesPago);
   const sinDoc = activos.filter(c => !porChofer.has(c.id));
-  const viajesPago = enRango.filter(x => x.conductor_id !== null && !porChofer.has(x.conductor_id) && esExtra(x));
+  const viajesPago = enPago.filter(x => x.conductor_id !== null && !porChofer.has(x.conductor_id) && esExtra(x));
   const pagoBase = r2(suma(partes, p => p.base) + suma(sinDoc, c => c.base_botinfy_usd) / 2);
   const pagoExtra = r2(suma(partes, p => p.extra) + suma(viajesPago, x => x.monto_pago_conductor_usd));
   const pagoDesc = r2(suma(partes, p => p.desc));
@@ -2313,7 +2325,9 @@ async function cargarInicio() {
   const [v, vAnt, vq, g, a, emps, chs, dnt, fr, fx, rp] = await Promise.all([
     db.from('viajes').select('estado, es_viaje_extra, empresas(nombre)').gte('fecha', desde),
     db.from('viajes').select('estado, es_viaje_extra, empresas(nombre)').gte('fecha', desdeAnt).lte('fecha', hastaAnt),
-    db.from('viajes').select('fecha, empresa_id, conductor_id, monto_cobro_usd, monto_pago_conductor_usd, es_viaje_extra, empresas(nombre)').eq('estado', 'Completado').gte('fecha', qDesde).lte('fecha', qHasta),
+    // También los que pasan a pagarse en esta quincena (fecha_pago)
+    db.from('viajes').select('fecha, fecha_pago, pago_resuelto, empresa_id, conductor_id, monto_cobro_usd, monto_pago_conductor_usd, es_viaje_extra, empresas(nombre)').eq('estado', 'Completado')
+      .or(`and(fecha.gte.${qDesde},fecha.lte.${qHasta}),and(fecha_pago.gte.${qDesde},fecha_pago.lte.${qHasta})`),
     db.from('gastos_operativos').select('monto_usd, empresa_id').gte('fecha', qDesde).lte('fecha', qHasta),
     db.from('facturas_conductores').select('neto_usd, costo_real_usd').eq('pagada', false),
     db.from('empresas').select('id, nombre, tarifa_base_mensual_usd, activa, forma_pago'),
@@ -3952,6 +3966,7 @@ const CAMPOS_HIST = {
   desde: 'Desde', hasta: 'Hasta', neto_usd: 'Neto', pagada: 'Pagado', pagada_en: 'Pagado el', numero: 'Número', motivo: 'Motivo', descuento_usd: 'Descuento',
   forma_pago: 'Forma de pago', real_usd: 'Recibido de verdad', tasa_cobro: 'Tasa de cobro', manual: 'Cargado a mano', total_bs: 'Total en Bs', tasa_bcv: 'Tasa BCV', tasa_binance: 'Tasa Binance', costo_real_usd: 'Costo real', tipo: 'Tipo', extras_usd: 'Extras', descuentos_usd: 'Descuentos',
   base_usd: 'Base', vence: 'Vence', visible_cliente: 'La empresa la ve', archivo: 'Archivo', comprobante: 'Comprobante', orden: 'Orden',
+  fecha_pago: 'Se paga en la quincena del', pago_resuelto: 'Pago resuelto aparte', cobro_resuelto: 'Cobro resuelto aparte',
   zona: 'Zona', direccion: 'Dirección', lat: 'Latitud', lng: 'Longitud', turno: 'Turno', conductor_habitual_id: 'Chofer habitual', hora_inicio: 'Hora de salida', dias: 'Días', rol: 'Tipo de usuario', notas: 'Notas',
 };
 const UUID_HIST = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
@@ -6329,8 +6344,9 @@ function baseDelPeriodo(baseMensual, desde, hasta) {
 // Aquí solo se traen los renglones para mostrar el detalle del documento.
 async function calcularFactura(ch, desde, hasta) {
   const [v, r] = await Promise.all([
-    db.from('viajes').select('fecha, hora, pasajeros, origen, destino, distancia_km, monto_pago_conductor_usd, es_viaje_extra, empresas(nombre)')
-      .eq('conductor_id', ch.id).eq('estado', 'Completado').gte('fecha', desde).lte('fecha', hasta)
+    db.from('viajes').select('id, fecha, fecha_pago, pago_resuelto, hora, pasajeros, origen, destino, distancia_km, monto_pago_conductor_usd, es_viaje_extra, empresas(nombre)')
+      .eq('conductor_id', ch.id).eq('estado', 'Completado')
+      .or(`and(fecha.gte.${desde},fecha.lte.${hasta}),and(fecha_pago.gte.${desde},fecha_pago.lte.${hasta})`)
       .order('fecha').order('hora'),
     db.rpc('factura_calcular', { p_conductor: ch.id, p_desde: desde, p_hasta: hasta }),
   ]);
@@ -6344,7 +6360,15 @@ async function calcularFactura(ch, desde, hasta) {
     if (a.error) throw a.error;
     facs = a.data || [];
   }
-  const viajes = (v.data || []).map(x => ({ ...x, extra: !!x.es_viaje_extra || /evolve/i.test(x.empresas?.nombre || '') }));
+  // Igual que factura_calcular: por la quincena en que se paga, sin lo resuelto aparte ni lo ya sumado a un pago
+  let lista = (v.data || []).filter(x => { const dia = x.fecha_pago || x.fecha; return !x.pago_resuelto && (!dia || (dia >= desde && dia <= hasta)); });
+  if (lista.some(x => x.id)) {
+    const ya = await db.from('facturas_conductores_renglones').select('viaje_id').in('viaje_id', lista.map(x => x.id).filter(Boolean));
+    if (ya.error) throw ya.error;
+    const sumados = new Set((ya.data || []).map(x => x.viaje_id));
+    lista = lista.filter(x => !sumados.has(x.id));
+  }
+  const viajes = lista.map(x => ({ ...x, extra: !!x.es_viaje_extra || /evolve/i.test(x.empresas?.nombre || '') }));
   const baseMensual = Number(ch.base_botinfy_usd || 0);
   const notaBase = baseDelPeriodo(baseMensual, desde, hasta).nota;
   const base = Number(m.base_usd), extras = Number(m.extras_usd), pend = Number(m.descuentos_usd);
@@ -6366,7 +6390,7 @@ async function crearFacturasQuincena() {
   msg(`Quincena ${desde} al ${hasta}: ${r.creadas === 1 ? '1 pago creado' : (r.creadas || 0) + ' pagos creados'}` +
     (r.actualizadas ? `, ${r.actualizadas} por pagar ${r.actualizadas === 1 ? 'actualizado' : 'actualizados'}` : '') +
     (r.omitidas ? `, ${r.omitidas} ${r.omitidas === 1 ? 'ya pagado' : 'ya pagados'} sin tocar` : '') + '.');
-  await pintarFacturasGuardadas();
+  await pintarFacturasGuardadas(); vsCargar();
 }
 
 async function generarFactura() {
@@ -6749,6 +6773,7 @@ async function fzCrear(ev) {
     fz.nueva = null;
   });
   if (!abrir) return;
+  vsCargar();
   if (!fz.lista?.some(f => f.id === abrir)) { await fzCargar(); }
   await fzAbrir(abrir);
   if (aviso) { fz.msg = aviso; fzPintar(); }
@@ -6805,6 +6830,7 @@ async function fzBorrarRenglon(id) {
     const { error } = await db.from('facturas_empresas_renglones').delete().eq('id', id);
     if (error) return alert('No se pudo borrar: ' + textoFallo(error));
     if (fz.editando === id) { fz.editando = null; fz.form = { ...fzFormVacio(), fecha: fzFechaPropuesta(f) }; }
+    vsCargar();
     await fzRefrescar(f.id);
   });
 }
@@ -6849,6 +6875,7 @@ async function fzCambiar(f, cambios) {
   await fzHacer(async () => {
     const { error } = await db.from('facturas_empresas').update(cambios).eq('id', f.id);
     if (error) throw error;
+    vsCargar();
     await fzRefrescar(f.id);
   }, 'msgAccion');
 }
@@ -6911,6 +6938,7 @@ async function fzBorrar() {
     fz.lista = fz.lista.filter(x => x.id !== f.id);
     fz.turnoDetalle++; fz.abierta = null; fz.renglones = null; fz.form = fzFormVacio(); fz.editando = null;
     fz.msg = 'Factura borrada.';
+    vsCargar();
   }, 'msgAccion');
 }
 function fzArchivo() {
@@ -7002,6 +7030,156 @@ function fzPintar() {
   const el = fz.enfocar && !fz.ocupado && $(fz.enfocar);
   if (el) { fz.enfocar = ''; el.focus(); }
 }
+
+/* ---------- Viajes terminados que faltan en el pago del chofer o en la factura de la empresa ---------- */
+const VS_NADA = () => ({ lista: null, falla: '', msg: '', deshacer: null, error: null, campos: {}, avisos: {}, cero: {}, ocupado: false, ir: false, enfocar: '' });
+const vsum = { turno: 0, sesion: 0, ...VS_NADA() };
+function vsLimpiar() {
+  vsum.turno++; vsum.sesion++; Object.assign(vsum, VS_NADA());
+  $('vs-bloque').classList.add('hidden'); $('vs-cuerpo').innerHTML = ''; $('vs-msg').textContent = '';
+}
+// Al entrar a la pestaña se olvidan los mensajes de antes; lo escrito en los montos se conserva
+function vsEntrar() {
+  if (!vsum.ocupado) Object.assign(vsum, { msg: '', deshacer: null, error: null });
+  vsPintar(); vsCargar();
+}
+async function vsCargar() {
+  const turno = ++vsum.turno;
+  let r;
+  try { r = await db.rpc('viajes_por_sumar'); } catch (e) { r = { error: e }; }
+  if (turno !== vsum.turno) return;
+  vsum.falla = r.error ? textoFallo(r.error) || 'Revisa tu conexión.' : '';
+  if (!r.error) vsum.lista = r.data || [];
+  vsPintar();
+}
+const vsFila = (id) => vsum.lista?.find(x => x.viaje_id === id);
+const vsTexto = (n) => n == null ? '' : Number(n).toFixed(2).replace('.', ',');
+const vsCampos = (x) => vsum.campos[x.viaje_id] ||= {};
+const vsValor = (x, lado) => vsCampos(x)[lado] ?? vsTexto(x[lado + '_usd']);
+function vsEscribe(id, lado, valor) {
+  (vsum.campos[id] ||= {})[lado] = valor;
+  if (lado === 'pago') delete vsum.cero[id];   // si cambia el monto, el $0 se confirma otra vez
+}
+const vsFaltaPago = (x) => !!x.falta_pago && x.chofer != null;   // alguien de fuera va por gastos operativos
+const vsRango = (desde, hasta) => 'del ' + diaCorto(desde) + ' al ' + diaCorto(hasta);
+function vsFilaHtml(x) {
+  const id = esc(x.viaje_id), off = vsum.ocupado ? 'disabled' : '', conPago = vsFaltaPago(x);
+  const boton = (clase, accion, texto) => `<button type="button" class="${clase}" onclick="${accion}" ${off}>${texto}</button>`;
+  const campo = (lado, titulo) => `<label class="block text-base sm:text-sm text-slate-300 break-words">${titulo}<input id="vs-${lado}-${id}" value="${esc(vsValor(x, lado))}" oninput="vsEscribe('${id}', '${lado}', this.value)" inputmode="decimal" autocomplete="off" class="${FZ_CAMPO}" ${off}></label>`;
+  const nota = (t) => `<p class="text-base sm:text-sm text-slate-400">${t}</p>`;
+  const personas = Array.isArray(x.personas) ? x.personas.join(', ') : typeof x.personas === 'number' ? x.personas + (x.personas === 1 ? ' persona' : ' personas') : x.personas;
+  const chofer = x.chofer == null ? nota('Lo hizo alguien de fuera: su pago ya está en gastos operativos.')
+    : !conPago ? ''
+    : campo('pago', 'Cobra ' + esc(x.chofer)) + nota((x.pago_es_siguiente ? 'La quincena del viaje ya está pagada. Pasa a su pago ' : 'Entra en su pago ') + esc(vsRango(x.pago_desde, x.pago_hasta)));
+  const empresa = !x.falta_cobro ? ''
+    : x.factura_id ? campo('cobro', 'Paga ' + esc(x.empresa)) + nota('Entra en su factura ' + esc(vsRango(x.factura_desde, x.factura_hasta)) + (x.factura_visible ? '. La empresa ya ve esta factura.' : ''))
+    : `<p class="text-base sm:text-sm text-slate-300 break-words">Paga ${esc(x.empresa)}</p>${nota('No hay factura abierta para esa fecha.')}<div>${boton(FZ_GRIS, `vsCrearFactura('${id}')`, 'Crear factura')}</div>`;
+  const error = vsum.error?.id === x.viaje_id ? vsErrorHtml() : '';
+  return `<li class="py-3 space-y-2">
+    <div><p class="text-slate-100 font-semibold break-words">${esc([diaCorto(x.fecha), x.hora ? hora(x.hora) : '', x.empresa].filter(Boolean).join(' · '))}</p>
+      <p class="text-base sm:text-sm text-slate-400 break-words">${esc([x.recorrido, personas].filter(Boolean).join(' · '))}</p></div>
+    ${chofer ? `<div class="space-y-1">${chofer}</div>` : ''}${empresa ? `<div class="space-y-1">${empresa}</div>` : ''}
+    <p role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(vsum.avisos[x.viaje_id])}</p>${error}
+    <div class="flex flex-wrap gap-2">${conPago || (x.falta_cobro && x.factura_id) ? boton(FZ_AZUL, `vsSumar('${id}')`, 'Sumar') : ''}${
+      x.falta_pago ? boton(FZ_GRIS, `vsYa('${id}', 'pago', true)`, 'Ya está pagado aparte') : ''}${
+      x.falta_cobro ? boton(FZ_GRIS, `vsYa('${id}', 'cobro', true)`, 'Ya está en la factura') : ''}</div></li>`;
+}
+const vsErrorHtml = () => `<p role="alert" class="text-base sm:text-sm text-rose-400 break-words">${esc(vsum.error.texto)}</p><div><button type="button" class="${FZ_GRIS}" onclick="vsum.error?.repetir()">Reintentar</button></div>`;
+// El bloque solo se ve en su pestaña y cuando hay algo que decir
+function vsPintar() {
+  const ver = actual === 'adelantos' && !!(vsum.lista?.length || vsum.falla || vsum.msg || vsum.error);
+  $('vs-bloque').classList.toggle('hidden', !ver);
+  $('vs-msg').textContent = vsum.msg;
+  const lista = vsum.lista || [], d = vsum.deshacer;
+  $('vs-cuerpo').innerHTML = (d ? `<div><button type="button" class="${FZ_GRIS}" onclick="vsYa('${esc(d.id)}', '${d.lado}', false)" ${vsum.ocupado ? 'disabled' : ''}>Deshacer</button></div>` : '')
+    + (vsum.error && !lista.some(x => x.viaje_id === vsum.error.id) ? vsErrorHtml() : '')
+    + (vsum.falla ? `<p class="text-base sm:text-sm text-rose-400 break-words">No se pudieron cargar los viajes por sumar. ${esc(vsum.falla)}</p><div><button type="button" class="${FZ_GRIS}" onclick="vsCargar()">Reintentar</button></div>` : '')
+    + (lista.length ? `<ul class="divide-y divide-slate-800">${lista.map(vsFilaHtml).join('')}</ul>` : '');
+  if (ver && vsum.ir) { vsum.ir = false; $('vs-bloque').scrollIntoView({ block: 'start' }); }
+  const el = vsum.enfocar && !vsum.ocupado && $(vsum.enfocar);
+  if (el) { vsum.enfocar = ''; el.focus(); }
+}
+// Recarga lo que cambió, sin pisar un formulario a medias
+const vsRefrescar = () => Promise.all([vsCargar(), fzAMedias() ? null : fzCargar(), pgAMedias() ? null : pintarFacturasGuardadas()]);
+// Un solo envío a la vez
+async function vsEnviar(id, tarea, repetir) {
+  if (vsum.ocupado) return;
+  const sesion = vsum.sesion;
+  Object.assign(vsum, { ocupado: true, msg: '', deshacer: null, error: null, avisos: {} }); vsPintar();
+  let hecho;
+  try {
+    const { data, error } = await tarea();
+    if (error) throw error;
+    hecho = Array.isArray(data) ? data[0] : data || {};
+  } catch (e) {
+    if (sesion !== vsum.sesion) return;
+    vsum.error = { id, texto: 'No se pudo: ' + (textoFallo(e) || 'revisa tu conexión.'), repetir };
+  }
+  if (sesion !== vsum.sesion) return;
+  const fin = () => { vsum.ocupado = false; vsPintar(); };
+  return { hecho, sesion, fin };
+}
+async function vsSumar(id) {
+  const x = vsFila(id);
+  if (!x || vsum.ocupado) return;
+  const pago = vsFaltaPago(x) ? fzMonto(vsValor(x, 'pago')) : null;
+  const cobro = x.falta_cobro && x.factura_id ? fzMonto(vsValor(x, 'cobro')) : null;
+  if (pago === null && cobro === null) return;
+  const avisar = (lado, t) => { vsum.avisos = { [id]: t }; vsum.enfocar = 'vs-' + lado + '-' + id; vsPintar(); };
+  if (Number.isNaN(pago)) return avisar('pago', 'Escribe cuánto cobra el chofer con números, por ejemplo 12,50.');
+  if (cobro !== null && !(cobro > 0)) return avisar('cobro', 'Escribe cuánto paga la empresa: un número mayor que cero, por ejemplo 12,50.');
+  if (pago === 0 && !vsum.cero[id]) { vsum.cero[id] = true; return avisar('pago', 'El chofer cobra $0. Escribe cuánto cobra, o toca Sumar otra vez si es correcto.'); }
+  const r = await vsEnviar(id, () => db.rpc('sumar_viaje', { p_viaje: id, p_pago: pago, p_cobro: cobro }), () => vsSumar(id));
+  if (!r) return;
+  if (r.hecho) {
+    vsum.msg = r.hecho.pago && r.hecho.cobro ? 'Sumado al pago del chofer y a la factura.'
+      : r.hecho.pago ? 'Sumado al pago del chofer.' + (x.falta_cobro ? ' Falta la factura de la empresa.' : '')
+      : r.hecho.cobro ? 'Sumado a la factura.' : 'Ese viaje ya estaba sumado.';
+    delete vsum.campos[id]; delete vsum.cero[id];
+    await vsRefrescar().catch(() => {});   // si la recarga falla, los botones no se quedan apagados
+    if (r.sesion !== vsum.sesion) return;
+  }
+  r.fin();
+  if (r.hecho) $('vs-msg').scrollIntoView({ block: 'nearest' });
+}
+// El lado que se resolvió por fuera; «Deshacer» lo devuelve a la lista
+async function vsYa(id, lado, si) {
+  const r = await vsEnviar(id, () => db.rpc('viaje_ya_sumado', { p_viaje: id, p_lado: lado, p_si: si }), () => vsYa(id, lado, si));
+  if (!r) return;
+  if (r.hecho) {
+    vsum.msg = !si ? 'Listo: vuelve a estar por sumar.' : lado === 'pago' ? 'Anotado: el pago del chofer ya está resuelto aparte.' : 'Anotado: ya está en la factura.';
+    vsum.deshacer = si ? { id, lado } : null;
+    await vsRefrescar().catch(() => {});
+    if (r.sesion !== vsum.sesion) return;
+  }
+  r.fin();
+  if (r.hecho) $('vs-msg').scrollIntoView({ block: 'nearest' });
+}
+// Fechas para la factura que falta: desde el primer viaje sin factura, sin pisar las que ya hay
+function vsFechas(primero, facturas) {
+  let desde = primero, pagada;
+  while ((pagada = facturas.find(f => f.pagada && f.desde <= desde && f.hasta >= desde))) desde = planSumar(pagada.hasta, 1);
+  let hasta = quincenaCorte(desde).hasta;
+  facturas.forEach(f => { if (f.desde > desde && f.desde <= hasta) hasta = planSumar(f.desde, -1); });
+  return { desde, hasta };
+}
+async function vsCrearFactura(id) {
+  const x = vsFila(id);
+  if (!x || vsum.ocupado || fz.ocupado) return;
+  if (fzAMedias() && !confirm('Hay una factura a medio llenar. ¿Descartar lo escrito?')) return;
+  if (!fz.lista) await fzCargar();
+  const decir = (t) => { vsum.avisos = { [id]: t }; vsPintar(); };
+  if (!fz.lista) return decir('No se pudieron cargar las facturas. Inténtalo otra vez.');
+  const primero = (vsum.lista || []).filter(v => v.empresa_id === x.empresa_id && v.falta_cobro && !v.factura_id).map(v => v.fecha).sort()[0] || x.fecha;
+  fz.turnoDetalle++; Object.assign(fz, { abierta: null, renglones: null, form: fzFormVacio(), editando: null, datos: null, nueva: null });
+  fzNueva(x.empresa_id);
+  if (fz.nueva?.empresa !== x.empresa_id) { fz.nueva = null; fzPintar(); return decir('Esa empresa está inactiva: no se puede crear su factura.'); }
+  Object.assign(fz.nueva, vsFechas(primero, fz.lista.filter(f => f.empresa_id === x.empresa_id)));
+  fzPintar();
+  $('fz-bloque').style.scrollMarginTop = '6rem'; $('fz-bloque').scrollIntoView({ block: 'start' });
+}
+// Desde el Inicio: abre la pestaña y baja al bloque cuando aparezca
+async function verViajesPorSumar() { vsum.ir = true; await mostrar('adelantos'); if (actual === 'adelantos') $('vs-bloque').scrollIntoView({ block: 'start' }); }
 
 /* ---------- Facturas de empresas: cliente (solo lectura) ---------- */
 const cf = { turno: 0, lista: [], falla: false, abierta: null, renglones: {}, msg: '', enlace: '', ocupado: false };
@@ -7194,7 +7372,7 @@ async function guardarFactura() {
   msg('Pago guardado: queda en "Por pagar" hasta que lo marques como pagado.');
   $('fc-guardar').classList.add('hidden');
   facturaActual = null;
-  await pintarFacturasGuardadas();
+  await pintarFacturasGuardadas(); vsCargar();
 }
 
 // Los viajes extra y descuentos nuevos se suman a las facturas que siguen sin pagar (las pagadas no se tocan)
@@ -7208,7 +7386,7 @@ async function actualizarFacturasSinPagar() {
 async function refrescarFacturasGuardadas() {
   $('fc-msg').textContent = 'Actualizando los pagos por pagar...';
   const n = await actualizarFacturasSinPagar();
-  await pintarFacturasGuardadas();
+  await pintarFacturasGuardadas(); vsCargar();
   if (n !== null) $('fc-msg').textContent = n ? (n === 1 ? '1 pago actualizado' : `${n} pagos actualizados`) + ' con los extras y descuentos nuevos.' : 'Los pagos por pagar ya están al día.';
 }
 
@@ -7360,7 +7538,7 @@ async function pgRecalcular(id) {
 async function pgTrasRenglon(id) {
   try { await pgRecalcular(id); }
   catch (e) { pg.msg = 'El cambio se guardó, pero el total no se actualizó. Toca «Actualizar total». ' + textoFallo(e); }
-  await pintarFacturasGuardadas();
+  await pintarFacturasGuardadas(); vsCargar();
 }
 
 function pgTipo(tipo) { if (pg.ocupado) return; pg.form.tipo = tipo; pg.msgForm = ''; pgPintar(); }
@@ -7451,10 +7629,10 @@ async function pgGuardarDivision(ev) {
     const tabla = () => db.from('facturas_conductores_renglones');
     try {
       await pgLeer(f.id);
-      const antes = await tabla().select('id, monto_usd').eq('id', r.id).maybeSingle();
+      const antes = await tabla().select('id, monto_usd, viaje_id').eq('id', r.id).maybeSingle();
       if (antes.error) throw antes.error;
       if (!antes.data || pgCentimos(antes.data.monto_usd) !== pgCentimos(r.monto_usd)) throw new Error('Ese viaje cambió en otro equipo. Vuelve a abrir el pago.');
-      const nuevas = await tabla().insert(partes.map(p => ({ factura_id: f.id, fecha: r.fecha, tipo: 'extra', descripcion: p.descripcion, monto_usd: p.monto_usd,
+      const nuevas = await tabla().insert(partes.map(p => ({ factura_id: f.id, fecha: r.fecha, tipo: 'extra', descripcion: p.descripcion, monto_usd: p.monto_usd, viaje_id: antes.data.viaje_id ?? null,
         ...(pg.empresas ? { empresa_id: p.empresa || null } : { empresa_id: r.empresa_id ?? null }) }))).select('id');
       if (nuevas.error) throw nuevas.error;
       const borrado = await tabla().delete().eq('id', r.id).select('id');
@@ -7627,7 +7805,7 @@ async function pgGuardarPago() {
       if (error) throw error;
     } catch (e) { alert('El pago quedó marcado como pagado, pero sus descuentos no se marcaron como descontados. Toca «Deshacer» y márcalo otra vez. ' + textoFallo(e)); }
     try { if (vieja) await deposito.remove([vieja]); } catch (e) {}   // un archivo viejo sin borrar no afecta al pago
-    await pintarFacturasGuardadas();
+    await pintarFacturasGuardadas(); vsCargar();
     if (actual === 'adelantos') await cargarTabla();
   });
 }
@@ -7649,7 +7827,7 @@ async function deshacerPago(id) {
   if (!data?.length) { $('fc-msg').textContent = 'No se encontró el pago.'; return; }
   const ids = Array.isArray(data[0].adelanto_ids) ? data[0].adelanto_ids : [];
   if (ids.length) await db.from('adelantos_conductores').update({ liquidado: false }).in('id', ids);
-  await pintarFacturasGuardadas();
+  await pintarFacturasGuardadas(); vsCargar();
   if (actual === 'adelantos') await cargarTabla();
 }
 
@@ -7665,7 +7843,7 @@ async function borrarFacturaGuardada(id) {
   const { data, error } = await db.from('facturas_conductores').delete().eq('id', id).select('comprobante');
   if (error) { $('fc-msg').textContent = 'No se pudo borrar: ' + textoFallo(error); return; }
   if (data?.[0]?.comprobante) await db.storage.from(PG_DEPOSITO).remove([data[0].comprobante]);
-  await pintarFacturasGuardadas();
+  await pintarFacturasGuardadas(); vsCargar();
 }
 
 /* =====================================================================
