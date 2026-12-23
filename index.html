@@ -938,6 +938,7 @@
             </div>
             <div id="fg-resumen" class="tira"></div>
             <div id="fg-lista" class="divide-y divide-slate-800"></div>
+            <input type="file" id="pg-archivo" accept="application/pdf,image/jpeg,image/png" class="hidden" aria-label="Archivo del comprobante" onchange="pgElegirComprobante(this)" />
           </div>
           <details id="gan-bloque" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4" ontoggle="if (this.open) ganCargar()">
             <summary class="cursor-pointer font-semibold text-white py-3">Cuánto te deja cada empresa</summary>
@@ -987,6 +988,7 @@
       <!-- ===================== CONDUCTOR ===================== -->
       <div id="vista-chofer" class="hidden space-y-6">
         <nav id="pestanas-chofer" class="flex gap-2" aria-label="Secciones del chofer"></nav>
+        <div id="pago-nuevo" role="status" class="hidden bg-slate-900 border border-emerald-500/30 rounded-xl p-4 space-y-2 break-words"></div>
         <p id="gps-estado" class="hidden text-sm rounded-lg px-3 py-2 border"></p>
         <p id="ruta-msg" class="hidden text-sm text-rose-300 bg-rose-500/10 border border-rose-500/30 rounded-lg px-3 py-2"></p>
         <p id="ruta-novedad" role="status" class="hidden text-sm text-amber-200 bg-amber-500/10 border border-amber-500/30 rounded-lg px-3 py-2"></p>
@@ -1043,6 +1045,7 @@
         </div>
         <div id="sec-chofer-pagos" class="sec-chofer hidden space-y-6">
         <div id="cobro-chofer" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4" aria-live="polite"></div>
+        <div id="pagos-recibidos" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4" aria-live="polite"></div>
         <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
           <h3 class="font-semibold text-white mb-3">Adelantos y descuentos</h3>
           <div id="lista-adelantos" class="text-sm space-y-4"></div>
@@ -3935,7 +3938,7 @@ const CAMPOS_HIST = {
   monto_cobro_usd: 'Precio', monto_pago_conductor_usd: 'Pago al chofer', cobro_empresa_usd: 'Paga la empresa', pago_chofer_usd: 'Cobra el chofer',
   desde: 'Desde', hasta: 'Hasta', neto_usd: 'Neto', pagada: 'Pagado', pagada_en: 'Pagado el', numero: 'Número', motivo: 'Motivo', descuento_usd: 'Descuento',
   forma_pago: 'Forma de pago', real_usd: 'Recibido de verdad', tasa_cobro: 'Tasa de cobro', manual: 'Cargado a mano', total_bs: 'Total en Bs', tasa_bcv: 'Tasa BCV', tasa_binance: 'Tasa Binance', costo_real_usd: 'Costo real', tipo: 'Tipo', extras_usd: 'Extras', descuentos_usd: 'Descuentos',
-  base_usd: 'Base', vence: 'Vence', visible_cliente: 'La empresa la ve', archivo: 'Archivo', orden: 'Orden',
+  base_usd: 'Base', vence: 'Vence', visible_cliente: 'La empresa la ve', archivo: 'Archivo', comprobante: 'Comprobante', orden: 'Orden',
   zona: 'Zona', direccion: 'Dirección', lat: 'Latitud', lng: 'Longitud', turno: 'Turno', conductor_habitual_id: 'Chofer habitual', hora_inicio: 'Hora de salida', dias: 'Días', rol: 'Tipo de usuario', notas: 'Notas',
 };
 const UUID_HIST = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
@@ -3945,7 +3948,7 @@ const campoVisible = (k) => k in CON_NOMBRE || !(k === 'id' || k.endsWith('_id')
 const etiquetaHist = (k) => CAMPOS_HIST[k] || (k[0].toUpperCase() + k.slice(1)).replace(/_usd$/, '').replace(/_/g, ' ');
 function valorHist(k, v) {
   if (v === null || v === undefined || v === '') return 'sin dato';
-  if (k === 'archivo') return 'archivo adjunto';   // la ruta interna no dice nada
+  if (k === 'archivo' || k === 'comprobante') return 'archivo adjunto';   // la ruta interna no dice nada
   if (k === 'forma_pago') return { dolares: 'En dólares', bcv: 'En bolívares (BCV dólar)', euro: 'En bolívares (BCV euro)' }[v] || String(v);
   if (k in CON_NOMBRE) return histNombres?.[CON_NOMBRE[k]]?.[v] || 'otro';
   if (typeof v === 'boolean') return v ? 'sí' : 'no';
@@ -6582,10 +6585,10 @@ function fzImprimir(f, rs, emp) {
   marcarImpresion('factura-doc-g');
   window.print();
 }
-async function fzVerArchivo(rutaArchivo, decir) {
+async function fzVerArchivo(rutaArchivo, decir, deposito = FZ_DEPOSITO) {
   const w = window.open('', '_blank');   // se abre antes de esperar: si no, el teléfono la bloquea
   let url, falla;
-  try { const r = await db.storage.from(FZ_DEPOSITO).createSignedUrl(rutaArchivo, 60); url = r.data?.signedUrl; falla = r.error; }
+  try { const r = await db.storage.from(deposito).createSignedUrl(rutaArchivo, 60); url = r.data?.signedUrl; falla = r.error; }
   catch (e) { falla = e; }
   if (!url) { w?.close(); return decir(('No se pudo abrir el archivo. ' + textoFallo(falla)).trim()); }
   if (w) { w.opener = null; w.location.href = url; decir(''); } else decir('El teléfono no dejó abrir la ventana. El enlace dura 1 minuto.', url);
@@ -7191,12 +7194,13 @@ async function refrescarFacturasGuardadas() {
 
 /* El chofer cobra en bolívares a la tasa BCV; al dueño le cuesta los bolívares entre la tasa Binance. Las tasas y los bolívares los pone la base:
    aquí solo se leen. Todo esto es solo del administrador */
-const PG_COLUMNAS = 'id, conductor_id, desde, hasta, base_usd, extras_usd, descuentos_usd, neto_usd, pagada, pagada_en, manual, total_bs, tasa_bcv, tasa_binance, costo_real_usd, conductores(nombre)';
+const PG_COLUMNAS = 'id, conductor_id, desde, hasta, base_usd, extras_usd, descuentos_usd, neto_usd, pagada, pagada_en, manual, total_bs, tasa_bcv, tasa_binance, costo_real_usd, comprobante, conductores(nombre)';
+const PG_DEPOSITO = 'comprobantes-choferes';
 const pgFormVacio = () => ({ fecha: '', tipo: '', descripcion: '', monto: '', empresa: '' });
-const PG_NADA = () => ({ abierta: null, renglones: null, fallaDetalle: '', form: pgFormVacio(), editando: null, dividir: null, msg: '', msgForm: '', enfocar: '' });
+const PG_NADA = () => ({ abierta: null, renglones: null, fallaDetalle: '', form: pgFormVacio(), editando: null, dividir: null, msg: '', msgForm: '', enfocar: '', pagando: null, ver: null });
 const pg = { turno: 0, turnoDetalle: 0, ocupado: false, lista: null, leida: null, empresas: null, ...PG_NADA() };
 const pgActual = () => pg.lista?.find(f => f.id === pg.abierta) || null;
-const pgAMedias = () => !!(pg.editando || pg.dividir || (pg.abierta && (pg.form.descripcion || pg.form.monto)));
+const pgAMedias = () => !!(pg.editando || pg.dividir || pg.pagando?.archivo || (pg.abierta && (pg.form.descripcion || pg.form.monto)));
 const pgBoton = (clase, accion, texto) => `<button type="button" class="${clase}" onclick="${accion}" ${pg.ocupado ? 'disabled' : ''}>${texto}</button>`;
 function pgLimpiar() {
   pg.turno++; pg.turnoDetalle++; pg.ocupado = false; pg.lista = null; pg.leida = null; pg.empresas = null; Object.assign(pg, PG_NADA());
@@ -7281,6 +7285,8 @@ async function pintarFacturasGuardadas() {
     l.length + (l.length === 1 ? ' pago' : ' pagos') + (l.some(x => x.costo_real_usd != null) ? ' · lo que te cuesta' : ''), color);
   $('fg-resumen').innerHTML = tira('Por pagar', sin, 'text-amber-300') + tira('Pagados', liq, 'text-emerald-300');
   if (pg.abierta && !pgActual()) Object.assign(pg, PG_NADA());
+  // El recuadro del comprobante se cierra solo si ese pago ya no está por pagar
+  if (pg.pagando && !pg.ocupado && !sin.some(x => x.id === pg.pagando.id)) pg.pagando = null;
   pgPintar();
   if (pg.abierta) await pgDetalle();
 }
@@ -7297,7 +7303,7 @@ async function pgDetalle() {
   pgPintar();
 }
 async function pgAbrir(id) {
-  if (pg.ocupado) return;
+  if (pg.ocupado || !pgDejarPago()) return;
   Object.assign(pg, PG_NADA()); pg.abierta = id;
   pgPintar();
   await pgDetalle();
@@ -7478,9 +7484,11 @@ function pgListaHtml() {
       <div class="min-w-0">${pgImporteHtml(x, 'text-base')}<p class="text-base sm:text-xs text-slate-400 break-words">${esc(pgPartes(x))}</p></div>
       <div class="flex flex-wrap items-center gap-3">${pgBoton('btn-fila bg-slate-700 hover:bg-slate-600 text-white px-3 py-1 rounded-lg text-xs', `pgAbrir('${esc(x.id)}')`, 'Abrir')}
         ${x.pagada
-          ? `<button type="button" onclick="marcarFactura('${esc(x.id)}', false)" class="btn-fila text-xs text-slate-400 hover:text-slate-200">Deshacer</button>`
-          : `<button type="button" onclick="marcarFactura('${esc(x.id)}', true)" class="btn-fila bg-emerald-700 hover:bg-emerald-600 text-white px-3 py-1 rounded-lg text-xs">Marcar pagado</button>`}
+          ? `${x.comprobante ? pgBoton('btn-fila bg-slate-700 hover:bg-slate-600 text-white px-3 py-1 rounded-lg text-xs', `pgVerComprobante('${esc(x.id)}')`, 'Ver comprobante') : ''}
+        <button type="button" onclick="deshacerPago('${esc(x.id)}')" class="btn-fila text-xs text-slate-400 hover:text-slate-200">Deshacer</button>`
+          : `<button type="button" onclick="pgAbrirPago('${esc(x.id)}')" class="btn-fila bg-emerald-700 hover:bg-emerald-600 text-white px-3 py-1 rounded-lg text-xs">Marcar pagado</button>`}
         <button type="button" onclick="borrarFacturaGuardada('${esc(x.id)}')" class="btn-fila text-xs text-rose-300 hover:text-rose-200">Borrar</button></div>
+      ${pgVerHtml(x)}${pg.pagando?.id === x.id ? pgPagoHtml(x) : ''}
     </div>`).join('') : '<p class="py-3 text-sm text-slate-400">Todavía no hay pagos guardados.</p>';
 }
 function pgFormHtml() {
@@ -7503,6 +7511,7 @@ function pgAbiertaHtml(f) {
   const linea = (t, v, clase = 'text-slate-100') => `<div class="flex justify-between gap-3"><dt class="text-slate-300">${t}</dt><dd class="whitespace-nowrap ${clase}">${v}</dd></div>`;
   const cabeza = `<div class="py-3 space-y-3">${pgBoton(FZ_GRIS, 'pgVolver()', '← Volver a los pagos')}
     <div class="space-y-1"><p class="text-white font-semibold break-words">${esc(f.conductores?.nombre)}</p><p class="text-base sm:text-sm text-slate-300">${esc(fzPeriodoTxt(f))}</p>${pgEstadoHtml(f)}${pgImporteHtml(f, 'text-2xl')}</div>
+    ${f.pagada && f.comprobante ? `<div>${pgBoton(FZ_GRIS, `pgVerComprobante('${esc(f.id)}')`, 'Ver comprobante')}</div>` : ''}${pgVerHtml(f)}
     <p role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(pg.msg)}</p>
     <dl class="text-base sm:text-sm space-y-1">${linea('Base fija', usd(f.base_usd))}${linea('Servicios extra', '+ ' + usd(f.extras_usd))}${linea('Descuentos', '− ' + usd(f.descuentos_usd))}${linea('Total al chofer', usd(f.neto_usd), 'font-bold text-white')}</dl>`;
   if (pg.fallaDetalle) return cabeza + `<p class="text-base sm:text-sm text-rose-400">No se pudieron cargar los viajes. ${esc(pg.fallaDetalle)}</p>${pgBoton(FZ_AZUL, 'pgDetalle()', 'Reintentar')}</div>`;
@@ -7529,19 +7538,103 @@ function pgPintar() {
   if (el) { pg.enfocar = ''; el.focus(); }
 }
 
-async function marcarFactura(id, pagada) {
-  const { data: fac, error: e0 } = await db.from('facturas_conductores').select('adelanto_ids').eq('id', id).maybeSingle();
-  if (e0 || !fac) { $('fc-msg').textContent = 'No se encontró el pago.'; return; }
-  const { error } = await db.from('facturas_conductores').update({ pagada, pagada_en: pagada ? hoy() : null }).eq('id', id);
+/* Marcar pagado: primero se carga el comprobante */
+const pgDejarPago = () => !pg.pagando?.archivo || confirm('Elegiste un comprobante y no lo guardaste. ¿Descartarlo?');
+function pgAbrirPago(id) {
+  if (pg.ocupado) return;
+  if (pg.pagando?.id !== id) {
+    if (!pgDejarPago()) return;
+    pg.pagando = { id, archivo: null, msg: '' };
+  }
+  pg.enfocar = 'pg-pago'; pgPintar();
+}
+function pgCancelarPago() { if (pg.ocupado) return; pg.pagando = null; pgPintar(); }
+function pgElegirArchivo() { if (!pg.ocupado) $('pg-archivo').click(); }
+function pgElegirComprobante(input) {
+  const archivo = input.files?.[0], p = pg.pagando;
+  input.value = '';
+  if (!archivo || !p || pg.ocupado) return;
+  if (!FZ_TIPOS[archivo.type]) p.msg = 'Ese archivo no sirve. Tiene que ser un PDF o una foto (JPG o PNG).';
+  else if (archivo.size > 10 * 1024 * 1024) p.msg = 'El archivo pesa más de 10 MB. Elige uno más pequeño.';
+  else { p.archivo = archivo; p.msg = ''; }
+  pg.enfocar = 'pg-pago'; pgPintar();
+}
+function pgPagoHtml(f) {
+  const p = pg.pagando;
+  return `<div id="pg-pago" tabindex="-1" class="w-full min-w-0 border border-slate-800 rounded-xl p-3 space-y-3">
+    <h4 class="font-semibold text-white break-words">Comprobante del pago a ${esc(f.conductores?.nombre)}</h4>
+    <p class="text-base sm:text-sm text-slate-300">Carga la foto o el PDF del pago. Sin el comprobante no se puede marcar como pagado. Al guardarlo, le avisamos al chofer.</p>
+    ${p.archivo ? `<p class="text-base sm:text-sm text-slate-100 break-words">${esc(p.archivo.name)}</p>` : ''}
+    <p role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(p.msg)}</p>
+    <div class="flex flex-wrap gap-2">${pgBoton(p.archivo ? FZ_GRIS : FZ_AZUL, 'pgElegirArchivo()', p.archivo ? 'Cambiar archivo' : 'Elegir archivo')}${p.archivo ? pgBoton(FZ_VERDE, 'pgGuardarPago()', pg.ocupado ? 'Guardando…' : 'Guardar y marcar pagado') : ''}${pgBoton(FZ_GRIS, 'pgCancelarPago()', 'Cancelar')}</div>
+  </div>`;
+}
+// Orden seguro: subir, marcar pagado con la ruta y solo entonces borrar el comprobante anterior
+async function pgGuardarPago() {
+  const p = pg.pagando, f = pg.lista?.find(x => x.id === p?.id);
+  if (!p?.archivo || !f || pg.ocupado) return;
+  await pgHacer(async () => {
+    const tabla = () => db.from('facturas_conductores'), deposito = db.storage.from(PG_DEPOSITO);
+    let fila, vieja;
+    p.msg = '';
+    try {
+      const antes = await tabla().select('comprobante').eq('id', f.id).maybeSingle();
+      if (antes.error) throw antes.error;
+      vieja = antes.data?.comprobante;
+      const nueva = f.conductor_id + '/' + crypto.randomUUID() + '.' + FZ_TIPOS[p.archivo.type];
+      const subida = await deposito.upload(nueva, p.archivo, { contentType: p.archivo.type });
+      if (subida.error) throw subida.error;
+      let guardado;
+      try { guardado = await tabla().update({ pagada: true, pagada_en: hoy(), comprobante: nueva }).eq('id', f.id).eq('pagada', false).select('adelanto_ids'); }
+      catch (e) { guardado = { error: e }; }
+      fila = guardado.data?.[0];
+      if (guardado.error || !fila) {
+        // Si solo se perdió la respuesta y sí se guardó, el comprobante no se borra
+        const ya = await tabla().select('comprobante, adelanto_ids').eq('id', f.id).maybeSingle();
+        if (ya.error) throw new Error('no se sabe si quedó guardado. Vuelve a entrar en Pagos y revisa antes de repetirlo.');
+        if (ya.data?.comprobante !== nueva) {
+          await deposito.remove([nueva]);
+          throw guardado.error || new Error('Ese pago ya está pagado o no existe.');
+        }
+        fila = ya.data;
+      }
+    } catch (e) { p.msg = 'No se pudo: ' + (textoFallo(e) || 'revisa tu conexión.'); return; }
+    if (pg.pagando === p) pg.pagando = null;
+    // El pago ya quedó guardado: nada de lo que sigue puede impedir que se repinte
+    try {
+      const ids = Array.isArray(fila.adelanto_ids) ? fila.adelanto_ids : [];
+      const { error } = ids.length ? await db.from('adelantos_conductores').update({ liquidado: true }).in('id', ids) : {};
+      if (error) throw error;
+    } catch (e) { alert('El pago quedó marcado como pagado, pero sus descuentos no se marcaron como descontados. Toca «Deshacer» y márcalo otra vez. ' + textoFallo(e)); }
+    try { if (vieja) await deposito.remove([vieja]); } catch (e) {}   // un archivo viejo sin borrar no afecta al pago
+    await pintarFacturasGuardadas();
+    if (actual === 'adelantos') await cargarTabla();
+  });
+}
+function pgVerComprobante(id) {
+  const f = pg.lista?.find(x => x.id === id), usuario = usuarioActual;
+  if (!f?.comprobante) return;
+  fzVerArchivo(f.comprobante, (msg, url = '') => {
+    if (usuario !== usuarioActual || (!msg && !url && !pg.ver)) return;
+    pg.ver = { id, msg, url }; pgPintar();
+  }, PG_DEPOSITO);
+}
+const pgVerHtml = (f) => pg.ver?.id !== f.id ? '' : `<div class="w-full min-w-0"><p role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(pg.ver.msg)}</p>${fzEnlaceHtml(pg.ver.url)}</div>`;
+
+// El comprobante se conserva (al volver a pagar se carga otro); los descuentos se reabren
+async function deshacerPago(id) {
+  if (pg.ocupado || !confirm('¿Volver este pago a «Por pagar»? El chofer dejará de ver el comprobante y tendrás que cargarlo otra vez.')) return;
+  const { data, error } = await db.from('facturas_conductores').update({ pagada: false, pagada_en: null }).eq('id', id).select('adelanto_ids');
   if (error) { $('fc-msg').textContent = 'No se pudo actualizar: ' + textoFallo(error); return; }
-  // Al pagar, los descuentos que incluía la factura también quedan liquidados (y se reabren al deshacer)
-  const ids = Array.isArray(fac.adelanto_ids) ? fac.adelanto_ids : [];
-  if (ids.length) await db.from('adelantos_conductores').update({ liquidado: pagada }).in('id', ids);
+  if (!data?.length) { $('fc-msg').textContent = 'No se encontró el pago.'; return; }
+  const ids = Array.isArray(data[0].adelanto_ids) ? data[0].adelanto_ids : [];
+  if (ids.length) await db.from('adelantos_conductores').update({ liquidado: false }).in('id', ids);
   await pintarFacturasGuardadas();
   if (actual === 'adelantos') await cargarTabla();
 }
 
 async function borrarFacturaGuardada(id) {
+  if (pg.ocupado) return;
   // Una factura liquidada dejó sus descuentos como "ya descontados": si se borrara así, quedarían sin factura que los respalde.
   const { data: fac } = await db.from('facturas_conductores').select('pagada').eq('id', id).maybeSingle();
   if (fac?.pagada) {
@@ -7549,8 +7642,9 @@ async function borrarFacturaGuardada(id) {
     return;
   }
   if (!confirm('¿Borrar este pago guardado? Esta acción no se puede deshacer.')) return;
-  const { error } = await db.from('facturas_conductores').delete().eq('id', id);
+  const { data, error } = await db.from('facturas_conductores').delete().eq('id', id).select('comprobante');
   if (error) { $('fc-msg').textContent = 'No se pudo borrar: ' + textoFallo(error); return; }
+  if (data?.[0]?.comprobante) await db.storage.from(PG_DEPOSITO).remove([data[0].comprobante]);
   await pintarFacturasGuardadas();
 }
 
@@ -8733,6 +8827,7 @@ function detenerExtras() {
   if (b) {
     b.classList.add('hidden'); $('extra-lista').innerHTML = ''; $('extra-aviso').innerHTML = ''; $('extra-permiso').innerHTML = ''; $('extra-error').classList.add('hidden');
     $('historial-extras').classList.add('hidden'); $('historial-extras-lista').innerHTML = '';
+    pagosTurno++; pagosChofer = []; ['pagos-recibidos', 'pago-nuevo'].forEach(id => { $(id).classList.add('hidden'); $(id).innerHTML = ''; });
     cerrarCierreAuto(); delete $('extra-permiso').dataset.firma;
     $('ruta-avisos').hidden = true; $('ruta-avisos').innerHTML = '';
     $('chofer-instalar').hidden = true; $('chofer-instalar').innerHTML = '';
@@ -9270,6 +9365,72 @@ async function pintarCobroChofer() {
   el.classList.remove('hidden');
 }
 
+// Pagos ya hechos, con su comprobante; el monto siempre en dólares
+var pagosChofer = [], pagosTurno = 0, pagosVistos = new Set();
+async function pintarPagosChofer() {
+  const el = $('pagos-recibidos'), turno = ++pagosTurno;
+  let r;
+  try { r = await db.rpc('mis_pagos'); } catch (e) { r = { error: e }; }
+  if (turno !== pagosTurno) return;   // cambió la sesión o se volvió a pedir
+  if (!r.error) pagosChofer = r.data || [];   // si falla, el cartel sigue con lo que tenía
+  const texto = (t, clase = 'text-slate-400') => `<p class="text-base sm:text-sm ${clase} mt-2">${t}</p>`;
+  el.innerHTML = '<h3 class="font-semibold text-white">Pagos recibidos</h3>' + (r.error ? texto('No se pudieron cargar tus pagos.', 'text-rose-400')
+    : !pagosChofer.length ? texto('Todavía no tienes pagos registrados.')
+    : `<ul class="divide-y divide-slate-800">${pagosChofer.map((p, i) => `<li class="py-3 space-y-2">
+      <div class="flex flex-wrap items-start justify-between gap-2 text-base sm:text-sm">
+        <p class="min-w-0 text-slate-100">Del ${esc(fechaC(p.desde))} al ${esc(fechaC(p.hasta))}<span class="block text-slate-400">Pagado el ${esc(fechaC(p.pagada_en))}</span></p>
+        <p class="whitespace-nowrap font-semibold text-emerald-300">${usd(p.neto_usd)}</p></div>
+      ${p.comprobante ? `<button type="button" class="${FZ_GRIS}" onclick="verPagoChofer(${i})">Ver comprobante</button><div id="pago-msg-${i}" role="status"></div>` : ''}</li>`).join('')}</ul>`);
+  el.classList.remove('hidden');
+  if (!r.error) pintarPagoNuevo();
+}
+const pagoVistoClave = (p) => 'pago-visto:' + usuarioActual + ':' + p.comprobante;
+function pagoVisto(p) {
+  const k = pagoVistoClave(p);
+  try { if (localStorage.getItem(k)) return true; } catch (e) {}
+  return pagosVistos.has(k);   // si el teléfono no deja guardar, se recuerda hasta recargar
+}
+function marcarPagoVisto(p) {
+  const k = pagoVistoClave(p);
+  pagosVistos.add(k);
+  try { localStorage.setItem(k, '1'); } catch (e) {}
+}
+// Cartel del pago más nuevo (hasta 7 días), para quien no tiene activados los avisos del teléfono
+function pintarPagoNuevo() {
+  const el = $('pago-nuevo'), p = pagosChofer[0];
+  const dias = p ? (Date.parse(hoy()) - Date.parse(String(p.pagada_en).slice(0, 10))) / 86400000 : NaN;
+  const nuevo = !!p?.comprobante && dias <= 7 && !pagoVisto(p);
+  el.innerHTML = nuevo ? `<p class="text-lg font-semibold text-emerald-300">Te llegó tu pago: ${usd(p.neto_usd)}</p>
+    <p class="text-base sm:text-sm text-slate-300">Del ${esc(fechaC(p.desde))} al ${esc(fechaC(p.hasta))}</p>
+    <div class="flex flex-wrap gap-2"><button type="button" class="${FZ_VERDE}" onclick="verPagoNuevo()">Ver comprobante</button><button type="button" class="${FZ_GRIS}" onclick="cerrarPagoNuevo()">Entendido</button></div>` : '';
+  el.classList.toggle('hidden', !nuevo);
+}
+function cerrarPagoNuevo() {
+  if (pagosChofer[0]) marcarPagoVisto(pagosChofer[0]);
+  pintarPagoNuevo();
+}
+// El mensaje o el enlace de respaldo de «Ver comprobante»
+const pagoRespaldoHtml = (msg, url) => (msg ? `<p class="text-base sm:text-sm text-amber-300 break-words">${esc(msg)}</p>` : '') + fzEnlaceHtml(url);
+function verPagoNuevo() {
+  const p = pagosChofer[0], turno = pagosTurno;
+  if (!p?.comprobante) return;
+  fzVerArchivo(p.comprobante, (msg, url = '') => {
+    if (turno !== pagosTurno) return;
+    const el = $('pago-nuevo');
+    el.innerHTML = pagoRespaldoHtml(msg, url);
+    el.classList.toggle('hidden', !msg && !url);
+  }, PG_DEPOSITO);
+  cerrarPagoNuevo();
+}
+function verPagoChofer(i) {
+  const p = pagosChofer[i], turno = pagosTurno;
+  if (!p?.comprobante) return;
+  fzVerArchivo(p.comprobante, (msg, url = '') => {
+    const caja = turno === pagosTurno && $('pago-msg-' + i);
+    if (caja) caja.innerHTML = pagoRespaldoHtml(msg, url);
+  }, PG_DEPOSITO);
+}
+
 // Historial de servicios extra finalizados, agrupado por quincena (la actual abierta)
 async function pintarHistorialExtras() {
   const sec = $('historial-extras'), usuario = usuarioActual;
@@ -9393,6 +9554,7 @@ async function panelChofer() {
   }
   await gestionarGPS(ej.data || []);
   pintarCobroChofer();   // sin await: no frena el resto del panel
+  pintarPagosChofer();   // lista «Pagos recibidos» y cartel de pago nuevo
   pintarHistorialExtras();
 
   $('garage').classList.remove('hidden');
