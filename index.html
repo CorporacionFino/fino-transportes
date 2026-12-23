@@ -620,6 +620,11 @@
           <div id="tarde-cuerpo" class="p-4 space-y-4"></div>
         </div>
 
+        <div id="plan-admin" class="hidden mt-6 bg-slate-900 border border-slate-800 rounded-xl">
+          <div class="px-4 py-3 border-b border-slate-800"><h3 class="font-semibold text-white">Planificación por semana</h3></div>
+          <div id="plan-admin-caja" class="p-4 space-y-4"></div>
+        </div>
+
         <!-- En vivo: ubicación de los choferes con ruta en curso -->
         <div id="p-envivo" class="hidden bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
           <div class="px-4 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
@@ -994,6 +999,13 @@
           </div>
         </div>
 
+        <div id="c-plan" class="hidden">
+          <div class="bg-slate-900 border border-slate-800 rounded-xl">
+            <div class="px-4 py-3 border-b border-slate-800"><h3 class="font-semibold text-white">Planificación por semana</h3></div>
+            <div id="c-plan-caja" class="p-4 space-y-4"></div>
+          </div>
+        </div>
+
         <div id="c-viajes" class="hidden space-y-6">
           <div class="space-y-3">
             <h3 class="font-semibold text-white">Tus rutas</h3>
@@ -1295,7 +1307,7 @@ function pintarRed(sin) {
 }
 // Recargar borraría lo escrito: ante la duda, no se recarga
 function hayAlgoAMedias() {
-  if (rt.cambios || rtBorrador || gr.cambios || diasSelC.length || puntos.length || editPuntos || editExtraC) return true;
+  if (rt.cambios || rtBorrador || gr.cambios || diasSelC.length || puntos.length || editPuntos || editExtraC || planCambios()) return true;
   if (['factura-doc', 'factura-doc-e'].some(id => !$(id).classList.contains('hidden'))) return true;
   if (!$('p-crud').classList.contains('hidden') && !$('form-crud').classList.contains('hidden')) return true;
   return [...document.querySelectorAll('[data-tocado]')].some(el => el.offsetParent !== null
@@ -1711,6 +1723,7 @@ async function mostrar(tab) {
   $('p-viajes').classList.toggle('hidden', tab !== 'viajes');
   $('p-rutas').classList.toggle('hidden', tab !== 'rutas');
   $('p-tarde').classList.toggle('hidden', tab !== 'tarde');
+  if (tab !== 'tarde') $('plan-admin').classList.add('hidden');   // se muestra al cargar, si hay empresas con planificación
   $('p-envivo').classList.toggle('hidden', tab !== 'envivo');
   $('p-solicitudes').classList.toggle('hidden', tab !== 'solicitudes');
   $('p-crud').classList.toggle('hidden', !esCrud);
@@ -1729,7 +1742,7 @@ async function mostrar(tab) {
   if (tab === 'inicio') return cargarInicio();
   if (tab === 'viajes') return entrarViajes();
   if (tab === 'rutas') return cargarRutas();
-  if (tab === 'tarde') { rtApartar(); rt.cambios = false; return cargarTarde(); }
+  if (tab === 'tarde') { rtApartar(); rt.cambios = false; planAdminAbrir(); return cargarTarde(); }
   if (tab === 'solicitudes') return cargarSolicitudes();
   if (tab === 'seguridad') return cargarSeguridad();
   if (tab === 'gastos') { cargarExtrasEmpresas(); cargarPreciosExtra(); cargarHistorialExtrasAdmin(); return; }   // sin await: los tres bloques cargan a la vez
@@ -1811,7 +1824,7 @@ async function cargarPorResolver() {
   if (!$('pr-lista')) return;
   const turno = ++prTurno;
   const hace6 = new Date(hoy() + 'T00:00:00Z'); hace6.setUTCDate(hace6.getUTCDate() - 6);
-  const [sol, sp, ru, ss, fa, ej, ve, dn, ext, cop, err, disp] = await Promise.all([
+  const [sol, sp, ru, ss, fa, ej, ve, dn, ext, cop, err, disp, plv] = await Promise.all([
     // los servicios ya terminados se cuentan en "sin precio", no dos veces
     db.from('solicitudes').select('id', { count: 'exact', head: true }).eq('estado', 'Pendiente').is('servicio_finalizado_en', null),
     db.from('solicitudes').select('id', { count: 'exact', head: true }).eq('tipo', 'servicio_extra').not('servicio_finalizado_en', 'is', null).is('viaje_id', null),
@@ -1825,6 +1838,7 @@ async function cargarPorResolver() {
     ultimaCopia(),
     db.from('errores_panel').select('id', { count: 'exact', head: true }).is('visto_en', null),
     db.rpc('admin_dispositivos_avisos'),
+    db.from('solicitudes').select('id', { count: 'exact', head: true }).not('sentido', 'is', null).is('aceptada_por', null).eq('estado', 'Aprobada').gte('fecha', hoy()).lte('fecha', planSumar(hoy(), 7)),
   ]);
   if (turno !== prTurno) return;   // ya hay una carga más nueva
   const pl = (n, uno, varios) => n + ' ' + (n === 1 ? uno : varios);
@@ -1834,6 +1848,7 @@ async function cargarPorResolver() {
   const nSS = (ss.data || []).length, avisadas = (ss.data || []).filter(r => r.aviso_chofer).length;
   if (sol.count) items.push([pl(sol.count, 'solicitud de las empresas sin responder', 'solicitudes de las empresas sin responder'), 'Servicios extra, avisos y reportes.', 'Responder', "mostrar('solicitudes')"]);
   if (ru.data?.length) items.push([pl(ru.data.length, 'ruta sin chofer', 'rutas sin chofer'), ru.data.map(r => (r.empresas?.nombre ? r.empresas.nombre + ' · ' : '') + nomRuta(r)).join(', '), 'Asignar chofer', ru.data.every(r => esDiaria(r.turno)) ? (ru.data.some(r => r.turno === 'Tarde') ? "rt.turno='Tarde';mostrar('tarde')" : "rt.turno='Noche';mostrar('tarde')") : "mostrar('rutas')"]);
+  if (plv.count) items.push([pl(plv.count, 'viaje planificado sin chofer', 'viajes planificados sin chofer'), 'De hoy a los próximos 7 días.', 'Asignar chofer', "mostrar('tarde')"]);
   if (sp.count) items.push([pl(sp.count, 'servicio extra terminado sin precio', 'servicios extra terminados sin precio'), 'Sin precio no entran en lo que cobras ni en lo que te queda.', 'Poner precio', "spFiltro='sin'; mostrar('gastos')"]);
   if (nSS) items.push([pl(nSS, 'ruta sin salida registrada', 'rutas sin salida registrada'), 'De los últimos 7 días.' + (avisadas ? ' El chofer avisó que sí hizo ' + avisadas + '.' : ' Si se hizo, regístrala.'), 'Ver cuáles', 'verSinSalida(true)']);
   if (fa.data?.length) items.push([pl(fa.data.length, 'factura de chofer vencida sin pagar', 'facturas de chofer vencidas sin pagar'), 'De quincenas que ya cerraron: ' + usd(fa.data.reduce((s, x) => s + Number(x.neto_usd || 0), 0)) + '.', 'Ver facturas', "mostrar('adelantos')"]);
@@ -1856,7 +1871,7 @@ async function cargarPorResolver() {
     const s = Math.round((new Date(e.finalizada_en) - new Date(e.iniciada_en)) / 1000);
     if (s < RUTA_CORTA_MIN * 60) items.push([nomRuta(e.rutas) + ' duró ' + (s < 60 ? pl(s, 'segundo', 'segundos') : pl(Math.floor(s / 60), 'minuto', 'minutos')) + ' el ' + fechaC(e.fecha), (e.conductores?.nombre || 'El chofer') + ' la inició y la finalizó casi seguido. Recuérdale finalizarla al llegar.', '', '']);
   });
-  const fallo = [sol, sp, ru, ss, fa, ej, ve, dn, ext, cop, err, disp].some(q => q.error);
+  const fallo = [sol, sp, ru, ss, fa, ej, ve, dn, ext, cop, err, disp, plv].some(q => q.error);
   $('pr-cuenta').textContent = items.length || '';
   $('pr-lista').innerHTML = items.map(([t, d, b, acc]) => `<li class="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
       <div class="min-w-0 flex-1" style="min-width:14rem"><p class="text-slate-100 font-semibold">${esc(t)}</p><p class="text-xs text-slate-400">${esc(d)}</p></div>
@@ -4038,12 +4053,324 @@ function encuadrarEnVivo() {
   encuadrar(mapaEV, pts);
 }
 
+/* ---------- Planificación por semana: el mismo componente para la empresa y para el administrador ---------- */
+const PLAN_DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+const PLAN_ADELANTE = 8, PLAN_ATRAS = 4, PLAN_HORA_ENTRADA = '22:50';
+const plan = { token: 0, tokenEmp: 0, clave: 0 };
+function planVaciar() {
+  Object.assign(plan, { contenedor: null, esAdmin: false, empresa: null, empresas: [], lunes: null, datos: null, viajes: [], originales: new Map(), vistos: [],
+    choferes: null, cargando: false, guardando: false, copiando: false, falla: '', msg: '', msgBien: true, msgEn: '', error: null });
+}
+planVaciar();
+function planLimpiar() {
+  plan.token++; plan.tokenEmp++;
+  planVaciar();
+  $('c-plan-caja').innerHTML = ''; $('plan-admin-caja').innerHTML = ''; $('plan-admin').classList.add('hidden');
+}
+// fechas 'AAAA-MM-DD' en UTC, para que no se corran un día
+const planSumar = (f, n) => { const d = new Date(f + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const planDiaSemana = (f) => (new Date(f + 'T00:00:00Z').getUTCDay() + 6) % 7;   // 0 = lunes
+const planLunesDe = (f) => planSumar(f, -planDiaSemana(f));
+const planSemanaInicial = () => { const h = hoy(); return planDiaSemana(h) === 6 ? planSumar(h, 1) : planLunesDe(h); };   // el domingo abre la que viene
+const planPasada = () => plan.lunes < planLunesDe(hoy());
+function planTitulo(lunes) {
+  const fin = planSumar(lunes, 6), d = (f) => Number(f.slice(8)), mes = (f) => MESES_C[Number(f.slice(5, 7)) - 1].toLowerCase(), a = (f) => f.slice(0, 4);
+  return 'Semana del ' + d(lunes) + (a(lunes) !== a(fin) ? ' de ' + mes(lunes) + ' de ' + a(lunes) : mes(lunes) !== mes(fin) ? ' de ' + mes(lunes) : '')
+    + ' al ' + d(fin) + ' de ' + mes(fin) + (a(lunes) !== a(fin) ? ' de ' + a(fin) : '');
+}
+const planFirma = (v) => JSON.stringify([v.fecha, v.hora, v.sentido, [...v.pasajeros].sort()]);
+const planCambiado = (v) => !v.id || plan.originales.get(v.id) !== planFirma(v);
+const planCambios = () => plan.viajes.filter(planCambiado).length + [...plan.originales.keys()].filter(id => !plan.viajes.some(v => v.id === id)).length;
+const planFijo = (v) => !!v.fijo || planPasada();
+const planBloqueado = () => plan.cargando || plan.guardando;
+const planSeguir = () => !planCambios() || confirm('Tienes cambios sin guardar. ¿Descartarlos?');
+const planViaje = (k) => plan.viajes.find(v => v.k === k);
+const planArgs = (lunes) => ({ p_lunes: lunes, ...(plan.esAdmin ? { p_empresa: plan.empresa } : {}) });   // la empresa nunca manda cuál es
+const planYaPaso = (fecha, horaViaje) => fecha < hoy() || (fecha === hoy() && minDeHora(horaViaje) <= ahoraCaracas().min);
+
+function planAbrir(contenedor, esAdmin, empresa) {
+  if (plan.contenedor === contenedor && plan.empresa === empresa && (plan.guardando || planCambios())) return planPintar();   // no se pierde lo escrito
+  Object.assign(plan, { contenedor, esAdmin, empresa, lunes: planSemanaInicial(), msg: '' });
+  return planCargar();
+}
+async function planAdminAbrir() {
+  const t = ++plan.tokenEmp;
+  let r;
+  try { r = await db.from('empresas').select('id, nombre, opciones_panel').eq('activa', true).order('nombre'); }
+  catch (e) { r = { error: e }; }
+  if (t !== plan.tokenEmp) return;
+  const empresas = (r.data || []).filter(e => Array.isArray(e.opciones_panel) && e.opciones_panel.includes('plan_semanal'));
+  $('plan-admin').classList.toggle('hidden', actual !== 'tarde' || (!r.error && !empresas.length));
+  if (r.error) {
+    if (!planCambios()) $('plan-admin-caja').innerHTML = '<p class="text-sm text-rose-400" role="alert">No se pudo cargar la planificación.</p><button type="button" onclick="planAdminAbrir()" class="min-h-[44px] text-sm bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-lg">Reintentar</button>';
+    return;
+  }
+  plan.empresas = empresas;
+  if (!empresas.length) return;
+  const sel = empresas.some(e => e.id === plan.empresa) ? plan.empresa : empresas[0].id;
+  await planAbrir('plan-admin-caja', true, sel);
+}
+function planEmpresa(id) {
+  if (id === plan.empresa || plan.guardando || !planSeguir()) return;
+  Object.assign(plan, { empresa: id, lunes: planSemanaInicial(), msg: '' });
+  return planCargar();
+}
+function planIr(n) {   // n = semanas; 0 = la de hoy
+  const base = planLunesDe(hoy()), lunes = n ? planSumar(plan.lunes, 7 * n) : base;
+  if (plan.guardando || lunes === plan.lunes || lunes < planSumar(base, -7 * PLAN_ATRAS) || lunes > planSumar(base, 7 * PLAN_ADELANTE) || !planSeguir()) return;
+  Object.assign(plan, { lunes, msg: '' });
+  return planCargar();
+}
+const planCopiaDe = (x) => ({ k: ++plan.clave, id: x.id || null, fecha: x.fecha, hora: String(x.hora || '').slice(0, 5), sentido: x.sentido === 'salida' ? 'salida' : 'entrada',
+  pasajeros: [...(x.pasajeros || [])], chofer: x.chofer, placa: x.placa, conductor_id: x.conductor_id, iniciado_en: x.iniciado_en, finalizado_en: x.finalizado_en, fijo: !!x.fijo });
+const PLAN_NADA = () => ({ datos: null, viajes: [], originales: new Map(), vistos: [] });
+async function planCargar(releer) {
+  const token = ++plan.token;
+  Object.assign(plan, { cargando: true, copiando: false, falla: '', error: null }, releer ? {} : PLAN_NADA());
+  planPintar();
+  let r, choferes = null;
+  try { [r, choferes] = await Promise.all([db.rpc('plan_semana', planArgs(plan.lunes)), plan.esAdmin ? choferesExtra() : null]); }
+  catch (e) { r = { error: e }; }
+  if (token !== plan.token) return;   // ya se pidió otra semana u otra cuenta
+  plan.cargando = false; plan.guardando = false;
+  // si no se pudo releer, no se deja lo viejo en pantalla: guardarlo otra vez duplicaría
+  if (r.error || !r.data) { Object.assign(plan, PLAN_NADA()); plan.falla = r.error?.message || 'sin respuesta'; }
+  else {
+    plan.datos = r.data; plan.choferes = choferes;
+    plan.viajes = (r.data.viajes || []).map(planCopiaDe);
+    plan.originales = new Map(plan.viajes.map(v => [v.id, planFirma(v)]));
+    plan.vistos = plan.viajes.map(v => v.id);
+  }
+  planPintar();
+}
+
+/* ----- edición (solo en pantalla hasta tocar Guardar) ----- */
+function planTocar() { plan.msg = ''; plan.error = null; planPintar(); }
+// el resultado sale junto a lo que se tocó: '' abajo (Guardar), 'arriba' (copiar y asignar) o el id de un viaje
+function planAvisar(texto, bien, en = '') { Object.assign(plan, { msg: texto, msgBien: bien, msgEn: en }); }
+const planEditable = (v) => v && !planFijo(v) && !planBloqueado();
+function planAgregar(fecha) {
+  if (planBloqueado() || planPasada() || fecha < hoy() || !plan.datos?.trabajadores?.length) return;
+  plan.viajes.push({ k: ++plan.clave, id: null, fecha, hora: PLAN_HORA_ENTRADA, sentido: 'entrada', pasajeros: plan.datos.trabajadores.map(t => t.id), tocoHora: false, fijo: false });
+  planTocar();
+}
+function planSentido(k, sentido) {
+  const v = planViaje(k);
+  if (!planEditable(v) || v.sentido === sentido) return;
+  v.sentido = sentido;
+  if (!v.id && !v.tocoHora) v.hora = sentido === 'entrada' ? PLAN_HORA_ENTRADA : '';
+  planTocar();
+}
+// sin repintar: se perdería el foco a media hora escrita
+function planHora(k, valor) {
+  const v = planViaje(k);
+  if (!planEditable(v)) return;
+  v.hora = valor; v.tocoHora = true; plan.msg = ''; plan.error = null;
+  planPintarBarra();
+}
+function planQuien(k, id) {
+  const v = planViaje(k);
+  if (!planEditable(v)) return;
+  v.pasajeros = v.pasajeros.includes(id) ? v.pasajeros.filter(x => x !== id) : [...v.pasajeros, id];
+  planTocar();
+}
+function planQuitar(k) {
+  if (!planEditable(planViaje(k))) return;
+  plan.viajes = plan.viajes.filter(v => v.k !== k);
+  planTocar();
+}
+async function planCopiar() {
+  if (planBloqueado() || plan.copiando || planPasada() || !plan.datos) return;
+  const token = plan.token;
+  plan.copiando = true; plan.msg = ''; planPintar();
+  let r;
+  try { r = await db.rpc('plan_semana', planArgs(planSumar(plan.lunes, -7))); }
+  catch (e) { r = { error: e }; }
+  if (token !== plan.token) return;
+  plan.copiando = false;
+  if (r.error || !r.data) { planAvisar('No se pudo copiar: ' + (r.error?.message || 'sin respuesta'), false, 'arriba'); return planPintar(); }
+  const activos = new Set((plan.datos.trabajadores || []).map(t => t.id));
+  const clave = (v) => v.fecha + ' ' + v.hora + ' ' + v.sentido, hay = new Set(plan.viajes.map(clave));
+  let n = 0, fuera = 0;
+  for (const x of r.data.viajes || []) {
+    const v = planCopiaDe({ fecha: planSumar(x.fecha, 7), hora: x.hora, sentido: x.sentido, pasajeros: (x.pasajeros || []).filter(p => activos.has(p)) });
+    if (!v.pasajeros.length || hay.has(clave(v)) || planYaPaso(v.fecha, v.hora)) { fuera++; continue; }
+    v.tocoHora = true; hay.add(clave(v)); plan.viajes.push(v); n++;
+  }
+  plan.error = null;
+  planAvisar((n ? 'Se copiaron ' + n + (n === 1 ? ' viaje.' : ' viajes.') + ' Revisa y toca «Guardar semana».' : 'No había viajes para copiar de la semana anterior.')
+    + (fuera ? ' Se dejaron fuera ' + fuera + ' (ya pasaron, ya estaban o sin trabajadores).' : ''), true, 'arriba');
+  planPintar();
+}
+
+// El primer viaje nuevo o cambiado que no se puede guardar, o null
+function planRevisar() {
+  const clave = (v) => v.fecha + ' ' + v.hora + ' ' + v.sentido;
+  for (const v of plan.viajes.filter(x => !planFijo(x) && planCambiado(x))) {
+    const texto = !/^\d{2}:\d{2}$/.test(v.hora) ? 'Falta la hora.'
+      : !v.pasajeros.length ? 'Marca al menos un trabajador.'
+      : plan.viajes.some(x => x !== v && clave(x) === clave(v)) ? 'Hay otro viaje igual: mismo día, hora y sentido.'
+      : planYaPaso(v.fecha, v.hora) ? 'Esa hora ya pasó.' : '';
+    if (texto) return { k: v.k, texto };
+  }
+  return null;
+}
+async function planGuardar() {
+  if (planBloqueado() || plan.copiando || planPasada() || !planCambios()) return;
+  plan.msg = '';
+  plan.error = planRevisar();
+  if (plan.error) {
+    planPintar();
+    $(plan.contenedor).querySelector?.('[data-viaje="' + plan.error.k + '"]')?.scrollIntoView?.({ block: 'center' });
+    return;
+  }
+  const token = plan.token;
+  plan.guardando = true; planPintar();
+  let r;
+  try {
+    r = await db.rpc('plan_guardar_semana', { p_lunes: plan.lunes, p_vistos: plan.vistos, ...(plan.esAdmin ? { p_empresa: plan.empresa } : {}),
+      p_viajes: plan.viajes.map(v => ({ id: v.id, fecha: v.fecha, hora: v.hora, sentido: v.sentido, pasajeros: v.pasajeros })) });
+  } catch (e) { r = { error: e }; }
+  if (token !== plan.token) return;
+  if (r.error) { plan.guardando = false; planAvisar('No se pudo guardar: ' + (r.error.message || 'revisa tu conexión'), false); return planPintar(); }
+  const d = r.data || {};
+  planAvisar('Semana guardada. Nuevos: ' + (d.nuevos || 0) + ' · cambiados: ' + (d.cambiados || 0) + ' · quitados: ' + (d.quitados || 0) + '.', true);
+  await planCargar(true);   // trae los id: guardar otra vez no debe duplicar
+}
+
+/* ----- chofer (solo el administrador) ----- */
+async function planRpcChofer(nombre, args, textoBien, en) {
+  if (!plan.esAdmin || planBloqueado() || planCambios()) return planPintar();
+  const token = plan.token;
+  plan.guardando = true; plan.msg = ''; planPintar();
+  let r;
+  try { r = await db.rpc(nombre, args); }
+  catch (e) { r = { error: e }; }
+  if (token !== plan.token) return;
+  planAvisar(r.error ? 'No se pudo asignar: ' + (r.error.message || 'revisa tu conexión') : textoBien(r.data), !r.error, en);
+  await planCargar(true);
+}
+function planAsignar(k, conductor) {
+  const v = planViaje(k);
+  if (!v || !v.id) return;
+  if (v.conductor_id && !confirm(conductor ? '¿Cambiar el chofer de este viaje?' : '¿Quitar a ' + (v.chofer || 'este chofer') + ' de este viaje?')) return planPintar();
+  return planRpcChofer('admin_asignar_extra', { p_id: v.id, p_conductor: conductor || null }, () => conductor ? 'Chofer asignado.' : 'Viaje sin chofer.', v.id);
+}
+function planAsignarSemana() {
+  const conductor = $('plan-faltan').value;
+  if (!conductor) { planAvisar('Elige el chofer.', false, 'arriba'); return planPintar(); }
+  return planRpcChofer('admin_asignar_semana', { p_empresa: plan.empresa, p_lunes: plan.lunes, p_conductor: conductor }, (n) => 'Viajes asignados: ' + (Number(n) || 0) + '.', 'arriba');
+}
+
+/* ----- pantalla ----- */
+const PLAN_CAMPO = 'min-h-[44px] sm:min-h-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white';
+const planChip = (k, on, accion, texto, extra = '') => `<button type="button" data-k="${esc(k)}" ${extra} onclick="${accion}" aria-pressed="${on}" class="chip-ruta min-h-[44px] sm:min-h-0 text-sm px-4 py-1 rounded-full border ${on ? 'chip-on' : ''}">${esc(texto)}</button>`;
+const planBoton = (k, accion, texto, clase = 'bg-slate-700 hover:bg-slate-600', extra = '') => `<button type="button" data-k="${k}" onclick="${accion}" ${extra} class="min-h-[44px] sm:min-h-0 text-sm ${clase} disabled:opacity-50 text-white px-4 py-2 rounded-lg transition">${texto}</button>`;
+const planEstado = (v) => v.finalizado_en ? 'Finalizado' : v.iniciado_en ? 'En curso' : 'Ya pasó';
+const planMsgHtml = () => `<p role="status" class="text-sm ${plan.msgBien ? 'text-emerald-300' : 'text-rose-300'}">${esc(plan.msg)}</p>`;
+const planMsgEn = (donde) => plan.msg && plan.msgEn === donde ? planMsgHtml() : '';
+const planChofer = (v) => v.chofer ? 'Chofer: ' + v.chofer + (v.placa ? ' · ' + v.placa : '') : 'Sin chofer todavía';
+const planNombre = (id) => (plan.datos?.trabajadores || []).find(t => t.id === id)?.nombre || 'Trabajador inactivo';
+const planChat = (v) => !plan.esAdmin && v.id && v.chofer && !v.finalizado_en ? chatBotonHtml(v.id, 'Chat con el chofer', 'Servicio extra · ' + v.chofer + ' · ' + fechaC(v.fecha)) : '';
+
+function planViajeHtml(v) {
+  const sentido = v.sentido === 'entrada' ? 'Entrada' : 'Salida';
+  const cual = sentido.toLowerCase() + ' del ' + PLAN_DIAS[planDiaSemana(v.fecha)].toLowerCase() + (v.hora ? ' a las ' + hora(v.hora) : '');
+  if (planFijo(v)) return `<div data-viaje="${v.k}" class="rounded-lg border border-slate-800 p-3 space-y-2 text-sm">
+    <p class="text-slate-100 break-words">${sentido} · ${v.sentido === 'entrada' ? 'llegan' : 'los buscan'} ${esc(hora(v.hora))} · ${esc(v.pasajeros.map(planNombre).join(', ') || 'sin trabajadores')}</p>
+    <p class="text-xs text-slate-400 break-words">${esc(planChofer(v))} · ${planEstado(v)}</p>${planChat(v)}</div>`;
+  const quienes = [...(plan.datos.trabajadores || []), ...v.pasajeros.filter(id => !(plan.datos.trabajadores || []).some(t => t.id === id)).map(id => ({ id, nombre: 'Trabajador inactivo' }))];
+  const sucio = planCambios() > 0;
+  let chofer = `<p class="text-sm text-slate-400 break-words">${esc(planChofer(v))}</p>`;
+  if (plan.esAdmin && v.id && plan.choferes) {
+    const lista = v.conductor_id && !plan.choferes.some(c => c.id === v.conductor_id) ? [{ id: v.conductor_id, nombre: v.chofer || 'Chofer actual' }, ...plan.choferes] : plan.choferes;
+    chofer += `<label class="block text-xs text-slate-400">Chofer de este viaje<select data-k="chofer-${v.k}" data-asigna onchange="planAsignar(${v.k}, this.value)" ${sucio ? 'disabled' : ''} class="${PLAN_CAMPO} block mt-1 w-full">
+      <option value="">Sin chofer</option>${lista.map(c => `<option value="${esc(c.id)}" ${c.id === v.conductor_id ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}</select></label>`;
+  }
+  return `<div data-viaje="${v.k}" class="rounded-lg border border-slate-800 p-3 space-y-2">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex gap-2" role="group" aria-label="Sentido">${planChip('entrada-' + v.k, v.sentido === 'entrada', `planSentido(${v.k}, 'entrada')`, 'Entrada')}${planChip('salida-' + v.k, v.sentido === 'salida', `planSentido(${v.k}, 'salida')`, 'Salida')}</div>
+      ${planBoton('quitar-' + v.k, `planQuitar(${v.k})`, 'Quitar', 'bg-rose-600 hover:bg-rose-500', `aria-label="Quitar la ${esc(cual)}"`)}
+    </div>
+    <label class="block text-xs text-slate-400">${v.sentido === 'entrada' ? 'Deben llegar a las' : 'El chofer los busca a las'}<input type="time" data-k="hora-${v.k}" value="${esc(v.hora)}" oninput="planHora(${v.k}, this.value)" class="${PLAN_CAMPO} block mt-1"></label>
+    <div class="flex flex-wrap gap-2" role="group" aria-label="Quién va">${quienes.map(t => planChip('quien-' + v.k + '-' + t.id, v.pasajeros.includes(t.id), `planQuien(${v.k}, this.dataset.p)`, t.nombre, `data-p="${esc(t.id)}"`)).join('')}</div>
+    ${chofer}${v.id ? planMsgEn(v.id) : ''}${planChat(v)}
+    ${plan.error?.k === v.k ? `<p role="alert" class="rounded-lg border px-3 py-2 text-sm ${WARN}">${esc(plan.error.texto)}</p>` : ''}
+  </div>`;
+}
+
+function planDiaHtml(fecha, i) {
+  const viajes = plan.viajes.filter(v => v.fecha === fecha).sort((a, b) => (a.hora || '99').localeCompare(b.hora || '99'));
+  const esHoy = fecha === hoy();
+  const titulo = `<h4 class="font-semibold text-white">${PLAN_DIAS[i]} ${Number(fecha.slice(8))}${esHoy ? ' <span class="text-xs font-normal px-2 py-0.5 rounded-full border ' + OK + '">Hoy</span>' : ''}</h4>`;
+  const agregar = planPasada() || fecha < hoy() || !plan.datos.trabajadores?.length ? '' : planBoton('agregar-' + fecha, `planAgregar('${fecha}')`, '+ Agregar viaje');
+  return `<section class="border-t border-slate-800 pt-3 space-y-2" aria-label="${PLAN_DIAS[i]} ${esc(fechaC(fecha))}"${esHoy ? ' aria-current="date"' : ''}>`
+    + (viajes.length ? titulo + viajes.map(planViajeHtml).join('') + agregar
+      : `<div class="flex flex-wrap items-center gap-2">${titulo}<span class="text-sm text-slate-500 flex-1">Sin viajes</span>${agregar}</div>`) + '</section>';
+}
+
+const planResumen = () => { const n = plan.viajes.length, c = plan.guardando ? 0 : planCambios(); return n + (n === 1 ? ' viaje' : ' viajes') + ' en la semana' + (c ? ' · ' + c + (c === 1 ? ' cambio' : ' cambios') + ' sin guardar' : ''); };
+
+function planPintar() {
+  if (!plan.contenedor) return;
+  const caja = $(plan.contenedor);
+  const foco = caja.contains?.(document.activeElement) ? document.activeElement.dataset?.k : null;
+  const base = planLunesDe(hoy()), quieto = plan.guardando || plan.cargando ? 'disabled' : '';
+  const flecha = (n, signo, nombre, tope) => `<button type="button" data-k="semana${n}" onclick="planIr(${n})" aria-label="${nombre}" ${tope || plan.guardando ? 'disabled' : ''} class="w-11 h-11 shrink-0 text-xl rounded-lg bg-slate-700 hover:bg-slate-600 disabled:opacity-40 text-white">${signo}</button>`;
+  const empresas = plan.esAdmin && plan.empresas.length > 1
+    ? `<div class="flex flex-wrap gap-2" role="group" aria-label="Empresa">${plan.empresas.map(e => planChip('emp-' + e.id, e.id === plan.empresa, 'planEmpresa(this.dataset.e)', e.nombre, `data-e="${esc(e.id)}" ${quieto}`)).join('')}</div>`
+    : plan.esAdmin ? `<p class="text-sm text-slate-300">${esc(plan.empresas[0]?.nombre || '')}</p>` : '';
+  const cabeza = `${empresas}<div class="flex items-center gap-2">
+      ${flecha(-1, '‹', 'Semana anterior', plan.lunes <= planSumar(base, -7 * PLAN_ATRAS))}
+      <p class="flex-1 min-w-0 text-center font-semibold text-white">${planTitulo(plan.lunes)}</p>
+      ${flecha(1, '›', 'Semana siguiente', plan.lunes >= planSumar(base, 7 * PLAN_ADELANTE))}
+    </div>
+    ${plan.lunes !== base ? planBoton('actual', 'planIr(0)', 'Esta semana', undefined, quieto) : ''}
+    <p class="text-xs text-slate-400">${planPasada() ? 'Semana pasada: solo para consultar.' : 'Si salen de madrugada, ponlo en el día en que salen.'}</p>`;
+  let cuerpo;
+  if (plan.cargando && !plan.datos) cuerpo = '<p class="text-sm text-slate-400" role="status">Cargando…</p>';
+  else if (!plan.datos) cuerpo = `${plan.msg ? planMsgHtml() : ''}<p class="text-sm text-rose-400" role="alert">No se pudo cargar la semana: ${esc(plan.falla)}</p>${planBoton('reintentar', 'planCargar()', 'Reintentar')}`;
+  else {
+    const sinGente = !plan.datos.trabajadores?.length;
+    const aviso = sinGente ? `<p class="text-sm text-amber-300">${plan.esAdmin ? 'Todavía no hay trabajadores cargados. Cárgalos en Pasajeros.' : 'Todavía no hay trabajadores cargados. Pídeselos a Fino.'}</p>` : '';
+    const sinChofer = plan.viajes.filter(v => v.id && !planFijo(v) && !v.conductor_id).length;
+    const sucio = planCambios() > 0;
+    const asignar = plan.esAdmin && plan.choferes && !planPasada() ? `<div class="rounded-lg border border-slate-800 p-3 space-y-2">
+        <div class="flex flex-wrap items-end gap-2">
+          <label class="flex-1 min-w-[10rem] text-xs text-slate-400">Asignar los que faltan a<select id="plan-faltan" data-k="faltan" data-asigna ${sucio ? 'disabled' : ''} class="${PLAN_CAMPO} block mt-1 w-full"><option value="">Elige chofer…</option>${plan.choferes.map(c => `<option value="${esc(c.id)}">${esc(c.nombre)}</option>`).join('')}</select></label>
+          ${planBoton('asignar', 'planAsignarSemana()', 'Asignar', 'bg-blue-600 hover:bg-blue-500', `data-asigna data-faltan="${sinChofer}" ${sucio || !sinChofer ? 'disabled' : ''}`)}
+        </div>
+        <p id="plan-asigna-nota" class="text-xs text-slate-400">${sucio ? 'Guarda primero.' : sinChofer ? 'Sin chofer: ' + sinChofer + '.' : 'No falta chofer en ningún viaje guardado.'}</p></div>` : '';
+    cuerpo = aviso + (planPasada() ? '' : planBoton('copiar', 'planCopiar()', plan.copiando ? 'Copiando…' : 'Copiar la semana anterior', undefined, plan.copiando || sinGente ? 'disabled' : ''))
+      + asignar + planMsgEn('arriba') + [0, 1, 2, 3, 4, 5, 6].map(i => planDiaHtml(planSumar(plan.lunes, i), i)).join('')
+      + `<div class="border-t border-slate-800 pt-3 space-y-2">${planMsgEn('')}
+          <p id="plan-resumen" class="text-sm text-slate-100">${planResumen()}</p>
+          ${plan.error ? `<p class="text-sm text-amber-300">Revisa el viaje marcado: ${esc(plan.error.texto)}</p>` : ''}
+          ${planPasada() ? '' : planBoton('guardar', 'planGuardar()', plan.guardando ? 'Guardando…' : 'Guardar semana', 'w-full sm:w-auto font-semibold bg-emerald-600 hover:bg-emerald-500', planCambios() && !plan.guardando ? '' : 'disabled')}
+        </div>`;
+  }
+  caja.innerHTML = cabeza + `<fieldset class="border-0 p-0 m-0 min-w-0 space-y-3" ${quieto}>${cuerpo}</fieldset>`;
+  if (foco) caja.querySelector?.('[data-k="' + String(foco).replace(/["\\]/g, '') + '"]')?.focus({ preventScroll: true });
+  if (!plan.esAdmin && plan.datos) chatInsignias(plan.viajes.filter(v => v.id && v.chofer && !v.finalizado_en).map(v => v.id));
+}
+// Al escribir la hora solo cambian la barra y los controles del chofer
+function planPintarBarra() {
+  const caja = $(plan.contenedor), sucio = planCambios() > 0;
+  const resumen = caja.querySelector?.('#plan-resumen');
+  if (resumen) resumen.textContent = planResumen();
+  const guardar = caja.querySelector?.('[data-k="guardar"]');
+  if (guardar) guardar.disabled = !sucio || plan.guardando;
+  caja.querySelectorAll?.('[data-asigna]').forEach(el => { el.disabled = sucio || el.dataset.faltan === '0'; });
+  const nota = caja.querySelector?.('#plan-asigna-nota');
+  if (nota && sucio) nota.textContent = 'Guarda primero.';
+}
+
 /* =====================================================================
    CLIENTE (empresa): ve solo lo suyo, pide servicios extra y manda avisos.
    Los datos llegan por funciones filtradas en la base de datos (cliente_*), no de las tablas completas.
    ===================================================================== */
-const TABS_CLIENTE = [['c-inicio', 'Inicio'], ['c-viajes', 'Rutas y viajes'], ['c-cobros', 'Cobros'], ['c-extra', 'Servicio extra'], ['c-avisos', 'Avisos'], ['c-cuenta', 'Mi cuenta']];
-const ICONO_CLIENTE = { 'c-inicio': 'inicio', 'c-viajes': 'rutas', 'c-cobros': 'gastos', 'c-extra': 'solicitudes', 'c-avisos': 'avisos', 'c-cuenta': 'conductores' };
+const TABS_CLIENTE = [['c-inicio', 'Inicio'], ['c-plan', 'Planificación'], ['c-viajes', 'Rutas y viajes'], ['c-cobros', 'Cobros'], ['c-extra', 'Servicio extra'], ['c-avisos', 'Avisos'], ['c-cuenta', 'Mi cuenta']];
+const ICONO_CLIENTE = { 'c-plan': 'tarde', 'c-inicio': 'inicio', 'c-viajes': 'rutas', 'c-cobros': 'gastos', 'c-extra': 'solicitudes', 'c-avisos': 'avisos', 'c-cuenta': 'conductores' };
 /* Cada panel de cliente es personalizado: la base dice qué opciones tiene la empresa ('menu_lateral', 'turnos'). Sin ellas, el panel de siempre */
 let opcionesC = [];
 const tieneOpcionC = (o) => opcionesC.includes(o);
@@ -4071,6 +4398,7 @@ const insigniaSol = (e) => `<span class="text-xs px-2 py-0.5 rounded-full border
 function mensajeForm(id, texto, bien) { const e = $(id); e.textContent = texto; e.className = 'text-sm ' + (bien ? 'text-emerald-300' : 'text-rose-300'); }
 
 function salirCliente() {
+  planLimpiar();
   clearInterval(relojC); relojC = null;
   clearInterval(relojExtraC); relojExtraC = null;
   if (mapaC) { Object.values(trazosC).forEach(c => mapaC.mapa.removeLayer(c)); Object.values(marcasC).forEach(m => mapaC.mapa.removeLayer(m)); }
@@ -4093,7 +4421,7 @@ async function panelCliente(p, opciones = []) {
   $('cc-tabs').hidden = !tieneOpcionC('dias_no_trabajados');
   $('c-vivo-ayuda').textContent = tieneOpcionC('turnos') ? 'Elige el turno; toca una ruta para verla sola en el mapa.' : 'Elige una ruta para verla sola en el mapa, o "Todas las rutas".';
   clienteCtx = { empresaId: p.empresa_id, nombre: p.nombre_completo };
-  $('pestanas-cliente').innerHTML = TABS_CLIENTE.map(([k, t]) =>
+  $('pestanas-cliente').innerHTML = TABS_CLIENTE.filter(([k]) => k !== 'c-plan' || tieneOpcionC('plan_semanal')).map(([k, t]) =>
     `<button type="button" data-ctab="${k}" onclick="${lateral ? 'cerrarMenu(true); ' : ''}mostrarC('${k}')" class="tab text-sm px-3 py-1.5 rounded-lg transition">${lateral ? conIcono(ICONO_CLIENTE[k], t) : esc(t)}</button>`).join('');
   $('cx-fecha').value = hoy(); $('ca-fecha').value = hoy();
   $('c-v-desde').value = hoy().slice(0, 8) + '01'; $('c-v-hasta').value = hoy();
@@ -4112,6 +4440,7 @@ async function mostrarC(tab) {
   if (tab !== 'c-inicio') { clearInterval(relojC); relojC = null; }
   clearInterval(relojExtraC); relojExtraC = null;
   if (tab === 'c-inicio') return cargarInicioC();
+  if (tab === 'c-plan') return planAbrir('c-plan-caja', false, null);
   if (tab === 'c-viajes') return cargarViajesC();
   if (tab === 'c-cobros') return cargarCobrosC();
   if (tab === 'c-extra') {
@@ -4672,7 +5001,9 @@ function aceptacionExtraHtml(s, conEmpresa) {
 }
 
 async function cargarSolicitudesC(tipos, ulId) {
-  const { data, error } = await db.from('solicitudes').select('*').in('tipo', tipos).order('creado_en', { ascending: false }).limit(30);
+  let consulta = db.from('solicitudes').select('*').in('tipo', tipos);
+  if (tipos.join() === 'servicio_extra') consulta = consulta.is('sentido', null);   // los planificados van en «Planificación»
+  const { data, error } = await consulta.order('creado_en', { ascending: false }).limit(30);
   $(ulId).innerHTML = error ? `<li class="py-3 text-rose-400">No se pudo cargar: ${esc(error.message)}</li>`
     : (data || []).length ? data.map(s => ulId === 'c-extra-lista' ? tarjetaExtraC(s) : itemSolicitud(s)).join('') : '<li class="py-4 text-slate-400">Todavía no has enviado nada.</li>';
   if (!error && ulId === 'c-extra-lista') revisarEdicionExtraC(data || []);
