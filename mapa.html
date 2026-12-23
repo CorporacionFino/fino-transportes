@@ -131,8 +131,9 @@
       let consulta = db.from('pasajeros').select('id, nombre, zona, direccion, lat, lng, empresas(nombre)').order('zona').order('nombre');
       if (EMPRESA_ID) {
         consulta = consulta.eq('empresa_id', EMPRESA_ID);
-        const { data: emp } = await db.from('empresas').select('nombre').eq('id', EMPRESA_ID).maybeSingle();
+        const { data: emp } = await db.from('empresas').select('nombre, origen_predeterminado, origen_lat, origen_lng').eq('id', EMPRESA_ID).maybeSingle();
         nombreEmpresa = emp?.nombre || 'Empresa';
+        ponerSede(emp);
         document.title = $('titulo').textContent = `Fino Transportes — Pasajeros de ${nombreEmpresa}`;
       }
       const { data, error } = await consulta;
@@ -144,10 +145,20 @@
       pintarLista();
     }
 
+    // La sede de la empresa, como referencia; el mapa abre ahí
+    let sede = null;
+    function ponerSede(emp) {
+      if (sede || emp?.origen_lat == null || emp?.origen_lng == null) return;
+      const p = [emp.origen_lat, emp.origen_lng];
+      sede = L.circleMarker(p, { radius: 10, color: '#1e3a8a', fillColor: '#2563eb', fillOpacity: .9 })
+        .addTo(mapa).bindTooltip(esc(emp.origen_predeterminado || 'Sede'), { permanent: true, direction: 'top', offset: [0, -8] });
+      mapa.setView(p, 14, { animate: false });
+    }
+
     function fijar(p) {
       if (guardados[p.id]) mapa.removeLayer(guardados[p.id]);
       guardados[p.id] = L.circleMarker([p.lat, p.lng], { radius: 8, color: '#10b981', fillColor: '#10b981', fillOpacity: .8 })
-        .addTo(mapa).bindTooltip(p.nombre + ' — ' + (p.direccion || ''));
+        .addTo(mapa).bindTooltip(esc(p.nombre) + (p.direccion ? ' — ' + esc(p.direccion) : ''));
     }
 
     function pintarLista() {
@@ -169,11 +180,14 @@
       if (marcador) { mapa.removeLayer(marcador); marcador = null; }
       punto = null;
       $('btn-guardar').disabled = true;
-      $('btn-buscar').disabled = false;
-      $('sel-texto').innerHTML = `<b>${esc(seleccionado.nombre)}</b> · ${esc(seleccionado.direccion)} (${esc(seleccionado.zona)})`;
+      const buscable = !!(seleccionado.direccion || seleccionado.zona);
+      $('btn-buscar').disabled = !buscable;
+      $('sel-texto').innerHTML = `<b>${esc(seleccionado.nombre)}</b> ${buscable ? ' · ' + esc([seleccionado.direccion, seleccionado.zona].filter(Boolean).join(', ')) : ''}`;
       if (seleccionado.lat != null) {
         mapa.setView([seleccionado.lat, seleccionado.lng], 16);
         aviso('Ya tiene punto. Haz clic en otro lugar si quieres moverlo.');
+      } else if (!buscable) {
+        aviso('Haz clic en el mapa donde vive ' + seleccionado.nombre + '. Acerca el mapa para afinar.');
       } else {
         aviso('Haz clic en el mapa donde recogen a ' + seleccionado.nombre + ', o usa "Buscar en el mapa".');
         buscarLugar();
@@ -195,12 +209,14 @@
 
     async function buscarLugar() {
       if (!seleccionado) return;
-      aviso('Buscando ' + seleccionado.direccion + '...');
+      const lugar = seleccionado.direccion || seleccionado.zona;
+      aviso('Buscando ' + lugar + '...');
       try {
         const q = [seleccionado.direccion, seleccionado.zona, 'Carabobo', 'Venezuela'].filter(Boolean).join(', ');
         const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(q));
         const j = await r.json();
-        if (j.length) { mapa.setView([+j[0].lat, +j[0].lon], 16); aviso('Mapa centrado cerca de "' + seleccionado.direccion + '". Haz clic en el punto exacto.'); }
+        if (j.length) { mapa.setView([+j[0].lat, +j[0].lon], 16); aviso('Mapa centrado cerca de "' + lugar + '". Haz clic en el punto exacto.'); }
+        else if (!seleccionado.zona) aviso('No encontré ese lugar. Búscalo a mano y haz clic.');
         else {
           const r2 = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(seleccionado.zona + ', Carabobo, Venezuela'));
           const j2 = await r2.json();
