@@ -410,8 +410,11 @@
       .fdoc tr { break-inside: avoid; }
     }
     /* ===== Fácil para todos: accesos grandes, ayuda y letra ===== */
+    .queda-empresas { max-width: 24rem; margin: .1rem 0 .6rem; font-size: .875rem; }
+    .queda-empresas li { display: flex; justify-content: space-between; gap: 1rem; padding: .15rem 0; }
+    .queda-empresas li span:last-child { white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
     .accesos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .6rem; }
-    .accesos:empty { display: none; }
+    .accesos:empty, #c-accesos-msg:empty { display: none; }
     .accesos button { display: flex; align-items: center; justify-content: center; gap: .6rem; min-width: 0; min-height: 52px; padding: .6rem .7rem; font-size: 1rem; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; background: #fff; border: 2px solid var(--verde-marca); border-radius: 12px; color: var(--verde-osc); }
     .accesos button:hover { background: #F3F8F4; }
     .accesos .ico { width: 28px; height: 28px; opacity: 1; }
@@ -1055,6 +1058,7 @@
 
         <div id="c-inicio" class="space-y-6">
           <div id="c-accesos" class="accesos" role="group" aria-label="Accesos"></div>
+          <p id="c-accesos-msg" role="status" class="text-sm"></p>
           <div data-como="c-inicio"></div>
           <div id="c-push" hidden></div>
           <div class="tira" id="c-kpis"></div>
@@ -1148,7 +1152,7 @@
           <div data-como="c-extra"></div>
           <form id="cx-form" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3" onsubmit="enviarExtraC(event)">
             <h3 id="cx-titulo" class="font-semibold text-white">Pedir un servicio extra</h3>
-            <p class="text-xs text-slate-400">Un traslado fuera de tus rutas fijas. Fino Transportes lo revisa y te responde aquí.</p>
+            <p id="cx-intro" class="text-xs text-slate-400">Un traslado fuera de tus rutas fijas. Fino Transportes lo revisa y te responde aquí.</p>
             <p id="cx-aviso" role="status" class="hidden text-sm text-amber-300"></p>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <fieldset id="cx-pas-fila" class="hidden sm:col-span-2" aria-label="Pasajeros del servicio">
@@ -1166,7 +1170,7 @@
               <div><label for="cx-destino" id="cx-destino-lbl" class="text-xs text-slate-400">¿A dónde van?</label><input id="cx-destino" type="text" required maxlength="200" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
               <div id="cx-pas-caja"><label for="cx-pas" class="text-xs text-slate-400">Número de pasajeros</label><input id="cx-pas" type="number" min="1" max="60" step="1" required oninput="pistaPrecioExtraC()" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
               <p id="cx-precio-pista" class="hidden sm:col-span-2 text-sm text-emerald-300" role="status"></p>
-              <div class="sm:col-span-2"><label for="cx-notas" class="text-xs text-slate-400">Notas (opcional)</label><input id="cx-notas" type="text" maxlength="1000" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
+              <div class="sm:col-span-2"><label for="cx-notas" id="cx-notas-lbl" class="text-xs text-slate-400">Notas (opcional)</label><input id="cx-notas" type="text" maxlength="1000" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
             </div>
             <div class="flex flex-wrap items-center gap-3">
               <button type="submit" id="cx-enviar" class="text-sm bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg transition">Enviar solicitud</button>
@@ -1191,7 +1195,7 @@
         </div>
 
         <div id="c-avisos" class="hidden space-y-6">
-          <div data-como="c-avisos"></div>
+          <div id="como-avisos" data-como="c-avisos"></div>
           <form class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3" onsubmit="enviarAvisoC(event)">
             <h3 class="font-semibold text-white">Enviar un aviso</h3>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1617,6 +1621,7 @@ const SECCIONES = {
       { k: 'tarifa_por_pasajero_usd', l: 'Tarifa por pasajero (USD)', t: 'number' },
       { k: 'tarifa_base_mensual_usd', l: 'Tarifa base mensual (USD)', t: 'number' },
       { k: 'forma_pago', l: 'Cómo te paga', t: 'select', req: true, ops: () => [{ v: 'dolares', t: 'En dólares' }, { v: 'bcv', t: 'En bolívares, tasa BCV del dólar' }, { v: 'euro', t: 'En bolívares, tasa BCV del euro' }] },
+      { k: 'conductor_habitual_id', l: 'Chofer habitual', t: 'select', ops: () => cat.conductores },
       { k: 'periodo_facturacion', l: 'Período de facturación', t: 'select', ops: () => opciones(['Semanal','Quincenal','Mensual']) },
       { k: 'rutas_incluidas_manana', l: 'Rutas incluidas (mañana)', t: 'number', paso: '1' },
       { k: 'rutas_incluidas_tarde', l: 'Rutas incluidas (tarde)', t: 'number', paso: '1' },
@@ -1779,6 +1784,7 @@ const COMO_USAR = {
   'c-inicio': ['Toca el botón grande de lo que quieres hacer.', 'Abajo ves tus rutas de hoy.', 'Si tienes una duda, toca «Ayuda».'],
   'c-extra': ['Escribe la fecha, de dónde salen y a dónde van.', 'Toca «Enviar solicitud».', 'Aquí mismo verás la respuesta.'],
   'c-avisos': ['Elige qué quieres avisar.', 'Marca a las personas o escribe qué pasó.', 'Toca «Enviar aviso».'],
+  'c-avisos-sin': ['Escribe qué pasó.', 'Toca «Enviar aviso».', 'Aquí mismo verás la respuesta.'],
   'a-inicio': ['Toca un botón grande para hacer esa tarea.', 'Mira «Por resolver» y toca el botón de cada punto.', 'Abajo está la cuenta de la quincena.'],
   'a-tarde': ['Elige el turno y el chofer.', 'Toca los pasajeros que van.', 'Guarda: el chofer recibe un aviso.'],
   'a-pagos': ['Elige la empresa o el chofer y las fechas.', 'Revisa los montos antes de guardar.', 'Cuando llegue el dinero, márcalo como pagado.'],
@@ -2001,7 +2007,7 @@ async function cargarPorResolver() {
     ultimaCopia(),
     db.from('errores_panel').select('id', { count: 'exact', head: true }).is('visto_en', null),
     db.rpc('admin_dispositivos_avisos'),
-    db.from('solicitudes').select('id', { count: 'exact', head: true }).not('sentido', 'is', null).is('aceptada_por', null).eq('estado', 'Aprobada').gte('fecha', hoy()).lte('fecha', planSumar(hoy(), 7)),
+    db.from('solicitudes').select('id', { count: 'exact', head: true }).not('sentido', 'is', null).is('aceptada_chofer', null).eq('estado', 'Aprobada').gte('fecha', hoy()).lte('fecha', planSumar(hoy(), 7)),
   ]);
   if (turno !== prTurno) return;   // ya hay una carga más nueva
   const pl = (n, uno, varios) => n + ' ' + (n === 1 ? uno : varios);
@@ -2191,7 +2197,7 @@ function docsVigentes(docs, clave, dia) {
   return r;
 }
 // Cada argumento es la respuesta de una consulta ({ data, error }). null = no se puede saber
-function cuentaQuincena({ dia, facturas, reales, pagos, viajes, empresas, choferes, dias, gastos }) {
+function cuentaQuincena({ dia, facturas, reales, pagos, viajes, empresas, choferes, dias, gastos, renglonesPago }) {
   const { desde, hasta } = rangoCuenta(dia, facturas.data, (pagos.data || []).filter(p => p.manual !== false));
   const sinDocs = !!(facturas.error || pagos.error);   // sin saber qué documentos hay, tampoco se sabe el rango
   const r2 = (n) => Math.round(n * 100) / 100;
@@ -2225,7 +2231,7 @@ function cuentaQuincena({ dia, facturas, reales, pagos, viajes, empresas, chofer
   const porChofer = docsVigentes((pagos.data || []).filter(p => p.manual !== false && activos.some(c => c.id === p.conductor_id)), 'conductor_id', dia);
   const docsP = [...porChofer.values()].flat(), partes = docsP.map(partesPago);
   const sinDoc = activos.filter(c => !porChofer.has(c.id));
-  const viajesPago = enRango.filter(x => !porChofer.has(x.conductor_id) && esExtra(x));
+  const viajesPago = enRango.filter(x => x.conductor_id !== null && !porChofer.has(x.conductor_id) && esExtra(x));
   const pagoBase = r2(suma(partes, p => p.base) + suma(sinDoc, c => c.base_botinfy_usd) / 2);
   const pagoExtra = r2(suma(partes, p => p.extra) + suma(viajesPago, x => x.monto_pago_conductor_usd));
   const pagoDesc = r2(suma(partes, p => p.desc));
@@ -2236,6 +2242,30 @@ function cuentaQuincena({ dia, facturas, reales, pagos, viajes, empresas, chofer
   const margen = cobro === null || pago === null || gasto === null ? null : r2(cobro - pago - gasto);
   const quedaBase = margen === null ? null : r2(cobroBase - pagoBase);
   const quedaExtra = margen === null ? null : r2(cobroExtra - pagoExtra + pagoDesc);
+
+  // Lo que queda por empresa: la suma da siempre el margen. null = falta un dato
+  let quedaEmpresas = null;
+  if (margen !== null && renglonesPago && !renglonesPago.error) {
+    const montos = new Map();
+    const sumar = (id, n) => { if (id && Number(n)) montos.set(id, (montos.get(id) || 0) + Number(n)); };
+    docsE.forEach((d, i) => sumar(d.empresa_id, cobrados[i].base + cobrados[i].extra));
+    conBase.forEach(e => sumar(e.id, Number(e.tarifa_base_mensual_usd) / 2 - descuentoDias((dias.data || []).filter(d => d.empresa_id === e.id), desde, hasta, Number(e.tarifa_base_mensual_usd) / 2)));
+    viajesCobro.forEach(x => sumar(x.empresa_id, x.monto_cobro_usd));
+    viajesPago.forEach(x => sumar(x.empresa_id, -Number(x.monto_pago_conductor_usd || 0)));
+    docsP.forEach(p => (renglonesPago.data || []).filter(x => x.factura_id === p.id && x.tipo === 'extra').forEach(x => sumar(x.empresa_id, -Number(x.monto_usd || 0) * factorPago(p))));
+    (gastos.data || []).forEach(x => sumar(x.empresa_id, -Number(x.monto_usd || 0)));
+    // La base de los choferes es de la empresa que paga base fija; si hay varias, no se reparte a ojo
+    const conFija = [...new Set([...docsE.filter((d, i) => cobrados[i].base > 0).map(d => d.empresa_id), ...conBase.map(e => e.id)])];
+    const baseNeta = r2(pagoBase - pagoDesc), general = r2(suma((gastos.data || []).filter(x => !x.empresa_id), x => x.monto_usd));
+    if (conFija.length === 1) sumar(conFija[0], -baseNeta);
+    const lista = [...montos].map(([id, n]) => ({ id, nombre: (empresas.data || []).find(e => e.id === id)?.nombre || 'Empresa', monto: r2(n) })).sort((x, y) => y.monto - x.monto);
+    if (conFija.length !== 1 && baseNeta) lista.push({ nombre: 'Base fija de choferes', monto: -baseNeta });
+    if (general) lista.push({ nombre: 'Gastos generales', monto: -general });
+    const resto = r2(margen - suma(lista, x => x.monto));
+    if (Math.abs(resto) >= 0.1) lista.push({ nombre: 'Extras de choferes sin empresa', monto: resto, sinEmpresa: true });
+    else if (resto && lista.length) lista[0].monto = r2(lista[0].monto + resto);   // céntimos del redondeo
+    quedaEmpresas = lista;
+  }
 
   const mismoMes = desde.slice(0, 7) === hasta.slice(0, 7), corto = (f) => f.slice(8, 10) + '/' + f.slice(5, 7);
   const periodo = mismoMes ? 'del ' + Number(desde.slice(8)) + ' al ' + Number(hasta.slice(8)) : 'del ' + corto(desde) + ' al ' + corto(hasta);
@@ -2251,7 +2281,7 @@ function cuentaQuincena({ dia, facturas, reales, pagos, viajes, empresas, chofer
       + (sinDoc.some(c => Number(c.base_botinfy_usd)) || viajesPago.length ? ' (y los demás choferes)' : '');
   const notaCobro = frase(origenCobro, 'base fija ' + usd(cobroBase + sinTrabajar) + (sinTrabajar ? ' − días no trabajados ' + usd(sinTrabajar) : '') + ' + extras ' + usd(cobroExtra));
   const notaPago = frase(origenPago, 'base fija ' + usd(pagoBase) + ' + extras ' + usd(pagoExtra) + (pagoDesc ? ' − descuentos ' + usd(pagoDesc) : ''));
-  return { desde, hasta, cobro, pago, gastos: gasto, margen, cobroBase, cobroExtra, pagoBase, pagoExtra, pagoDesc, quedaBase, quedaExtra,
+  return { desde, hasta, cobro, pago, gastos: gasto, margen, cobroBase, cobroExtra, pagoBase, pagoExtra, pagoDesc, quedaBase, quedaExtra, quedaEmpresas,
     otrasFechas, titulo, diaN: entre(desde, dia), diasTotal: entre(desde, hasta), notaCobro, notaPago };
 }
 
@@ -2271,27 +2301,28 @@ async function cargarInicio() {
   const dia = hoy();
   const [fe, pm] = await Promise.all([
     db.from('facturas_empresas').select('id, empresa_id, desde, hasta, base_usd, monto_usd').lte('desde', dia).gte('hasta', dia),
-    db.from('facturas_conductores').select('conductor_id, desde, hasta, base_usd, extras_usd, descuentos_usd, neto_usd, costo_real_usd, manual').eq('manual', true).lte('desde', dia).gte('hasta', dia),
+    db.from('facturas_conductores').select('id, conductor_id, desde, hasta, base_usd, extras_usd, descuentos_usd, neto_usd, costo_real_usd, tasa_bcv, tasa_binance, manual').eq('manual', true).lte('desde', dia).gte('hasta', dia),
   ]);
   const { desde: qDesde, hasta: qHasta } = rangoCuenta(dia, fe.data, pm.data);
-  const [v, vAnt, vq, g, a, emps, chs, dnt, fr, fx] = await Promise.all([
+  const [v, vAnt, vq, g, a, emps, chs, dnt, fr, fx, rp] = await Promise.all([
     db.from('viajes').select('estado, es_viaje_extra, empresas(nombre)').gte('fecha', desde),
     db.from('viajes').select('estado, es_viaje_extra, empresas(nombre)').gte('fecha', desdeAnt).lte('fecha', hastaAnt),
     db.from('viajes').select('fecha, empresa_id, conductor_id, monto_cobro_usd, monto_pago_conductor_usd, es_viaje_extra, empresas(nombre)').eq('estado', 'Completado').gte('fecha', qDesde).lte('fecha', qHasta),
-    db.from('gastos_operativos').select('monto_usd').gte('fecha', qDesde).lte('fecha', qHasta),
+    db.from('gastos_operativos').select('monto_usd, empresa_id').gte('fecha', qDesde).lte('fecha', qHasta),
     db.from('facturas_conductores').select('neto_usd, costo_real_usd').eq('pagada', false),
     db.from('empresas').select('id, nombre, tarifa_base_mensual_usd, activa, forma_pago'),
     db.from('conductores').select('id, base_botinfy_usd').eq('activo', true),
     db.rpc('admin_dias_no_trabajados'),
     db.from('facturas_empresas_real').select('factura_id, forma_pago, real_usd'),
     db.from('facturas_empresas').select('id, empresa_id, desde, hasta, base_usd, monto_usd').lte('desde', qHasta).gte('hasta', qDesde),
+    pm.data?.length ? db.from('facturas_conductores_renglones').select('factura_id, tipo, monto_usd, empresa_id').in('factura_id', pm.data.map(p => p.id)) : { data: [] },
   ]);
   // Al chofer solo se le paga por viaje lo extra (Evolve o viaje extra); lo demás lo cubre su base. Misma regla que las facturas.
   const esExtra = x => x.es_viaje_extra || /evolve/i.test(x.empresas?.nombre || '');
   const nExtra = q => (q.data || []).filter(x => x.estado !== 'Cancelado' && esExtra(x)).length;
   const adel = (a.data || []).reduce((t, x) => t + costoPago(x), 0);   // pagos guardados a choferes que siguen por pagar
   // Te queda = por cobrar − choferes − gastos operativos. Los pagos guardados solo cuentan si están cargados a mano
-  const c = cuentaQuincena({ dia, facturas: { data: fx.data, error: fe.error || fx.error }, reales: fr, pagos: pm, viajes: vq, empresas: emps, choferes: chs, dias: dnt, gastos: g });
+  const c = cuentaQuincena({ dia, facturas: { data: fx.data, error: fe.error || fx.error }, reales: fr, pagos: pm, viajes: vq, empresas: emps, choferes: chs, dias: dnt, gastos: g, renglonesPago: rp });
   const { cobro: cobroQ, pago: pagoQ, gastos: gastosQ, margen: margenQ } = c;
   const margenMal = margenQ === null;   // con un dato de menos, el margen saldría falso
 
@@ -2321,6 +2352,7 @@ async function cargarInicio() {
       <h3 class="font-semibold">Te queda esta quincena</h3>
       <p class="text-xs text-slate-400">${esc(c.titulo)} · día ${c.diaN} de ${c.diasTotal}</p>
       <p class="cuentas-cifra ${!margenMal && margenQ < 0 ? 'text-rose-300' : ''}">${margenMal ? '—' : (margenQ < 0 ? '−' : '') + usd(Math.abs(margenQ))}</p>
+      ${margenMal || !c.quedaEmpresas?.length ? '' : `<ul class="queda-empresas" aria-label="Te queda por empresa">${c.quedaEmpresas.map(x => `<li><span>${esc(x.nombre)}</span><span class="${x.monto < 0 ? 'text-amber-300' : ''}">${(x.monto < 0 ? '−' : '') + usd(Math.abs(x.monto))}</span></li>`).join('')}</ul>`}
       ${margenMal ? '' : '<div class="mb-2">' + queda('la base fija', c.quedaBase) + queda('los extras', c.quedaExtra) + '</div>'}
       ${margenMal ? '' : c.otrasFechas.map(n => `<p class="text-sm text-amber-300">Hay una factura de ${esc(n)} con otras fechas que no está en esta cuenta</p>`).join('')}
       ${margenMal ? `<p class="text-sm text-rose-300">${NO_CARGO}</p>` : barra ? `<div class="cuentas-barra" aria-hidden="true">${partes.map(p => `<i style="flex:${p[1]} 0 0;--c:${p[2]}"></i>`).join('')}</div>
@@ -3499,7 +3531,7 @@ async function editarPuntos(i) {
   editPuntos = { id: v.id };
   puntos = (data || []).map(p => ({ nombre: p.nombre || '', lat: p.lat, lng: p.lng, pasajero_id: p.pasajero_id }));
   $('campos-viaje').classList.add('hidden');
-  $('banner-puntos').textContent = `Editando los puntos del viaje del ${v.fecha} (${v.empresas?.nombre || ''} · ${v.conductores?.nombre || ''}).`;
+  $('banner-puntos').textContent = `Editando los puntos del viaje del ${v.fecha} (${v.empresas?.nombre || ''} · ${v.conductores?.nombre || 'De fuera'}).`;
   $('banner-puntos').classList.remove('hidden');
   $('btn-cancelar-puntos').classList.remove('hidden');
   $('viaje-titulo').textContent = 'Puntos del recorrido';
@@ -3549,12 +3581,12 @@ async function cargarExtrasSemana() {
       : s.aceptada_chofer ? chip(s.asignada_en ? 'Asignado' : 'Aceptado', 'bg-sky-500/20 text-sky-300 border-sky-500/30')
       : chip('Sin chofer', WARN);
     const precio = s.viaje_id
-      ? '<p class="text-emerald-300">' + usd(s.viajes?.monto_cobro_usd) + '</p><p class="text-xs text-slate-400">chofer ' + usd(s.viajes?.monto_pago_conductor_usd) + '</p>'
+      ? '<p class="text-emerald-300">' + usd(s.viajes?.monto_cobro_usd) + '</p>' + (extraDeFuera(s) ? '' : '<p class="text-xs text-slate-400">chofer ' + usd(s.viajes?.monto_pago_conductor_usd) + '</p>')
       : (s.servicio_finalizado_en ? '<p class="text-xs text-amber-300">Sin precio</p>' : '');
     const editar = s.servicio_finalizado_en ? precioInlineHtml(s.id, s.viaje_id ? s.viajes?.monto_cobro_usd : null) : '';
     return '<li class="py-2 flex flex-wrap items-center justify-between gap-2"><div>'
       + '<p class="text-slate-100">' + esc(s.empresas?.nombre || '') + ' · ' + esc(s.fecha ? fechaC(s.fecha) : 'sin fecha') + (s.hora ? ' ' + esc(hora(s.hora)) : '') + ' · ' + esc(s.origen || '-') + ' → ' + esc(s.destino || '-') + '</p>'
-      + '<p class="text-xs text-slate-400">' + (s.aceptada_chofer ? esc(s.aceptada_chofer) + (s.aceptada_placa ? ' (' + esc(s.aceptada_placa) + ')' : '') : 'Nadie lo ha aceptado' + (s.soltada_en ? ' · <span class="text-amber-300">' + esc(s.soltada_chofer || 'El chofer') + ' no puede hacerlo</span>' : ''))
+      + '<p class="text-xs text-slate-400">' + (s.aceptada_chofer ? (extraDeFuera(s) ? 'De fuera: ' : '') + esc(s.aceptada_chofer) + (s.aceptada_placa ? ' (' + esc(s.aceptada_placa) + ')' : '') : 'Nadie lo ha aceptado' + (s.soltada_en ? ' · <span class="text-amber-300">' + esc(s.soltada_chofer || 'El chofer') + ' no puede hacerlo</span>' : ''))
       + (s.num_pasajeros != null ? ' · ' + esc(s.num_pasajeros) + ' pasajeros' + (s.pasajeros_nombres ? ': ' + esc(s.pasajeros_nombres) : '') : '') + (Number(s.km_recorridos) > 0 ? ' · ' + esc(fmtKm(s.km_recorridos)) + ' km' : '') + '</p></div>'
       + '<div class="flex items-center gap-3">' + est + '<div class="text-right">' + precio + editar + '</div></div>' + controlChoferHtml(s, 'sem', choferes) + '</li>';
   }).join('');
@@ -3575,7 +3607,7 @@ async function cargarViajes() {
     { t: 'Fecha', v: f => esc(fechaC(f.fecha)) + (f.hora ? ' ' + esc(hora(f.hora)) : '') },
     { t: 'Cliente', v: f => escd(f.empresas?.nombre) },
     { t: 'Ruta', v: f => esc(f.origen) + ' → ' + esc(f.destino) },
-    { t: 'Chofer', v: f => escd(f.conductores?.nombre) },
+    { t: 'Chofer', v: f => esc(f.conductores?.nombre || 'De fuera') },
     { t: 'Km', der: true, v: f => f.distancia_km == null ? '' : fmtKm(f.distancia_km) },
     { t: 'Cobro', der: true, v: f => usd(f.monto_cobro_usd) },
     { t: 'Pago chofer', der: true, v: f => usd(f.monto_pago_conductor_usd) },
@@ -3901,10 +3933,10 @@ const CAMPOS_HIST = {
   desde: 'Desde', hasta: 'Hasta', neto_usd: 'Neto', pagada: 'Pagado', pagada_en: 'Pagado el', numero: 'Número', motivo: 'Motivo', descuento_usd: 'Descuento',
   forma_pago: 'Forma de pago', real_usd: 'Recibido de verdad', tasa_cobro: 'Tasa de cobro', manual: 'Cargado a mano', total_bs: 'Total en Bs', tasa_bcv: 'Tasa BCV', tasa_binance: 'Tasa Binance', costo_real_usd: 'Costo real', tipo: 'Tipo', extras_usd: 'Extras', descuentos_usd: 'Descuentos',
   base_usd: 'Base', vence: 'Vence', visible_cliente: 'La empresa la ve', archivo: 'Archivo', orden: 'Orden',
-  zona: 'Zona', direccion: 'Dirección', lat: 'Latitud', lng: 'Longitud', turno: 'Turno', hora_inicio: 'Hora de salida', dias: 'Días', rol: 'Tipo de usuario', notas: 'Notas',
+  zona: 'Zona', direccion: 'Dirección', lat: 'Latitud', lng: 'Longitud', turno: 'Turno', conductor_habitual_id: 'Chofer habitual', hora_inicio: 'Hora de salida', dias: 'Días', rol: 'Tipo de usuario', notas: 'Notas',
 };
 const UUID_HIST = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
-const CON_NOMBRE = { conductor_id: 'conductores', vehiculo_id: 'vehiculos', vehiculo_asignado_id: 'vehiculos', empresa_id: 'empresas' };
+const CON_NOMBRE = { conductor_id: 'conductores', vehiculo_id: 'vehiculos', vehiculo_asignado_id: 'vehiculos', empresa_id: 'empresas', conductor_habitual_id: 'conductores' };
 // Los ids internos no se enseñan, salvo los que se pueden cambiar por un nombre
 const campoVisible = (k) => k in CON_NOMBRE || !(k === 'id' || k.endsWith('_id') || k === 'creado_en' || k === 'actualizado_en');
 const etiquetaHist = (k) => CAMPOS_HIST[k] || (k[0].toUpperCase() + k.slice(1)).replace(/_usd$/, '').replace(/_/g, ' ');
@@ -3931,9 +3963,10 @@ async function cargarNombresHist() {
 function filaHistHtml(r) {
   const antes = r.antes || {}, despues = r.despues || {};
   let detalle = '';
+  const valor = (k, v) => k === 'conductor_id' && v === null && r.tabla === 'viajes' ? 'De fuera' : valorHist(k, v);
   if (r.accion === 'Cambió') {
     const claves = [...new Set([...Object.keys(antes), ...Object.keys(despues)])].filter(campoVisible);
-    detalle = claves.length ? claves.map(k => `<p class="text-slate-300 break-words">${esc(etiquetaHist(k))}: ${esc(valorHist(k, antes[k]))} → ${esc(valorHist(k, despues[k]))}</p>`).join('')
+    detalle = claves.length ? claves.map(k => `<p class="text-slate-300 break-words">${esc(etiquetaHist(k))}: ${esc(valor(k, antes[k]))} → ${esc(valor(k, despues[k]))}</p>`).join('')
       : '<p class="text-slate-400">Cambió datos internos.</p>';
   } else if (r.accion === 'Creó' || r.accion === 'Borró') {
     const datos = r.accion === 'Borró' ? antes : despues;
@@ -4341,7 +4374,7 @@ function planSinTarifas() {   // son de una empresa y una sesión: lo que llegue
 function planVaciar() {
   planSinTarifas(); plan.tarifasAbierto = false;
   Object.assign(plan, { contenedor: null, esAdmin: false, empresa: null, empresas: [], lunes: null, datos: null, viajes: [], originales: new Map(), vistos: [],
-    choferes: null, cargando: false, guardando: false, copiando: false, falla: '', msg: '', msgBien: true, msgEn: '', error: null });
+    choferes: null, otra: null, cargando: false, guardando: false, copiando: false, falla: '', msg: '', msgBien: true, msgEn: '', error: null });
 }
 planVaciar();
 function planLimpiar() {
@@ -4406,8 +4439,8 @@ function planIr(n) {   // n = semanas; 0 = la de hoy
   return planCargar();
 }
 const planCopiaDe = (x) => ({ k: ++plan.clave, id: x.id || null, fecha: x.fecha, hora: String(x.hora || '').slice(0, 5), sentido: x.sentido === 'salida' ? 'salida' : 'entrada',
-  pasajeros: [...(x.pasajeros || [])], chofer: x.chofer, placa: x.placa, conductor_id: x.conductor_id, iniciado_en: x.iniciado_en, finalizado_en: x.finalizado_en, fijo: !!x.fijo });
-const PLAN_NADA = () => ({ datos: null, viajes: [], originales: new Map(), vistos: [] });
+  pasajeros: [...(x.pasajeros || [])], chofer: x.chofer, placa: x.placa, conductor_id: x.conductor_id, externo: !!x.externo, externo_pago: x.externo_pago, iniciado_en: x.iniciado_en, finalizado_en: x.finalizado_en, fijo: !!x.fijo });
+const PLAN_NADA = () => ({ datos: null, viajes: [], originales: new Map(), vistos: [], otra: null });
 async function planCargar(releer) {
   const token = ++plan.token;
   Object.assign(plan, { cargando: true, copiando: false, falla: '', error: null }, releer ? {} : PLAN_NADA());
@@ -4538,8 +4571,51 @@ async function planRpcChofer(nombre, args, textoBien, en) {
 function planAsignar(k, conductor) {
   const v = planViaje(k);
   if (!v || !v.id) return;
-  if (v.conductor_id && !confirm(conductor ? '¿Cambiar el chofer de este viaje?' : '¿Quitar a ' + (v.chofer || 'este chofer') + ' de este viaje?')) return planPintar();
+  if (conductor === 'otra') return planOtra(k);
+  if (plan.otra?.id === v.id) plan.otra = null;
+  if (!conductor && !v.conductor_id && !v.externo) return planPintar();
+  if ((v.conductor_id || v.externo) && !confirm(conductor ? '¿Cambiar el chofer de este viaje?' : '¿Quitar a ' + (v.chofer || 'este chofer') + ' de este viaje?')) return planPintar();
+  // a alguien de fuera solo lo quita su propia función
+  if (v.externo && !conductor) return planRpcChofer('admin_extra_otra_persona', { p_id: v.id, p_nombre: '', p_pago: 0 }, (t) => t || 'Viaje sin chofer.', v.id);
   return planRpcChofer('admin_asignar_extra', { p_id: v.id, p_conductor: conductor || null }, () => conductor ? 'Chofer asignado.' : 'Viaje sin chofer.', v.id);
+}
+
+/* ----- otra persona, de fuera: lo que se escribe queda en plan.otra hasta guardar ----- */
+function planOtra(k) {
+  const v = planViaje(k);
+  if (!plan.esAdmin || !v?.id || planBloqueado()) return;
+  const tarifas = v.pasajeros.map(id => plan.tarifas?.find(x => x.pasajero_id === id)?.pago_chofer_usd);
+  const suma = tarifas.length && tarifas.every(n => n != null) ? round2(tarifas.reduce((s, n) => s + Number(n), 0)) : null;
+  plan.otra = { id: v.id, nombre: v.externo ? v.chofer || '' : '', pago: planTexto(v.externo_pago ?? suma) };
+  plan.msg = '';
+  planPintar();
+}
+function planEscribirOtra(campo, valor) { if (plan.otra) plan.otra[campo] = valor; }
+function planOtraCerrar() { plan.otra = null; plan.msg = ''; planPintar(); }
+// se registra desde 60 días atrás; pasada 1 hora, el gasto queda anotado al momento
+const planPuedeOtra = (v) => plan.esAdmin && !!v.id && !v.iniciado_en && !v.finalizado_en && v.fecha >= planSumar(hoy(), -60);
+const planHaceRato = (v) => Date.now() - Date.parse(v.fecha + 'T' + (v.hora || '00:00') + ':00-04:00') > 36e5;
+function planGuardarOtra() {
+  const v = plan.viajes.find(x => x.id === plan.otra?.id);
+  if (!v) return;
+  const nombre = plan.otra.nombre.trim(), pago = planMonto(plan.otra.pago);
+  const mal = !nombre ? 'Escribe el nombre de quien lo hace.'
+    : pago === null || Number.isNaN(pago) || pago > 1000 ? 'Escribe cuánto le pagas, de 0 a 1000, como 7 o 7,50.' : '';
+  if (mal) { planAvisar(mal, false, v.id); return planPintar(); }
+  if (planHaceRato(v) && !confirm('El gasto se registra ya y este cambio no se deshace desde aquí. ¿Guardar?')) return;
+  return planRpcChofer('admin_extra_otra_persona', { p_id: v.id, p_nombre: nombre, p_pago: pago }, (t) => { plan.otra = null; return t || 'Guardado.'; }, v.id);
+}
+function planOtraHtml(v) {
+  if (!plan.esAdmin || !v.id) return '';
+  if (plan.otra?.id === v.id) {
+    const campo = (c, texto, extra) => `<label class="block text-xs text-slate-400">${texto}<input type="text" ${extra} autocomplete="off" data-k="otra-${c}" value="${esc(plan.otra[c])}" oninput="planEscribirOtra('${c}', this.value)" class="${PLAN_CAMPO} block mt-1 w-full"></label>`;
+    return `<div class="rounded-lg border border-slate-800 p-3 space-y-2">${campo('nombre', 'Nombre de quien lo hace', 'maxlength="80"')}${campo('pago', 'Cuánto le pagas ($ a tasa BCV)', 'inputmode="decimal"')}
+      <p class="text-xs text-slate-400">Ese pago va a Gastos operativos, no a un chofer. La empresa ve el nombre, no el pago.</p>
+      <div class="flex flex-wrap gap-2">${planBoton('otra-guardar', 'planGuardarOtra()', 'Guardar', 'bg-blue-600 hover:bg-blue-500', planCambios() ? 'disabled' : '')}${planBoton('otra-cancelar', 'planOtraCerrar()', 'Cancelar')}</div></div>`;
+  }
+  const fijo = planFijo(v);
+  if (v.externo) return `<div class="flex flex-wrap items-center gap-2"><p class="text-sm text-slate-300">${fijo ? '' : esc(v.chofer || '') + ' · '}Se le paga ${usd(v.externo_pago)} · va a Gastos operativos</p>${!fijo || planPuedeOtra(v) ? planBoton('otra-cambiar-' + v.k, `planOtra(${v.k})`, 'Cambiar') : ''}</div>`;
+  return fijo && planPuedeOtra(v) ? planBoton('otra-abrir-' + v.k, `planOtra(${v.k})`, 'Lo hizo otra persona') : '';
 }
 function planAsignarSemana() {
   const conductor = $('plan-faltan').value;
@@ -4625,21 +4701,21 @@ const planMsgHtml = () => `<p role="status" class="text-sm ${plan.msgBien ? 'tex
 const planMsgEn = (donde) => plan.msg && plan.msgEn === donde ? planMsgHtml() : '';
 const planChofer = (v) => v.chofer ? 'Chofer: ' + v.chofer + (v.placa ? ' · ' + v.placa : '') : 'Sin chofer todavía';
 const planNombre = (id) => (plan.datos?.trabajadores || []).find(t => t.id === id)?.nombre || 'Trabajador inactivo';
-const planChat = (v) => !plan.esAdmin && v.id && v.chofer && !v.finalizado_en ? chatBotonHtml(v.id, 'Chat con el chofer', 'Servicio extra · ' + v.chofer + ' · ' + fechaC(v.fecha)) : '';
+const planChat = (v) => !plan.esAdmin && v.id && v.chofer && v.conductor_id && !v.finalizado_en ? chatBotonHtml(v.id, 'Chat con el chofer', 'Servicio extra · ' + v.chofer + ' · ' + fechaC(v.fecha)) : '';
 
 function planViajeHtml(v) {
   const sentido = v.sentido === 'entrada' ? 'Entrada' : 'Salida';
   const cual = sentido.toLowerCase() + ' del ' + PLAN_DIAS[planDiaSemana(v.fecha)].toLowerCase() + (v.hora ? ' a las ' + hora(v.hora) : '');
   if (planFijo(v)) return `<div data-viaje="${v.k}" class="rounded-lg border border-slate-800 p-3 space-y-2 text-sm">
     <p class="text-slate-100 break-words">${sentido} · ${v.sentido === 'entrada' ? 'llegan' : 'los buscan'} ${esc(hora(v.hora))} · ${esc(v.pasajeros.map(planNombre).join(', ') || 'sin trabajadores')}</p>
-    <p class="text-xs text-slate-400 break-words">${esc(planChofer(v))} · ${planEstado(v)}</p>${planChat(v)}</div>`;
+    <p class="text-xs text-slate-400 break-words">${esc(planChofer(v))} · ${planEstado(v)}</p>${planOtraHtml(v)}${v.id ? planMsgEn(v.id) : ''}${planChat(v)}</div>`;
   const quienes = [...(plan.datos.trabajadores || []), ...v.pasajeros.filter(id => !(plan.datos.trabajadores || []).some(t => t.id === id)).map(id => ({ id, nombre: 'Trabajador inactivo' }))];
   const sucio = planCambios() > 0;
   let chofer = `<p class="text-sm text-slate-400 break-words">${esc(planChofer(v))}</p>`;
   if (plan.esAdmin && v.id && plan.choferes) {
     const lista = v.conductor_id && !plan.choferes.some(c => c.id === v.conductor_id) ? [{ id: v.conductor_id, nombre: v.chofer || 'Chofer actual' }, ...plan.choferes] : plan.choferes;
     chofer += `<label class="block text-xs text-slate-400">Chofer de este viaje<select data-k="chofer-${v.k}" data-asigna onchange="planAsignar(${v.k}, this.value)" ${sucio ? 'disabled' : ''} class="${PLAN_CAMPO} block mt-1 w-full">
-      <option value="">Sin chofer</option>${lista.map(c => `<option value="${esc(c.id)}" ${c.id === v.conductor_id ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}</select></label>`;
+      <option value="">Sin chofer</option>${lista.map(c => `<option value="${esc(c.id)}" ${c.id === v.conductor_id ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}<option value="otra" ${v.externo || plan.otra?.id === v.id ? 'selected' : ''}>Otra persona (de fuera)</option></select></label>`;
   }
   return `<div data-viaje="${v.k}" class="rounded-lg border border-slate-800 p-3 space-y-2">
     <div class="flex flex-wrap items-center justify-between gap-2">
@@ -4648,7 +4724,7 @@ function planViajeHtml(v) {
     </div>
     <label class="block text-xs text-slate-400">${v.sentido === 'entrada' ? 'Deben llegar a las' : 'El chofer los busca a las'}<input type="time" data-k="hora-${v.k}" value="${esc(v.hora)}" oninput="planHora(${v.k}, this.value)" class="${PLAN_CAMPO} block mt-1"></label>
     <div class="flex flex-wrap gap-2" role="group" aria-label="Quién va">${quienes.map(t => planChip('quien-' + v.k + '-' + t.id, v.pasajeros.includes(t.id), `planQuien(${v.k}, this.dataset.p)`, t.nombre, `data-p="${esc(t.id)}"`)).join('')}</div>
-    ${chofer}${v.id ? planMsgEn(v.id) : ''}${planChat(v)}
+    ${chofer}${planOtraHtml(v)}${v.id ? planMsgEn(v.id) : ''}${planChat(v)}
     ${plan.error?.k === v.k ? `<p role="alert" class="rounded-lg border px-3 py-2 text-sm ${WARN}">${esc(plan.error.texto)}</p>` : ''}
   </div>`;
 }
@@ -4688,7 +4764,7 @@ function planPintar() {
   else {
     const sinGente = !plan.datos.trabajadores?.length;
     const aviso = sinGente ? `<p class="text-sm text-amber-300">${plan.esAdmin ? 'Todavía no hay trabajadores cargados. Cárgalos en Pasajeros.' : 'Todavía no hay trabajadores cargados. Pídeselos a Fino.'}</p>` : '';
-    const sinChofer = plan.viajes.filter(v => v.id && !planFijo(v) && !v.conductor_id).length;
+    const sinChofer = plan.viajes.filter(v => v.id && !planFijo(v) && !v.chofer).length;
     const sucio = planCambios() > 0;
     const asignar = plan.esAdmin && plan.choferes && !planPasada() ? `<div class="rounded-lg border border-slate-800 p-3 space-y-2">
         <div class="flex flex-wrap items-end gap-2">
@@ -4710,7 +4786,7 @@ function planPintar() {
     el?.focus({ preventScroll: true });
     if (cursor[0] != null) el?.setSelectionRange?.(...cursor);   // sin esto, al repintar se seguiría escribiendo al principio
   }
-  if (!plan.esAdmin && plan.datos) chatInsignias(plan.viajes.filter(v => v.id && v.chofer && !v.finalizado_en).map(v => v.id));
+  if (!plan.esAdmin && plan.datos) chatInsignias(plan.viajes.filter(v => v.id && v.chofer && v.conductor_id && !v.finalizado_en).map(v => v.id));
 }
 // Al escribir la hora solo cambian la barra y los controles del chofer
 function planPintarBarra() {
@@ -4763,6 +4839,7 @@ function salirCliente() {
   if (mapaC) { Object.values(trazosC).forEach(c => mapaC.mapa.removeLayer(c)); Object.values(marcasC).forEach(m => mapaC.mapa.removeLayer(m)); }
   trazosC = {}; marcasC = {}; primeraC = true; clienteCtx = null; estadoC = {}; estadoCt = 0; rutaSelC = null; filasVivoC = []; turnoElegidoC = null; turnoAutoC = null;
   opcionesC = []; $('vista-cliente').classList.remove('menu-lateral');
+  $('c-accesos-msg').textContent = '';
   $('cc-tabs').hidden = true; limpiarDiasC();
   cfLimpiar();
   // el formulario de servicio extra no pasa de una cuenta a otra
@@ -4784,11 +4861,49 @@ function pedirViajeC() {
   mostrarC('c-extra');
   if (!editExtraC && !abiertoExtraC) abrirNuevoExtraC();
 }
-const accesosHtmlC = (pantallas) => ACCESOS_C.filter(a => pantallas.includes(a[0])).map(a => accesoHtml(a[1], a[2], a[3])).join('');
+// «sin_traslado_hoy» cambia el botón de avisar por «Hoy no hay traslado»; «sin_avisar_pasajeros» solo lo quita
+const accesosHtmlC = (pantallas) => ACCESOS_C.filter(a => pantallas.includes(a[0])).map(a => {
+  if (a[0] !== 'c-avisos') return accesoHtml(a[1], a[2], a[3]);
+  if (tieneOpcionC('sin_traslado_hoy')) return accesoHtml(a[1], 'Hoy no hay traslado', 'sinTrasladoHoyC(this)');
+  return tieneOpcionC('sin_avisar_pasajeros') ? '' : accesoHtml(a[1], a[2], a[3]);
+}).join('');
 
+// Primero mira qué se cancelaría (false) y, si la empresa acepta, avisa (true)
+async function sinTrasladoHoyC(boton) {
+  const ctx = clienteCtx, decir = (t, bien) => mensajeForm('c-accesos-msg', t, bien);
+  if (!ctx || boton.disabled) return;
+  const pedir = async (p) => { try { return await db.rpc('cliente_sin_traslado_hoy', { p_confirmar: p }); } catch (e) { return { error: e }; } };
+  boton.disabled = true; decir('Revisando…', true);
+  try {
+    let r = await pedir(false);
+    if (ctx !== clienteCtx) return;   // cambió la sesión mientras tanto
+    if (r.error) return decir('No se pudo revisar: ' + textoFallo(r.error), false);
+    const viajes = r.data?.viajes || [];
+    if (r.data?.ya && !viajes.length) return decir('Ya avisaste que hoy no hay traslado.', true);
+    if (!confirm('¿Avisar que hoy no hay traslado? ' + (viajes.length ? 'Se cancelan estos viajes de hoy:\n' + viajes.join('\n')
+      : 'No tienes viajes pedidos para hoy; solo se avisa a la oficina.'))) return decir('', true);
+    decir('Avisando…', true);
+    r = await pedir(true);
+    if (ctx !== clienteCtx) return;
+    if (r.error) return decir('No se pudo avisar: ' + textoFallo(r.error), false);
+    const n = r.data?.viajes?.length || 0;
+    decir('Listo. Avisamos que hoy no hay traslado.' + (n ? ' Viajes cancelados: ' + n + '.' : ''), true);
+    if (!$('c-inicio').classList.contains('hidden')) await cargarInicioC();
+  } finally { boton.disabled = false; }
+}
+
+// Con «sin_avisar_pasajeros», en Avisos solo quedan los problemas y reclamos
+function pintarTiposAvisoC() {
+  const sin = tieneOpcionC('sin_avisar_pasajeros');
+  $('ca-tipo').innerHTML = (sin ? '' : '<option value="aviso_pasajero">Uno o varios pasajeros no viajarán</option>') + '<option value="reporte">Un problema o reclamo</option>';
+  $('ca-tipo').value = sin ? 'reporte' : 'aviso_pasajero';
+  $('como-avisos').innerHTML = comoUsarHtml(sin ? 'c-avisos-sin' : 'c-avisos');
+}
 async function panelCliente(p, opciones = []) {
   salirCliente();
   opcionesC = opciones;
+  pintarTiposAvisoC();
+  pasExtraC.manual = extraGeneralC(); pintarModoExtraC();
   const lateral = tieneOpcionC('menu_lateral');
   $('vista-cliente').classList.toggle('menu-lateral', lateral);
   $('cc-tabs').hidden = !tieneOpcionC('dias_no_trabajados');
@@ -5368,13 +5483,15 @@ function progresoServicioHtml(s) {
   return '';
 }
 
+// aceptado sin usuario que lo aceptara: lo hace alguien de fuera (sin chat ni selector)
+const extraDeFuera = (s) => !!s.aceptada_chofer && s.aceptada_por === null;
 function aceptacionExtraHtml(s, conEmpresa) {
   if (s.tipo !== 'servicio_extra' || s.respuesta === CANCELADA_C) return '';
   const solto = s.soltada_en && !s.aceptada_chofer
     ? `<p class="text-sm ${conEmpresa ? 'text-amber-300' : 'text-slate-300'}">${esc(s.soltada_chofer || 'El chofer')} no puede hacerlo (avisó ${esc(cuandoCambio(s.soltada_en))}).</p>` : '';
   if (conEmpresa) {
     return s.aceptada_chofer
-      ? progresoServicioHtml(s) + `<div class="flex flex-wrap items-center gap-2"><p class="text-sm text-emerald-300">${s.asignada_en ? 'Asignado a' : 'Aceptado por'} ${esc(s.aceptada_chofer)}${s.aceptada_placa ? ' (' + esc(s.aceptada_placa) + ')' : ''}${s.aceptada_en ? ' a las ' + esc(horaLocal(s.aceptada_en)) : ''}</p>${chatBotonHtml(s.id, 'Ver chat', 'Servicio extra · ' + (s.empresas?.nombre || '') + ' · ' + fechaC(s.fecha))}</div>`
+      ? extraDeFuera(s) ? `<p class="text-sm text-emerald-300">De fuera: ${esc(s.aceptada_chofer)}</p>` : progresoServicioHtml(s) + `<div class="flex flex-wrap items-center gap-2"><p class="text-sm text-emerald-300">${s.asignada_en ? 'Asignado a' : 'Aceptado por'} ${esc(s.aceptada_chofer)}${s.aceptada_placa ? ' (' + esc(s.aceptada_placa) + ')' : ''}${s.aceptada_en ? ' a las ' + esc(horaLocal(s.aceptada_en)) : ''}</p>${chatBotonHtml(s.id, 'Ver chat', 'Servicio extra · ' + (s.empresas?.nombre || '') + ' · ' + fechaC(s.fecha))}</div>`
       : '<p class="text-sm text-slate-400">Sin aceptar</p>' + solto;
   }
   if (s.aceptada_chofer) {
@@ -5385,7 +5502,7 @@ function aceptacionExtraHtml(s, conEmpresa) {
       + ` · aceptado ${esc(horaLocal(s.aceptada_en))}</div>` + progresoServicioHtml(s)
       + (s.servicio_iniciado_en && !s.servicio_finalizado_en
         ? `<div class="pt-1"><button type="button" onclick="verServicioEnMapaC('${esc(s.id)}')" class="text-sm bg-amber-600 hover:bg-amber-500 text-white px-3 py-1.5 rounded-lg transition">Ver ubicación en vivo</button></div>` : '')
-      + `<div class="pt-1">${chatBotonHtml(s.id, 'Chat con el chofer', 'Servicio extra · ' + (s.aceptada_chofer || '') + ' · ' + fechaC(s.fecha))}</div>`;
+      + (extraDeFuera(s) ? '' : `<div class="pt-1">${chatBotonHtml(s.id, 'Chat con el chofer', 'Servicio extra · ' + (s.aceptada_chofer || '') + ' · ' + fechaC(s.fecha))}</div>`);
   }
   return (s.estado === 'Pendiente' || s.estado === 'Aprobada')
     ? '<p class="text-sm text-slate-400">Esperando que un chofer lo acepte</p>' + solto : '';
@@ -5406,6 +5523,8 @@ async function cargarSolicitudesC(tipos, ulId) {
 /* ---------- Pedir un servicio extra: se marcan las personas de la empresa (o se escribe el número) ---------- */
 let pasExtraC = { hay: false, manual: false, puesto: false };
 const extraConListaC = () => pasExtraC.hay && !pasExtraC.manual;
+// Con «extra_general» el traslado es para cualquiera: se empieza escribiendo el número, no marcando personas
+const extraGeneralC = () => tieneOpcionC('extra_general');
 
 function pintarModoExtraC() {
   const lista = extraConListaC();
@@ -5416,7 +5535,12 @@ function pintarModoExtraC() {
   $('cx-destino').required = !lista;
   $('cx-destino').placeholder = lista ? 'A la casa de cada uno' : '';
   $('cx-destino-lbl').textContent = lista ? '¿A dónde van? (opcional)' : '¿A dónde van?';
-  $('cx-modo').textContent = lista ? '¿Va alguien que no está en la lista? Escribir el número' : 'Volver a marcar en la lista';
+  const general = extraGeneralC();
+  $('cx-modo').textContent = lista ? (general ? 'Van otras personas: escribir el número' : '¿Va alguien que no está en la lista? Escribir el número')
+    : general ? '¿Van personas ya registradas? Marcarlas en la lista' : 'Volver a marcar en la lista';
+  $('cx-notas-lbl').textContent = general && !lista ? '¿Quiénes van? Nombres, teléfono o dirección (opcional)' : 'Notas (opcional)';
+  $('cx-intro').textContent = general ? 'Un traslado para cualquier persona, esté o no registrada. Fino Transportes lo revisa y te responde aquí.'
+    : 'Un traslado fuera de tus rutas fijas. Fino Transportes lo revisa y te responde aquí.';
   contarMarcadosC('cx-lista');
   pistaPrecioExtraC();
 }
@@ -5543,7 +5667,7 @@ function limpiarFormExtraC(salir) {
   if (salir) { $('cx-fecha').value = hoy(); $('cx-msg').textContent = ''; }
   predeterminadosExtraC(false);
   document.querySelectorAll('#cx-lista input').forEach(x => { x.checked = false; });
-  pasExtraC.manual = false;
+  pasExtraC.manual = extraGeneralC();
   pintarEdicionExtraC(); pintarModoExtraC(); pintarFormExtraC();
 }
 
@@ -5901,6 +6025,7 @@ async function choferesExtra() {
 // «donde»: sol (Solicitudes), sx (Extras) o sem (semana); así no se repiten los ids
 function controlChoferHtml(s, donde, choferes) {
   if (!choferes || !puedeCambiarExtraC(s)) return '';
+  if (extraDeFuera(s)) return '<p class="w-full text-sm text-slate-400 pt-1">Lo hace otra persona. Se cambia en Planificación.</p>';
   const key = donde + '-' + s.id;
   const actual = !s.aceptada_chofer ? null
     : choferes.find(c => c.id === s.aceptada_por || c.perfil_id === s.aceptada_por) || choferes.find(c => c.nombre === s.aceptada_chofer)
@@ -5981,7 +6106,7 @@ async function cargarPreciosExtra() {
   $('sp-filtros').innerHTML = [['sin', 'Sin precio'], ['todos', 'Todos']].map(([k, t]) =>
     `<button type="button" aria-pressed="${spFiltro === k}" onclick="spFiltro='${k}'; cargarPreciosExtra()" class="chip-ruta text-sm px-3 py-1 rounded-full border ${spFiltro === k ? 'chip-on' : ''}">${t}</button>`).join('');
   let q = db.from('solicitudes')
-    .select('id, fecha, origen, destino, num_pasajeros, pasajeros_nombres, aceptada_chofer, aceptada_placa, servicio_iniciado_en, servicio_finalizado_en, viaje_id, empresas(nombre), viajes(monto_cobro_usd)')
+    .select('id, fecha, origen, destino, num_pasajeros, pasajeros_nombres, aceptada_por, aceptada_chofer, aceptada_placa, servicio_iniciado_en, servicio_finalizado_en, viaje_id, empresas(nombre), viajes(monto_cobro_usd)')
     .eq('tipo', 'servicio_extra').not('servicio_finalizado_en', 'is', null)
     .order('servicio_finalizado_en', { ascending: false }).limit(200);
   if (spFiltro === 'sin') q = q.is('viaje_id', null);
@@ -5995,7 +6120,7 @@ async function cargarPreciosExtra() {
         <div class="min-w-[14rem] flex-1">
           <p class="font-semibold text-slate-100">${esc(fechaC(s.fecha))}</p>
           <p class="text-sm text-slate-300">${esc(s.origen || '-')} → ${esc(s.destino || '-')}${s.num_pasajeros != null ? ' · ' + esc(s.num_pasajeros) + ' pasajeros' + (s.pasajeros_nombres ? ': ' + esc(s.pasajeros_nombres) : '') : ''}</p>
-          <p class="text-xs text-slate-400">${esc(s.aceptada_chofer || '')}${s.aceptada_placa ? ' (' + esc(s.aceptada_placa) + ')' : ''} · de ${esc(horaLocal(s.servicio_iniciado_en))} a ${esc(horaLocal(s.servicio_finalizado_en))}</p>
+          <p class="text-xs text-slate-400">${extraDeFuera(s) ? 'De fuera: ' : ''}${esc(s.aceptada_chofer || '')}${s.aceptada_placa ? ' (' + esc(s.aceptada_placa) + ')' : ''} · de ${esc(horaLocal(s.servicio_iniciado_en))} a ${esc(horaLocal(s.servicio_finalizado_en))}</p>
         </div>
         <form class="flex flex-wrap items-center gap-2" onsubmit="guardarPrecioExtra(event, '${esc(s.id)}')">
           <label class="sr-only" for="sp-${esc(s.id)}">Precio en USD</label>
@@ -6046,7 +6171,7 @@ async function cargarHistorialExtrasAdmin() {
   const sel = $('sh-empresa'), elegida = sel.value;
   const [{ data, error }, emps] = await Promise.all([
     db.from('solicitudes')
-      .select('id, fecha, origen, destino, num_pasajeros, pasajeros_nombres, aceptada_chofer, aceptada_placa, servicio_iniciado_en, servicio_finalizado_en, empresa_id, viaje_id, km_recorridos, empresas(nombre), viajes(fecha, distancia_km, monto_cobro_usd, monto_pago_conductor_usd)')
+      .select('id, fecha, origen, destino, num_pasajeros, pasajeros_nombres, aceptada_por, aceptada_chofer, aceptada_placa, servicio_iniciado_en, servicio_finalizado_en, empresa_id, viaje_id, km_recorridos, empresas(nombre), viajes(fecha, distancia_km, monto_cobro_usd, monto_pago_conductor_usd)')
       .eq('tipo', 'servicio_extra').not('servicio_finalizado_en', 'is', null)
       .order('servicio_finalizado_en', { ascending: false }).limit(500),
     db.from('empresas').select('id, nombre').order('nombre'),
@@ -6062,7 +6187,7 @@ async function cargarHistorialExtrasAdmin() {
   const porEmpresa = {};
   filas.forEach(s => { (porEmpresa[s.empresas?.nombre || 'Sin empresa'] ||= []).push(s); });
   const cobro = (s) => s.viajes ? Number(s.viajes.monto_cobro_usd || 0) : 0;
-  const pago = (s) => s.viajes ? Number(s.viajes.monto_pago_conductor_usd || 0) : 0;
+  const pago = (s) => s.viajes && !extraDeFuera(s) ? Number(s.viajes.monto_pago_conductor_usd || 0) : 0;
   lista.innerHTML = Object.keys(porEmpresa).sort().map((nombre, i) => {
     const fs = porEmpresa[nombre].sort((a, b) => (a.dia < b.dia ? 1 : -1));
     const sinPrecio = fs.filter(s => !s.viaje_id).length;
@@ -6084,9 +6209,9 @@ async function cargarHistorialExtrasAdmin() {
           <p class="px-3 py-1.5 text-xs text-slate-400 bg-slate-950/40 flex justify-between"><span>${MESES_C[Number(mm) - 1]} ${esc(a)} · ${m.filas.length} servicio${m.filas.length > 1 ? 's' : ''}</span><span>a cobrar ${usd(m.filas.reduce((t, s) => t + cobro(s), 0))}</span></p>
           <ul class="divide-y divide-slate-800 text-sm">${m.filas.map(s => `<li class="px-3 py-2 flex flex-wrap items-center justify-between gap-2">
             <div><p class="text-slate-100">${esc(fechaC(s.dia))} · ${esc(s.origen || '-')} → ${esc(s.destino || '-')}</p>
-              <p class="text-xs text-slate-400">${esc(s.aceptada_chofer || '')}${s.aceptada_placa ? ' (' + esc(s.aceptada_placa) + ')' : ''}${s.num_pasajeros != null ? ' · ' + esc(s.num_pasajeros) + ' pasajeros' + (s.pasajeros_nombres ? ': ' + esc(s.pasajeros_nombres) : '') : ''}${Number(s.km_recorridos) > 0 ? ' · ' + esc(fmtKm(s.km_recorridos)) + ' km' : ''} · de ${esc(horaLocal(s.servicio_iniciado_en))} a ${esc(horaLocal(s.servicio_finalizado_en))}</p></div>
+              <p class="text-xs text-slate-400">${extraDeFuera(s) ? 'De fuera: ' : ''}${esc(s.aceptada_chofer || '')}${s.aceptada_placa ? ' (' + esc(s.aceptada_placa) + ')' : ''}${s.num_pasajeros != null ? ' · ' + esc(s.num_pasajeros) + ' pasajeros' + (s.pasajeros_nombres ? ': ' + esc(s.pasajeros_nombres) : '') : ''}${Number(s.km_recorridos) > 0 ? ' · ' + esc(fmtKm(s.km_recorridos)) + ' km' : ''} · de ${esc(horaLocal(s.servicio_iniciado_en))} a ${esc(horaLocal(s.servicio_finalizado_en))}</p></div>
             <div class="text-right">${s.viaje_id
-              ? `<p class="text-emerald-300">${usd(cobro(s))}</p><p class="text-xs text-slate-400">chofer ${usd(pago(s))}</p>`
+              ? `<p class="text-emerald-300">${usd(cobro(s))}</p>${extraDeFuera(s) ? '' : `<p class="text-xs text-slate-400">chofer ${usd(pago(s))}</p>`}`
               : '<p class="text-xs text-amber-300">Sin precio</p>'}${precioInlineHtml(s.id, s.viaje_id ? cobro(s) : null)}</div></li>`).join('')}</ul></div>`;
       }).join('')}
     </details>`;
