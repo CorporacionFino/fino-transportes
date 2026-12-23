@@ -611,10 +611,10 @@
           <div id="rutas-gestion" class="p-4 pt-0 space-y-5"></div>
         </div>
 
-        <!-- Rutas de la tarde: montar el regreso -->
+        <!-- Tarde y noche: montar el regreso -->
         <div id="p-tarde" class="hidden bg-slate-900 border border-slate-800 rounded-xl">
           <div class="px-4 py-3 border-b border-slate-800">
-            <h3 class="font-semibold text-white">Montar la ruta de la tarde</h3>
+            <h3 class="font-semibold text-white">Montar la ruta de tarde o de noche</h3>
             <p class="text-xs text-slate-400">Elige el chofer, toca los pasajeros y guarda. Al guardar, el chofer recibe un aviso con su lista.</p>
           </div>
           <div id="tarde-cuerpo" class="p-4 space-y-4"></div>
@@ -1601,7 +1601,7 @@ const SECCIONES = {
 };
 
 const TABS = [
-  ['inicio', 'Inicio'], ['viajes', 'Viajes'], ['rutas', 'Rutas por empresa'], ['tarde', 'Rutas de la tarde'], ['envivo', 'En vivo'], ['solicitudes', 'Solicitudes'],
+  ['inicio', 'Inicio'], ['viajes', 'Viajes'], ['rutas', 'Rutas por empresa'], ['tarde', 'Tarde y noche'], ['envivo', 'En vivo'], ['solicitudes', 'Solicitudes'],
   ['pasajeros', 'Pasajeros'], ['empresas', 'Empresas'], ['conductores', 'Conductores'],
   ['vehiculos', 'Vehículos'], ['gastos', 'Extras'], ['operativos', 'Gastos operativos'], ['adelantos', 'Factura'], ['seguridad', 'Seguridad'],
 ];
@@ -1833,7 +1833,7 @@ async function cargarPorResolver() {
   const items = [];   // [título, detalle, texto del botón, acción]
   const nSS = (ss.data || []).length, avisadas = (ss.data || []).filter(r => r.aviso_chofer).length;
   if (sol.count) items.push([pl(sol.count, 'solicitud de las empresas sin responder', 'solicitudes de las empresas sin responder'), 'Servicios extra, avisos y reportes.', 'Responder', "mostrar('solicitudes')"]);
-  if (ru.data?.length) items.push([pl(ru.data.length, 'ruta sin chofer', 'rutas sin chofer'), ru.data.map(r => (r.empresas?.nombre ? r.empresas.nombre + ' · ' : '') + nomRuta(r)).join(', '), 'Asignar chofer', ru.data.every(r => r.turno === 'Tarde') ? "mostrar('tarde')" : "mostrar('rutas')"]);
+  if (ru.data?.length) items.push([pl(ru.data.length, 'ruta sin chofer', 'rutas sin chofer'), ru.data.map(r => (r.empresas?.nombre ? r.empresas.nombre + ' · ' : '') + nomRuta(r)).join(', '), 'Asignar chofer', ru.data.every(r => esDiaria(r.turno)) ? (ru.data.some(r => r.turno === 'Tarde') ? "rt.turno='Tarde';mostrar('tarde')" : "rt.turno='Noche';mostrar('tarde')") : "mostrar('rutas')"]);
   if (sp.count) items.push([pl(sp.count, 'servicio extra terminado sin precio', 'servicios extra terminados sin precio'), 'Sin precio no entran en lo que cobras ni en lo que te queda.', 'Poner precio', "spFiltro='sin'; mostrar('gastos')"]);
   if (nSS) items.push([pl(nSS, 'ruta sin salida registrada', 'rutas sin salida registrada'), 'De los últimos 7 días.' + (avisadas ? ' El chofer avisó que sí hizo ' + avisadas + '.' : ' Si se hizo, regístrala.'), 'Ver cuáles', 'verSinSalida(true)']);
   if (fa.data?.length) items.push([pl(fa.data.length, 'factura de chofer vencida sin pagar', 'facturas de chofer vencidas sin pagar'), 'De quincenas que ya cerraron: ' + usd(fa.data.reduce((s, x) => s + Number(x.neto_usd || 0), 0)) + '.', 'Ver facturas', "mostrar('adelantos')"]);
@@ -2102,7 +2102,7 @@ async function renderGestionRutas() {
     gr.conductores = data || [];
   }
   const { empresas } = adminEmp;
-  const rutas = adminEmp.rutas.filter(r => r.turno !== 'Tarde');   // las de la tarde se arman en «Rutas de la tarde»
+  const rutas = adminEmp.rutas.filter(r => !esDiaria(r.turno));   // las de tarde y noche se arman en «Tarde y noche»
   if (!gr.fecha) gr.fecha = hoy();
   if (!rutas.some(r => r.id === gr.rutaId)) gr.rutaId = rutas[0]?.id || null;
   const nomEmp = id => empresas.find(e => e.id === id)?.nombre || '';
@@ -2136,14 +2136,14 @@ async function renderGestionRutas() {
       <div class="grid sm:grid-cols-3 gap-2">
         <label class="text-xs text-slate-400">Empresa<select name="empresa" required class="${cls} block mt-1 w-full">${empresas.map(e => `<option value="${esc(e.id)}">${esc(e.nombre)}</option>`).join('')}</select></label>
         <label class="text-xs text-slate-400">Nombre<input name="nombre" required maxlength="60" placeholder="Ruta 6" class="${cls} block mt-1 w-full"></label>
-        <label class="text-xs text-slate-400">Turno<select name="turno" class="${cls} block mt-1 w-full"><option>Mañana</option><option>Noche</option></select></label>
+        <input type="hidden" name="turno" value="Mañana">
         <label class="text-xs text-slate-400">Hora de salida<input type="time" name="hora" required value="07:50" class="${cls} block mt-1 w-full"></label>
         <label class="text-xs text-slate-400">Destino<input name="destino" maxlength="80" value="Hesperia" class="${cls} block mt-1 w-full"></label>
         <label class="text-xs text-slate-400">Días<select name="dias" class="${cls} block mt-1 w-full"><option>Lunes a viernes</option><option>Lunes a sábado</option><option>Lunes a domingo</option></select></label>
         <label class="text-xs text-slate-400">Chofer<select name="chofer" class="${cls} block mt-1 w-full">${optChofer('')}</select></label>
       </div>
       <button class="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-sm px-4 py-2 rounded-lg transition">Crear ruta</button>
-      <p class="text-xs text-slate-500">Después elige la ruta arriba y carga sus pasajeros. Las de la tarde se arman cada día en <button type="button" onclick="mostrar('tarde')" class="text-blue-400 hover:text-blue-300 underline">Rutas de la tarde</button>.</p>
+      <p class="text-xs text-slate-500">Después elige la ruta arriba y carga sus pasajeros. Las de tarde y noche se arman cada día en <button type="button" onclick="mostrar('tarde')" class="text-blue-400 hover:text-blue-300 underline">Tarde y noche</button>.</p>
     </form>`;
   grCargar();
 }
@@ -2235,19 +2235,20 @@ async function grCrearRuta(ev) {
   alert('Ruta creada. Ahora carga sus pasajeros en el bloque de arriba.');
 }
 
-/* ---------- Rutas de la tarde: montar el regreso (chofer, hora y pasajeros) en una sola pantalla ---------- */
-const rt = { id: null, fecha: null, empresa: null, chofer: '', hora: '18:00', sel: [], cambios: false,
+/* ---------- Tarde y noche: montar el regreso (chofer, hora y pasajeros) en una sola pantalla ---------- */
+const rt = { turno: 'Tarde', id: null, fecha: null, empresa: null, chofer: '', hora: '18:00', sel: [], cambios: false,
   mas: false, buscar: '', cargando: false, guardando: false,
   rutas: [], empresas: [], pasajeros: [], conductores: [], delDia: {}, ausentes: new Set(), externos: { falla: false, lista: [] } };
 let rtBorrador = null;   // la ruta a medio armar, para reponerla al volver a la sección
 function rtApartar() {
-  if (rt.cambios) rtBorrador = { fecha: rt.fecha, id: rt.id, empresa: rt.empresa, chofer: rt.chofer, hora: rt.hora, sel: [...rt.sel] };
+  if (rt.cambios) rtBorrador = { fecha: rt.fecha, turno: rt.turno, id: rt.id, empresa: rt.empresa, chofer: rt.chofer, hora: rt.hora, sel: [...rt.sel] };
 }
-const rtTardes = () => rt.rutas.filter(r => r.turno === 'Tarde');
+const rtTardes = () => rt.rutas.filter(r => r.turno === rt.turno);   // las del turno que se está viendo
+const rtHoraDef = () => rt.turno === 'Noche' ? '20:00' : '18:00';
 // Lista fija: solo la usan las rutas de mañana, para copiar sus pasajeros
 const rtFija = (r) => (r.ruta_paradas || []).slice().sort((a, b) => a.orden - b.orden).map(x => x.pasajero_id);
 const rtNueva = () => rt.id === null;
-const rtLista = (r) => rt.delDia[r.id] || [];   // la tarde solo tiene la lista de hoy
+const rtLista = (r) => rt.delDia[r.id] || [];   // tarde y noche solo tienen la lista de hoy
 
 async function cargarTarde(elegir) {
   rt.fecha = hoy();
@@ -2261,6 +2262,10 @@ async function cargarTarde(elegir) {
   const falla = ru.error || em.error || pa.error || co.error;
   if (falla) { $('tarde-cuerpo').innerHTML = `<p class="text-sm text-rose-400">No se pudo cargar: ${esc(falla.message)}</p>`; return; }
   Object.assign(rt, { rutas: ru.data || [], empresas: em.data || [], pasajeros: pa.data || [], conductores: co.data || [] });
+  // el turno se fija antes de pedir el día, para que ausentes y anotados sean de ese turno
+  const pedida = rt.rutas.find(x => x.id === elegir);
+  if (rtBorrador?.fecha === rt.fecha) rt.turno = rtBorrador.turno;
+  else if (pedida && esDiaria(pedida.turno)) rt.turno = pedida.turno;
   if (!await rtCargarDia()) return;
   const ts = rtTardes();
   const r = ts.find(x => x.id === elegir) || ts.find(x => x.id === rt.id) || ts[0];
@@ -2269,12 +2274,12 @@ async function cargarTarde(elegir) {
   if (b && b.fecha === rt.fecha) { Object.assign(rt, b, { cambios: true }); pintarTarde(); }
 }
 
-// Lo que la página de cada empresa dice de la tarde de ese día. falla = no se sabe (nunca es «0 anotados»)
+// Lo que la página de cada empresa dice del turno que se ve, para ese día. falla = no se sabe (nunca es «0 anotados»)
 async function leerExternosTarde(fecha) {
   try {
     const [per, tr] = await Promise.all([
       db.from('externo_personas').select('empresa_id, codigo, nombre, pasajero_id'),
-      db.from('externo_transporte').select('empresa_id, codigo, va, evento_en').eq('fecha', fecha).eq('turno', 'Tarde').order('evento_en'),
+      db.from('externo_transporte').select('empresa_id, codigo, va, evento_en').eq('fecha', fecha).eq('turno', rt.turno).order('evento_en'),
     ]);
     if (per.error || tr.error) return { falla: true, lista: [] };
     const clave = x => x.empresa_id + '|' + x.codigo;
@@ -2314,9 +2319,10 @@ function pintarExternosTarde(a) {
 // Al volver a la pestaña del navegador: solo lo que cambia por fuera; la lista que se está armando no se toca
 async function rtRefrescar() {
   if (rt.cargando || rt.fecha !== hoy() || !$('rt-sel')) return;
+  const turno = rt.turno;
   const [ext, aus] = await Promise.all([leerExternosTarde(rt.fecha), ausentesHoy(rt.fecha)]);
-  if (rt.cargando || rt.fecha !== hoy() || !$('rt-sel')) return;
-  rt.externos = ext; rt.ausentes = aus('Tarde');
+  if (turno !== rt.turno || rt.cargando || rt.fecha !== hoy() || !$('rt-sel')) return;
+  rt.externos = ext; rt.ausentes = aus(rt.turno);
   pintarListasTarde();
 }
 document.addEventListener('visibilitychange', () => {
@@ -2336,7 +2342,7 @@ async function rtCargarDia() {
   rt.cargando = false;
   if (dia.error) { $('tarde-cuerpo').innerHTML = `<p class="text-sm text-rose-400">No se pudo cargar la lista de hoy: ${esc(dia.error.message)}</p>`; return false; }
   rt.delDia = {}; (dia.data || []).forEach(x => (rt.delDia[x.ruta_id] ||= []).push(x.pasajero_id));
-  rt.ausentes = aus('Tarde');
+  rt.ausentes = aus(rt.turno);
   rt.externos = ext;
   return true;
 }
@@ -2347,15 +2353,21 @@ function rtPoner(id) {
   rt.id = id;
   const r = rt.rutas.find(x => x.id === id);
   // el chofer y la hora de la última vez quedan puestos como sugerencia
-  if (r) Object.assign(rt, { empresa: r.empresa_id, chofer: r.conductor_id || '', hora: String(r.hora_inicio || '18:00').slice(0, 5), sel: [...rtLista(r)] });
+  if (r) Object.assign(rt, { empresa: r.empresa_id, chofer: r.conductor_id || '', hora: String(r.hora_inicio || rtHoraDef()).slice(0, 5), sel: [...rtLista(r)] });
   else {
     const empresa = rt.empresas.some(e => e.id === rt.empresa) ? rt.empresa : rt.empresas[0]?.id || null;
-    Object.assign(rt, { empresa, chofer: '', hora: '18:00', sel: [] });
+    Object.assign(rt, { empresa, chofer: '', hora: rtHoraDef(), sel: [] });
   }
   Object.assign(rt, { cambios: false, buscar: '' });
   pintarTarde();
 }
 function rtElegir(id) { if (rtSeguir()) rtPoner(id); }
+async function rtTurno(t) {
+  if (t === rt.turno || rt.guardando || !rtSeguir()) return;
+  Object.assign(rt, { cambios: false, id: null, turno: t });
+  await cargarTarde();
+  if (rt.turno === t) rtEnfocar('turno-' + t);
+}
 function rtEmpresa(id) {
   if (id === rt.empresa) return;
   if (rt.sel.length && !confirm('Al cambiar de empresa se vacía la lista de pasajeros. ¿Cambiar?')) return pintarTarde();
@@ -2489,12 +2501,13 @@ function pintarTarde() {
   const textoRutaChip = r => [variasEmpresas ? nomEmp(r.empresa_id) : '', nomCh(r.conductor_id) || 'sin chofer', armada(r) ? '' : 'sin armar'].filter(Boolean).join(' · ');
   const foco = rtFocoK();
   $('tarde-cuerpo').innerHTML = `
+    ${chips('Turno', ['Tarde', 'Noche'].map(t => chip('turno-' + t, rt.turno === t, `rtTurno('${t}')`, t)).join(''))}
     <div>
       <p class="font-semibold text-white">${esc(fechaWA(rt.fecha))}</p>
       <p class="text-xs text-slate-400">Cada día se arma de nuevo.</p>
       ${finde && (actual?.dias || 'Lunes a viernes') === 'Lunes a viernes' ? '<p class="text-xs text-amber-300">Hoy es fin de semana y esta ruta sale de lunes a viernes.</p>' : ''}
     </div>
-    ${chips('Rutas de la tarde', rtTardes().map(r => chipRuta(r.id, textoRutaChip(r))).join('') + chipRuta(null, '+ Agregar otra ruta'))}
+    ${chips('Rutas de la ' + rt.turno.toLowerCase(), rtTardes().map(r => chipRuta(r.id, textoRutaChip(r))).join('') + chipRuta(null, '+ Agregar otra ruta'))}
     ${rtNueva() ? paso('Empresa', rt.empresas.length <= 4
       ? chips('Empresa', rt.empresas.map(e => chip('emp-' + e.id, e.id === rt.empresa, `rtEmpresa('${esc(e.id)}')`, e.nombre)).join(''))
       : `<select data-k="empresa" aria-label="Empresa" onchange="rtEmpresa(this.value)" class="${cls}">${rt.empresas.map(e => `<option value="${esc(e.id)}" ${e.id === rt.empresa ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select>`) : ''}
@@ -2551,7 +2564,7 @@ function pintarListasTarde() {
       <button type="button" data-k="baja-${esc(id)}" aria-label="Bajar a ${n}" onclick="rtMover(${i}, 1)" class="${flecha}" ${i === rt.sel.length - 1 ? 'disabled' : ''}>↓</button>
       <button type="button" data-k="quita-${esc(id)}" aria-label="Quitar a ${n}" onclick="rtQuitar(${i})" class="rt-t bg-rose-700 text-white rounded-lg">✕</button></li>`;
   }).join('') : '<li class="px-3 py-3 text-sm text-slate-500">Todavía no va nadie.</li>');
-  const en = {};   // con quién va cada quien en otra ruta de la tarde
+  const en = {};   // con quién va cada quien en otra ruta del mismo turno
   rtTardes().filter(r => r.id !== rt.id).forEach(r => {
     const chofer = rt.conductores.find(c => c.id === r.conductor_id)?.nombre;
     rtLista(r).forEach(p => { en[p] = chofer ? 'va con ' + chofer : 'va en otra ruta (sin chofer)'; });
@@ -2600,14 +2613,14 @@ async function rtGuardar() {
   if (!rt.hora) { alert('Falta la hora de salida.'); return; }
   if (!rt.sel.length) { alert('Agrega al menos un pasajero.'); return; }
   if (!rtSigueSiendoHoy()) return;
-  const nueva = rtNueva();
+  const nueva = rtNueva(), turno = rt.turno;
   rt.guardando = true; rtResumen();
   const { data, error } = await db.rpc('admin_montar_ruta_tarde', { p_ruta_id: rt.id, p_empresa_id: rt.empresa, p_nombre: 'Ruta', p_conductor_id: rt.chofer || null,
-    p_hora: rt.hora, p_dias: 'Lunes a viernes', p_ids: rt.sel, p_fecha: hoy() });
+    p_hora: rt.hora, p_dias: 'Lunes a viernes', p_ids: rt.sel, p_fecha: hoy(), p_turno: turno });
   rt.guardando = false; rtResumen();
   if (error) { alert('No se pudo guardar: ' + error.message); return; }
   rt.cambios = false;
-  alert((nueva ? 'Ruta de tarde creada.' : 'Ruta de hoy guardada.') + (rt.chofer ? '' : ' Todavía no tiene chofer.') + await textoAvisoTarde(data));
+  alert((nueva ? 'Ruta de ' + turno.toLowerCase() + ' creada.' : 'Ruta de hoy guardada.') + (rt.chofer ? '' : ' Todavía no tiene chofer.') + await textoAvisoTarde(data));
   await cargarTarde(data);
 }
 
@@ -2636,10 +2649,10 @@ async function registrarRutaAdmin(rutaId, btn) {
 
 function elegirEmpresa(id) { if (id !== empSel) rutaSelEmp = null; empSel = id; renderEmpresa(); }
 
-// Pasajeros (ids en orden) de una ruta en «Rutas por empresa»: la tarde solo tiene la lista de hoy
-const paradasEmp = (r) => r.turno === 'Tarde' ? adminEmp.delDia[r.id] || []
+// Pasajeros (ids en orden) de una ruta en «Rutas por empresa»: tarde y noche solo tienen la lista de hoy
+const paradasEmp = (r) => esDiaria(r.turno) ? adminEmp.delDia[r.id] || []
   : (r.ruta_paradas || []).slice().sort((a, b) => a.orden - b.orden).map(x => x.pasajero_id);
-const armadaEmp = (r) => r.turno !== 'Tarde' || paradasEmp(r).length > 0;
+const armadaEmp = (r) => !esDiaria(r.turno) || paradasEmp(r).length > 0;
 
 // Mapa de la empresa elegida, con los datos que ya están en adminEmp
 function pintarMapaEmpresa(emp) {
@@ -3844,10 +3857,11 @@ async function cargarEnVivo() {
 // Todas las rutas activas: se dibuja el trazo de cada una (paradas en orden + Hesperia) con su propio color
 const COLORES_RUTA = ['#1a73e8', '#e8710a', '#9334e6', '#0b8043', '#d93025', '#00838f', '#c2185b', '#5d4037'];
 let rutasEV = [];
-// "Ruta 5 mañana". Las de la tarde se arman cada día y se llaman todas igual, sin número
-const nombreTurno = (r) => r.turno === 'Tarde' ? 'Ruta de tarde' : r.nombre + (r.turno ? ' ' + r.turno.toLowerCase() : '');
-// Donde hay varias para elegir, las de la tarde se distinguen por el chofer
-const nombreConChofer = (r, chofer) => nombreTurno(r) + (r.turno === 'Tarde' ? ' · ' + (chofer || 'sin chofer') : '');
+// "Ruta 5 mañana". Las de tarde y noche se arman cada día y se llaman todas igual, sin número
+const esDiaria = (turno) => turno === 'Tarde' || turno === 'Noche';
+const nombreTurno = (r) => esDiaria(r.turno) ? 'Ruta de ' + r.turno.toLowerCase() : r.nombre + (r.turno ? ' ' + r.turno.toLowerCase() : '');
+// Donde hay varias para elegir, las de tarde y noche se distinguen por el chofer
+const nombreConChofer = (r, chofer) => nombreTurno(r) + (esDiaria(r.turno) ? ' · ' + (chofer || 'sin chofer') : '');
 // Paradas de hoy: si la oficina cargó una lista para hoy, manda esa; si no, la fija (misma regla que _paradas_efectivas)
 const paradasDeHoy = (r) => (r.ruta_paradas_dia?.length ? r.ruta_paradas_dia : r.ruta_paradas || []).slice().sort((a, b) => a.orden - b.orden);
 // Pasajeros que avisaron que hoy no viajan (misma regla que _paradas_que_viajan). Devuelve turno => ids:
@@ -3874,7 +3888,7 @@ function botonesTurnoHtml(activo, accion) {
     `<button type="button" onclick="${accion}('${t}')" aria-pressed="${t === activo}" class="chip-ruta flex-1 sm:flex-none min-h-[44px] sm:min-h-0 text-sm font-semibold px-4 py-1.5 rounded-full border ${t === activo ? 'chip-on' : ''}">${t}</button>`).join('')}</div>`;
 }
 function avisoTurnoHtml(turno, delTurno, sinLista, textoSinLista) {
-  const t = !delTurno.length ? 'No hay rutas de ' + turno.toLowerCase() + '.' : turno === 'Tarde' && delTurno.every(sinLista) ? textoSinLista : '';
+  const t = !delTurno.length ? 'No hay rutas de ' + turno.toLowerCase() + '.' : esDiaria(turno) && delTurno.every(sinLista) ? textoSinLista : '';
   return t ? `<p class="w-full text-sm text-slate-400 mt-2" role="status">${t}</p>` : '';
 }
 // [turno, rutas] solo de los turnos que tienen
@@ -3937,7 +3951,7 @@ function pintarLeyendaEV() {
         class="empresa-ev min-h-[44px] sm:min-h-0 text-xs font-semibold uppercase tracking-wide px-2 py-1 rounded ${empresaSelEV === n ? 'on' : ''}">${esc(n)} <span aria-hidden="true">▸</span></button>
       ${sueltas ? grupos[n].filter(r => delTurno.includes(r)).map(r => chipRutaHtml(`elegirRutaEV(${rutaSelEV === r.id ? 'null' : "'" + esc(r.id) + "'"})`, rutaSelEV === r.id,
         nombreConChofer(r, r.conductores?.nombre), r.color)).join('') : ''}</div>`).join('')
-    + avisoTurnoHtml(turno, delTurno, r => !r.ruta_paradas_dia?.length, 'Las rutas de la tarde se cargan cada día. Todavía no hay lista para hoy.');
+    + avisoTurnoHtml(turno, delTurno, r => !r.ruta_paradas_dia?.length, 'Las rutas de la ' + turno.toLowerCase() + ' se cargan cada día. Todavía no hay lista para hoy.');
 }
 
 function elegirTurnoEV(turno) {
@@ -4436,7 +4450,7 @@ function pintarTurnosC() {
   $('c-leyenda').innerHTML = botonesTurnoHtml(turno, 'elegirTurnoC')
     + (del.length > 1 ? `<div class="w-full flex flex-wrap gap-2" role="group" aria-label="Rutas de ${turno.toLowerCase()}">${del.map(r =>
       chipRutaHtml(`elegirRutaC(${rutaSelC === r.id ? 'null' : "'" + esc(r.id) + "'"})`, rutaSelC === r.id,
-        nombreTurno(r) + (r.chofer ? ' · ' + r.chofer : r.turno === 'Tarde' ? ' · sin chofer' : ''), colorRutaC(r.id))).join('')}</div>` : '')
+        nombreTurno(r) + (r.chofer ? ' · ' + r.chofer : esDiaria(r.turno) ? ' · sin chofer' : ''), colorRutaC(r.id))).join('')}</div>` : '')
     + avisoTurnoHtml(turno, del, r => !(r.paradas || []).length, 'Todavía no hay lista para hoy.');
 }
 function elegirTurnoC(turno) {
@@ -4452,7 +4466,7 @@ function pintarBotonesRutaC() {
       ${color ? `<span style="background:${color}" class="inline-block w-4 h-1.5 rounded"></span>` : ''}${esc(texto)}</button>`;
   };
   $('c-leyenda').innerHTML = rutasC.length
-    ? btn(null, 'Todas las rutas') + rutasC.map(r => btn(r.id, nombreTurno(r) + (r.chofer ? ' · ' + r.chofer : r.turno === 'Tarde' ? ' · sin chofer' : ''), colorRutaC(r.id))).join('')
+    ? btn(null, 'Todas las rutas') + rutasC.map(r => btn(r.id, nombreTurno(r) + (r.chofer ? ' · ' + r.chofer : esDiaria(r.turno) ? ' · sin chofer' : ''), colorRutaC(r.id))).join('')
     : '<span class="text-sm text-slate-400">Tu empresa todavía no tiene rutas fijas.</span>';
 }
 
@@ -4510,8 +4524,11 @@ async function cargarVivoC() {
   if (primeraC) { primeraC = false; encuadrarMapaC(); }
 }
 
-// cliente_en_vivo no trae el turno: las rutas de tarde se llaman solo «Ruta»
-const nombreEnVivoC = (u) => u.ruta === 'Ruta' ? 'Ruta de tarde' : u.ruta;
+// cliente_en_vivo no trae el turno: se toma de la ruta (las de tarde y noche llegan solo como «Ruta»)
+const nombreEnVivoC = (u) => {
+  const r = u.tipo !== 'servicio_extra' && rutasC.find(x => x.id === u.ruta_id);
+  return r ? nombreTurno(r) : u.ruta;
+};
 function pintarVivoC() {
   const filas = filasVivoC;
   const vistos = new Set();
@@ -6241,8 +6258,8 @@ function enlaceLlegar(lat, lng) {
 // Parada final de las rutas: el Hesperia (Hotel Hesperia, Av. Salvador Feo La Cruz, Mañongo)
 const HESPERIA = { lat: 10.2340062, lng: -68.0056014, nombre: 'Hesperia (parada final)' };
 const esHesperia = (destino) => !destino || /hesperia/i.test(destino);
-// Las rutas de la tarde son de regreso: salen de Hesperia y terminan en la casa del último pasajero
-const saleDeHesperia = (turno) => turno === 'Tarde';
+// Las rutas de tarde y noche son de regreso: salen de Hesperia y terminan en la casa del último pasajero
+const saleDeHesperia = (turno) => esDiaria(turno);
 const HESPERIA_SALIDA = { lat: HESPERIA.lat, lng: HESPERIA.lng, nombre: 'Hesperia (salida)' };
 
 function enlaceRutaCompleta(paradas, destino, turno) {
@@ -6344,7 +6361,7 @@ function compartirRutasEmpresa() {
   enviarRutaWA(textoRutasWA(adminEmp.empresas.find(e => e.id === empSel)?.nombre, adminEmp.fecha, rutas.map(datosRutaHoy)));
 }
 
-// Rutas de la tarde: lo que está GUARDADO para hoy
+// Tarde y noche: lo que está GUARDADO para hoy
 function compartirRutaTarde(alChofer) {
   const r = rt.rutas.find(x => x.id === rt.id);
   if (!r || rt.cambios || rt.cargando || rt.guardando || !rtSigueSiendoHoy()) return;
@@ -6419,7 +6436,7 @@ function avisoSinUbicacionHtml(motivo) {
 // Los mensajes de la base se muestran tal cual; los de red se traducen
 const textoErrorInicio = (m) => /fetch|network|load failed/i.test(m || '') ? 'No se pudo iniciar. Revisa tu conexión y prueba de nuevo.' : (m || 'No se pudo iniciar.');
 const cajaAvisoHtml = (dentro) => `<div role="alert" data-aviso-inicio class="w-full rounded-lg border px-3 py-2 text-sm space-y-2 ${WARN}" style="scroll-margin:6rem 0 7rem">${dentro}</div>`;
-// Si está lejos: cómo llegar a donde empieza la ruta (la primera parada que viaja; en la tarde, Hesperia)
+// Si está lejos: cómo llegar a donde empieza la ruta (la primera parada que viaja; en tarde y noche, Hesperia)
 function enlaceInicioHtml(rutaId, mensaje) {
   if (!/^Estás a /.test(mensaje || '')) return '';
   const g = rutasChofer.find(x => x[0].ruta_id === rutaId);
@@ -6647,7 +6664,7 @@ function elegirRutaChofer(id, primera) {
         <a href="${enlaceLlegar(HESPERIA.lat, HESPERIA.lng)}" target="_blank" rel="noopener" class="inline-flex items-center shrink-0 min-h-[44px] sm:min-h-0 text-sm sm:text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition whitespace-nowrap">Cómo llegar</a>
       </li>` : '');
   pintarEstadoRutaChofer();
-  // mapa: los puntos de la ruta elegida (la de la tarde sale de Hesperia)
+  // mapa: los puntos de la ruta elegida (las de tarde y noche salen de Hesperia)
   const pts = viajan.filter(p => p.lat != null && p.lng != null).map(p => ({ lat: p.lat, lng: p.lng, nombre: p.pasajero }));
   if (saleDeHesperia(r.turno)) pts.unshift(HESPERIA_SALIDA);
   else if (esHesperia(r.destino)) pts.push({ lat: HESPERIA.lat, lng: HESPERIA.lng, nombre: HESPERIA.nombre });
@@ -7423,7 +7440,7 @@ async function cargarRutaSiguiente() {
   const dia = (fecha) => new Date(fecha + 'T12:00:00Z').toLocaleDateString('es-VE', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' });
   const fecha = rutas[0][0].fecha;
   const ausentes = data.filter(x => x.ausente).length;
-  const cambiada = r => r.cambio_lista && r.turno !== 'Tarde';   // la tarde siempre es una lista del día
+  const cambiada = r => r.cambio_lista && !esDiaria(r.turno);   // tarde y noche siempre son listas del día
   const cambios = rutas.filter(g => cambiada(g[0])).length;
   $('sig-resumen').innerHTML = `<span>Próximo servicio: ${esc(dia(fecha))}</span><span class="flex gap-2">${
     cambios ? '<span class="text-xs font-normal px-2 py-0.5 rounded-full border ' + WARN + '">Lista cambiada</span>' : ''}${
