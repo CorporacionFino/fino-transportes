@@ -4056,8 +4056,13 @@ function encuadrarEnVivo() {
 /* ---------- Planificación por semana: el mismo componente para la empresa y para el administrador ---------- */
 const PLAN_DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 const PLAN_ADELANTE = 8, PLAN_ATRAS = 4, PLAN_HORA_ENTRADA = '22:50';
-const plan = { token: 0, tokenEmp: 0, clave: 0 };
+const plan = { token: 0, tokenEmp: 0, clave: 0, tarifaGen: 0, tarifaPedido: 0 };
+function planSinTarifas() {   // son de una empresa y una sesión: lo que llegue tarde de otra se descarta
+  plan.tarifaGen++;
+  Object.assign(plan, { tarifas: null, tarifasFalla: '', tarifaEdit: {}, tarifaMsg: {}, tarifaOcupada: {} });
+}
 function planVaciar() {
+  planSinTarifas(); plan.tarifasAbierto = false;
   Object.assign(plan, { contenedor: null, esAdmin: false, empresa: null, empresas: [], lunes: null, datos: null, viajes: [], originales: new Map(), vistos: [],
     choferes: null, cargando: false, guardando: false, copiando: false, falla: '', msg: '', msgBien: true, msgEn: '', error: null });
 }
@@ -4090,6 +4095,7 @@ const planYaPaso = (fecha, horaViaje) => fecha < hoy() || (fecha === hoy() && mi
 
 function planAbrir(contenedor, esAdmin, empresa) {
   if (plan.contenedor === contenedor && plan.empresa === empresa && (plan.guardando || planCambios())) return planPintar();   // no se pierde lo escrito
+  if (plan.empresa !== empresa) planSinTarifas();
   Object.assign(plan, { contenedor, esAdmin, empresa, lunes: planSemanaInicial(), msg: '' });
   return planCargar();
 }
@@ -4112,6 +4118,7 @@ async function planAdminAbrir() {
 }
 function planEmpresa(id) {
   if (id === plan.empresa || plan.guardando || !planSeguir()) return;
+  planSinTarifas();
   Object.assign(plan, { empresa: id, lunes: planSemanaInicial(), msg: '' });
   return planCargar();
 }
@@ -4128,6 +4135,7 @@ async function planCargar(releer) {
   const token = ++plan.token;
   Object.assign(plan, { cargando: true, copiando: false, falla: '', error: null }, releer ? {} : PLAN_NADA());
   planPintar();
+  if (plan.esAdmin) planCargarTarifas();   // sin await: si fallan, la semana se ve igual
   let r, choferes = null;
   try { [r, choferes] = await Promise.all([db.rpc('plan_semana', planArgs(plan.lunes)), plan.esAdmin ? choferesExtra() : null]); }
   catch (e) { r = { error: e }; }
@@ -4262,6 +4270,75 @@ function planAsignarSemana() {
   return planRpcChofer('admin_asignar_semana', { p_empresa: plan.empresa, p_lunes: plan.lunes, p_conductor: conductor }, (n) => 'Viajes asignados: ' + (Number(n) || 0) + '.', 'arriba');
 }
 
+/* ----- tarifas por trabajador (solo el administrador): no forman parte de la semana ----- */
+async function planCargarTarifas() {
+  if (!plan.esAdmin) return;
+  const token = plan.token, gen = plan.tarifaGen, pedido = ++plan.tarifaPedido;
+  if (plan.tarifasFalla) { plan.tarifasFalla = ''; planPintar(); }   // al reintentar se ve «Cargando…»
+  let r;
+  try { r = await db.rpc('admin_tarifas_trabajadores', { p_empresa: plan.empresa }); }
+  catch (e) { r = { error: e }; }
+  if (token !== plan.token || gen !== plan.tarifaGen || pedido !== plan.tarifaPedido) return;
+  plan.tarifas = r.error ? null : r.data || [];
+  plan.tarifasFalla = r.error ? r.error.message || 'revisa tu conexión' : '';
+  planPintar();
+}
+const planSinTarifa = (x) => x.cobro_empresa_usd == null || x.pago_chofer_usd == null;
+const planTexto = (n) => n == null ? '' : String(Number(n)).replace('.', ',');
+const planValores = (x) => plan.tarifaEdit[x.pasajero_id] || { cobro: planTexto(x.cobro_empresa_usd), pago: planTexto(x.pago_chofer_usd) };
+// null = vacío; NaN = no es un monto de 0 en adelante
+const planMonto = (s) => { const t = String(s).trim().replace(',', '.'); return !t ? null : /^(\d+(\.\d{0,2})?|\.\d{1,2})$/.test(t) ? Number(t) : NaN; };
+function planEscribirTarifa(id, campo, valor) {
+  const x = plan.tarifas?.find(t => t.pasajero_id === id);
+  if (x) { plan.tarifaEdit[id] = { ...planValores(x), [campo]: valor }; delete plan.tarifaMsg[id]; }
+}
+async function planGuardarTarifa(id) {
+  const x = plan.tarifas?.find(t => t.pasajero_id === id);
+  if (!plan.esAdmin || !x || plan.tarifaOcupada[id]) return;
+  const escrito = planValores(x), cobro = planMonto(escrito.cobro), pago = planMonto(escrito.pago);
+  const decir = (texto, bien) => { plan.tarifaMsg[id] = { texto, bien }; planPintar(); };
+  if (Number.isNaN(cobro) || Number.isNaN(pago)) return decir('Escribe montos de 0 en adelante, como 7 o 7,50.', false);
+  if ((cobro === null) !== (pago === null)) return decir('Pon los dos montos, o deja los dos vacíos.', false);
+  if (cobro === null) {
+    if (x.cobro_empresa_usd == null && x.pago_chofer_usd == null) return decir('Pon los dos montos.', false);
+    if (!confirm('¿Quitar la tarifa de ' + x.nombre + '?')) return;
+  }
+  const gen = plan.tarifaGen;
+  plan.tarifaOcupada[id] = true; delete plan.tarifaMsg[id]; planPintar();
+  let r;
+  try { r = await db.rpc('admin_tarifa_trabajador', { p_pasajero: id, p_cobro: cobro, p_pago: pago }); }
+  catch (e) { r = { error: e }; }
+  if (gen !== plan.tarifaGen) return;   // cambió la empresa o la sesión
+  delete plan.tarifaOcupada[id];
+  if (r.error) return decir('No se pudo guardar: ' + (r.error.message || 'revisa tu conexión'), false);
+  const fila = plan.tarifas?.find(t => t.pasajero_id === id);
+  if (fila) Object.assign(fila, { cobro_empresa_usd: cobro, pago_chofer_usd: pago });
+  if (plan.tarifaEdit[id] === escrito) delete plan.tarifaEdit[id];
+  decir(typeof r.data === 'string' && r.data || (cobro === null ? 'Tarifa quitada.' : 'Tarifa guardada.'), true);
+  return planCargarTarifas();
+}
+function planTarifasHtml() {
+  const filas = plan.tarifas, faltan = (filas || []).filter(planSinTarifa).length;
+  const campo = (x, c, texto, valor) => `<label class="flex flex-col justify-end min-w-0 text-xs text-slate-400">${texto}<input type="text" inputmode="decimal" autocomplete="off" data-k="tarifa-${c}-${esc(x.pasajero_id)}" data-p="${esc(x.pasajero_id)}" value="${esc(valor)}" oninput="planEscribirTarifa(this.dataset.p, '${c}', this.value)" class="${PLAN_CAMPO} block mt-1 w-full min-w-0"></label>`;
+  const dentro = plan.tarifasFalla ? `<p class="text-sm text-rose-400" role="alert">No se pudieron cargar las tarifas: ${esc(plan.tarifasFalla)}</p>${planBoton('tarifas-otra', 'planCargarTarifas()', 'Reintentar')}`
+    : !filas ? '<p class="text-sm text-slate-400" role="status">Cargando…</p>'
+    : !filas.length ? '<p class="text-sm text-slate-400">No hay trabajadores activos.</p>'
+    : filas.map(x => {
+      const v = planValores(x), m = plan.tarifaMsg[x.pasajero_id];
+      return `<div class="border-t border-slate-800 pt-2 space-y-2">
+        <p class="text-sm text-slate-100 break-words">${esc(x.nombre)}</p>
+        <div class="grid grid-cols-2 gap-2 sm:max-w-md">${campo(x, 'cobro', 'Cobro a la empresa ($)', v.cobro)}${campo(x, 'pago', 'Pago al chofer ($)', v.pago)}</div>
+        ${planBoton('tarifa-' + esc(x.pasajero_id), 'planGuardarTarifa(this.dataset.p)', 'Guardar', 'w-full sm:w-auto bg-blue-600 hover:bg-blue-500', `data-p="${esc(x.pasajero_id)}" aria-label="Guardar la tarifa de ${esc(x.nombre)}" ${plan.tarifaOcupada[x.pasajero_id] ? 'aria-disabled="true"' : ''}`)}
+        ${m ? `<p role="${m.bien ? 'status' : 'alert'}" class="text-sm ${m.bien ? 'text-emerald-300' : 'text-rose-300'}">${esc(m.texto)}</p>` : ''}
+      </div>`; }).join('');
+  return `<details class="rounded-lg border border-slate-800" ${plan.tarifasAbierto ? 'open' : ''} ontoggle="plan.tarifasAbierto=this.open">
+    <summary data-k="tarifas" class="cursor-pointer px-3 py-2 text-sm text-white">Tarifas por trabajador${faltan ? ` <span class="text-xs px-2 py-0.5 rounded-full border ${WARN}">${faltan} sin tarifa</span>` : ''}</summary>
+    <div class="p-3 pt-1 space-y-3">
+      <p class="text-xs text-slate-400">Cada viaje suma la tarifa de los que van, sea entrada o salida. Si a alguno le falta, el viaje queda sin precio y lo pones tú.</p>
+      ${dentro}
+    </div></details>`;
+}
+
 /* ----- pantalla ----- */
 const PLAN_CAMPO = 'min-h-[44px] sm:min-h-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white';
 const planChip = (k, on, accion, texto, extra = '') => `<button type="button" data-k="${esc(k)}" ${extra} onclick="${accion}" aria-pressed="${on}" class="chip-ruta min-h-[44px] sm:min-h-0 text-sm px-4 py-1 rounded-full border ${on ? 'chip-on' : ''}">${esc(texto)}</button>`;
@@ -4315,6 +4392,7 @@ function planPintar() {
   if (!plan.contenedor) return;
   const caja = $(plan.contenedor);
   const foco = caja.contains?.(document.activeElement) ? document.activeElement.dataset?.k : null;
+  const cursor = foco ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
   const base = planLunesDe(hoy()), quieto = plan.guardando || plan.cargando ? 'disabled' : '';
   const flecha = (n, signo, nombre, tope) => `<button type="button" data-k="semana${n}" onclick="planIr(${n})" aria-label="${nombre}" ${tope || plan.guardando ? 'disabled' : ''} class="w-11 h-11 shrink-0 text-xl rounded-lg bg-slate-700 hover:bg-slate-600 disabled:opacity-40 text-white">${signo}</button>`;
   const empresas = plan.esAdmin && plan.empresas.length > 1
@@ -4342,7 +4420,7 @@ function planPintar() {
         </div>
         <p id="plan-asigna-nota" class="text-xs text-slate-400">${sucio ? 'Guarda primero.' : sinChofer ? 'Sin chofer: ' + sinChofer + '.' : 'No falta chofer en ningún viaje guardado.'}</p></div>` : '';
     cuerpo = aviso + (planPasada() ? '' : planBoton('copiar', 'planCopiar()', plan.copiando ? 'Copiando…' : 'Copiar la semana anterior', undefined, plan.copiando || sinGente ? 'disabled' : ''))
-      + asignar + planMsgEn('arriba') + [0, 1, 2, 3, 4, 5, 6].map(i => planDiaHtml(planSumar(plan.lunes, i), i)).join('')
+      + asignar + (plan.esAdmin ? planTarifasHtml() : '') + planMsgEn('arriba') + [0, 1, 2, 3, 4, 5, 6].map(i => planDiaHtml(planSumar(plan.lunes, i), i)).join('')
       + `<div class="border-t border-slate-800 pt-3 space-y-2">${planMsgEn('')}
           <p id="plan-resumen" class="text-sm text-slate-100">${planResumen()}</p>
           ${plan.error ? `<p class="text-sm text-amber-300">Revisa el viaje marcado: ${esc(plan.error.texto)}</p>` : ''}
@@ -4350,7 +4428,11 @@ function planPintar() {
         </div>`;
   }
   caja.innerHTML = cabeza + `<fieldset class="border-0 p-0 m-0 min-w-0 space-y-3" ${quieto}>${cuerpo}</fieldset>`;
-  if (foco) caja.querySelector?.('[data-k="' + String(foco).replace(/["\\]/g, '') + '"]')?.focus({ preventScroll: true });
+  if (foco) {
+    const el = caja.querySelector?.('[data-k="' + String(foco).replace(/["\\]/g, '') + '"]');
+    el?.focus({ preventScroll: true });
+    if (cursor[0] != null) el?.setSelectionRange?.(...cursor);   // sin esto, al repintar se seguiría escribiendo al principio
+  }
   if (!plan.esAdmin && plan.datos) chatInsignias(plan.viajes.filter(v => v.id && v.chofer && !v.finalizado_en).map(v => v.id));
 }
 // Al escribir la hora solo cambian la barra y los controles del chofer
