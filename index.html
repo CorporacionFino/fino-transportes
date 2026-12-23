@@ -894,7 +894,7 @@
                 <div><label for="fe-mes" class="text-xs text-slate-400">Mes</label><input id="fe-mes" type="month" onchange="fijarPeriodoE()" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" /></div>
                 <div><label for="fe-q" class="text-xs text-slate-400">Período</label>
                   <select id="fe-q" onchange="fijarPeriodoE()" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm">
-                    <option value="1">1ra quincena (del 1 al 15)</option><option value="2">2da quincena (del 16 al fin de mes)</option><option value="m">Mes completo</option></select></div>
+                    <option value="1">Del 11 al 25</option><option value="2">Del 26 al 10 del mes siguiente</option><option value="m">Mes completo</option></select></div>
                 <div><label for="fe-desde" class="text-xs text-slate-400">Desde</label><input id="fe-desde" type="date" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" /></div>
                 <div><label for="fe-hasta" class="text-xs text-slate-400">Hasta</label><input id="fe-hasta" type="date" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" /></div>
                 <div class="sm:col-span-2"><label for="fe-num" class="text-xs text-slate-400">N.º de factura (opcional)</label><input id="fe-num" type="text" maxlength="30" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" /></div>
@@ -918,7 +918,7 @@
               <div><label for="fc-mes" class="text-xs text-slate-400">Mes</label><input id="fc-mes" type="month" onchange="fijarQuincena()" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" /></div>
               <div><label for="fc-q" class="text-xs text-slate-400">Quincena</label>
                 <select id="fc-q" onchange="fijarQuincena()" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm">
-                  <option value="1">1ra (del 1 al 15)</option><option value="2">2da (del 16 al fin de mes)</option></select></div>
+                  <option value="1">Del 11 al 25</option><option value="2">Del 26 al 10 del mes siguiente</option></select></div>
               <div><label for="fc-desde" class="text-xs text-slate-400">Desde</label><input id="fc-desde" type="date" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" /></div>
               <div><label for="fc-hasta" class="text-xs text-slate-400">Hasta</label><input id="fc-hasta" type="date" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" /></div>
             </div>
@@ -2179,13 +2179,16 @@ function partesPago(p) {
 const cubre = (d, dia) => d.desde <= dia && d.hasta >= dia;
 const masNuevo = (a, b) => String(b.desde).localeCompare(String(a.desde)) || String(b.hasta).localeCompare(String(a.hasta));
 const masLargo = (a, b) => (Date.parse(b.hasta) - Date.parse(b.desde)) - (Date.parse(a.hasta) - Date.parse(a.desde)) || masNuevo(a, b);
+// Los cortes: del 11 al 25 y del 26 al 10 del mes siguiente. La base usa los mismos (_quincena_corte)
+function quincenaCorte(dia) {
+  const [a, m, d] = dia.split('-').map(Number);
+  const f = (mes, n) => new Date(Date.UTC(a, m - 1 + mes, n)).toISOString().slice(0, 10);
+  return d <= 10 ? { desde: f(-1, 26), hasta: f(0, 10) } : d <= 25 ? { desde: f(0, 11), hasta: f(0, 25) } : { desde: f(0, 26), hasta: f(1, 10) };
+}
 // El rango lo pone el pago a chofer cargado a mano que cubre hoy; si no hay, la factura de empresa vigente más larga; si no, la quincena de siempre
 function rangoCuenta(dia, facturas, pagos) {
   const doc = (pagos || []).filter(d => cubre(d, dia)).sort(masNuevo)[0] || (facturas || []).filter(d => cubre(d, dia)).sort(masLargo)[0];
-  if (doc) return { desde: doc.desde, hasta: doc.hasta };
-  const [a, m, d] = dia.split('-').map(Number);
-  const f = (mes, n) => new Date(Date.UTC(a, m - 1 + mes, n)).toISOString().slice(0, 10);
-  return d <= 15 ? { desde: f(0, 1), hasta: f(0, 15) } : { desde: f(0, 16), hasta: f(1, 0) };
+  return doc ? { desde: doc.desde, hasta: doc.hasta } : quincenaCorte(dia);
 }
 // Los documentos que mandan hoy, por empresa o por chofer (si se cruzan dos, el de período más nuevo)
 function docsVigentes(docs, clave, dia) {
@@ -5153,13 +5156,12 @@ async function verDiasNoTrabajados() {
   $('dn-admin').scrollIntoView({ block: 'start' }); $('dn-admin-titulo').focus({ preventScroll: true });
 }
 
-// Quincena en curso (1–15 y 16–fin de mes), igual que en el panel del administrador.
+// Quincena en curso del cliente: 1–15 y 16–fin de mes.
 // Con la opción 'corte_11_25' va del 11 al 25 y del 26 al 10 del mes siguiente.
 function quincenaC(dia = hoy()) {
   const [a, m, d] = dia.split('-');
   if (tieneOpcionC('corte_11_25')) {
-    const f = (mes, n) => new Date(Date.UTC(Number(a), Number(m) - 1 + mes, n)).toISOString().slice(0, 10);
-    return Number(d) <= 10 ? { desde: f(-1, 26), hasta: f(0, 10) } : Number(d) <= 25 ? { desde: f(0, 11), hasta: f(0, 25) } : { desde: f(0, 26), hasta: f(1, 10) };
+    return quincenaCorte(dia);
   }
   const fin = new Date(Date.UTC(Number(a), Number(m), 0)).toISOString().slice(8, 10);
   return Number(d) <= 15 ? { desde: `${a}-${m}-01`, hasta: `${a}-${m}-15` } : { desde: `${a}-${m}-16`, hasta: `${a}-${m}-${fin}` };
@@ -6273,28 +6275,26 @@ async function prepararFactura() {
   $('fc-chofer').innerHTML = facturaConductores.map(c => `<option value="${esc(c.id)}">${esc(c.nombre)}</option>`).join('');
   if (previo) $('fc-chofer').value = previo;
   if (!$('fc-mes').value) {                         // por defecto: la quincena en curso
-    $('fc-mes').value = hoy().slice(0, 7);
-    $('fc-q').value = Number(hoy().slice(8, 10)) <= 15 ? '1' : '2';
+    const q = quincenaCorte(hoy());
+    $('fc-mes').value = q.desde.slice(0, 7); $('fc-q').value = q.desde.endsWith('-11') ? '1' : '2';
   }
   fijarQuincena();
 }
 
-// Las facturas son quincenales: 1ra = del 1 al 15, 2da = del 16 al último día del mes
+// Las facturas son quincenales; el mes es el del día en que empieza
 function fijarQuincena() {
   const mes = $('fc-mes').value;
   if (!mes) return;
-  const [a, m] = mes.split('-').map(Number);
-  const ultimo = new Date(a, m, 0).getDate();
-  const primera = $('fc-q').value === '1';
-  $('fc-desde').value = `${mes}-${primera ? '01' : '16'}`;
-  $('fc-hasta').value = `${mes}-${primera ? '15' : String(ultimo).padStart(2, '0')}`;
+  const q = quincenaCorte(mes + ($('fc-q').value === '1' ? '-11' : '-26'));
+  $('fc-desde').value = q.desde; $('fc-hasta').value = q.hasta;
 }
 
 // La base es mensual: una quincena cobra la mitad; otro rango se prorratea por días sobre 30
 function baseDelPeriodo(baseMensual, desde, hasta) {
   const [a, m] = desde.split('-').map(Number);
   const ultimo = new Date(a, m, 0).getDate();
-  const esQuincena = desde.slice(0, 7) === hasta.slice(0, 7) &&
+  const corte = quincenaCorte(desde);
+  const esQuincena = (corte.desde === desde && corte.hasta === hasta) || desde.slice(0, 7) === hasta.slice(0, 7) &&
     ((desde.endsWith('-01') && hasta.endsWith('-15')) || (desde.endsWith('-16') && Number(hasta.slice(8)) === ultimo));
   if (esQuincena) return { monto: baseMensual / 2, nota: 'quincena = la mitad de la base mensual' };
   const dias = Math.round((new Date(hasta) - new Date(desde)) / 86400000) + 1;
@@ -6420,8 +6420,8 @@ async function prepararFacturaE() {
   $('fe-empresa').innerHTML = facturaEmpresas.map(e => `<option value="${esc(e.id)}">${esc(e.nombre)}</option>`).join('');
   if (facturaEmpresas.some(e => e.id === previo)) $('fe-empresa').value = previo;
   if (!$('fe-mes').value) {                       // por defecto: la quincena en curso
-    $('fe-mes').value = hoy().slice(0, 7);
-    $('fe-q').value = Number(hoy().slice(8, 10)) <= 15 ? '1' : '2';
+    const q = quincenaCorte(hoy());
+    $('fe-mes').value = q.desde.slice(0, 7); $('fe-q').value = q.desde.endsWith('-11') ? '1' : '2';
     fijarPeriodoE();
   }
 }
@@ -6429,8 +6429,8 @@ const ultimoDia = (mes) => { const [a, m] = mes.split('-').map(Number); return S
 function fijarPeriodoE() {
   const mes = $('fe-mes').value, q = $('fe-q').value;
   if (!mes) return;
-  $('fe-desde').value = mes + (q === '2' ? '-16' : '-01');
-  $('fe-hasta').value = mes + '-' + (q === '1' ? '15' : ultimoDia(mes));
+  const r = q === 'm' ? { desde: mes + '-01', hasta: mes + '-' + ultimoDia(mes) } : quincenaCorte(mes + (q === '1' ? '-11' : '-26'));
+  $('fe-desde').value = r.desde; $('fe-hasta').value = r.hasta;
 }
 function basePeriodoE(mensual, desde, hasta) {
   const mes = desde.slice(0, 7);
@@ -6527,10 +6527,7 @@ function fzMonto(texto) {
 // El período que sigue al anterior; sin anterior, la quincena en curso
 function fzPeriodo(hastaAnterior, dia = hoy(), desdeAnterior = '') {
   const iso = (a, m, d) => new Date(Date.UTC(a, m - 1, d)).toISOString().slice(0, 10);
-  if (!hastaAnterior) {
-    const [a, m, d] = dia.split('-').map(Number);
-    return d <= 15 ? { desde: iso(a, m, 1), hasta: iso(a, m, 15) } : { desde: iso(a, m, 16), hasta: iso(a, m + 1, 0) };
-  }
+  if (!hastaAnterior) return quincenaCorte(dia);
   const [a0, m0, d0] = hastaAnterior.split('-').map(Number);
   if (desdeAnterior && (Date.parse(hastaAnterior) - Date.parse(desdeAnterior)) / 86400000 < 7) {
     const lunes = d0 + ((8 - new Date(Date.UTC(a0, m0 - 1, d0)).getUTCDay()) % 7 || 7);
