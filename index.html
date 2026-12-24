@@ -2396,7 +2396,7 @@ async function cargarPorResolver() {
     db.from('externo_personas').select('codigo', { count: 'exact', head: true }).is('pasajero_id', null),
     ultimaCopia(),
     db.from('errores_panel').select('id', { count: 'exact', head: true }).is('visto_en', null),
-    db.rpc('admin_dispositivos_avisos'),
+    leerAvisos(),
     db.from('solicitudes').select('id', { count: 'exact', head: true }).not('sentido', 'is', null).is('aceptada_chofer', null).eq('estado', 'Aprobada').gte('fecha', hoy()).lte('fecha', planSumar(hoy(), 7)),
     db.rpc('viajes_por_sumar'),
     db.from('pagos_empresa').select('id, factura_id, empresa_id, creado_en').eq('estado', 'Por revisar').order('creado_en'),
@@ -2504,6 +2504,14 @@ async function cargarRutasHoyAdmin() {
 /* ---------- Inicio: «Listos para…», revisión de la próxima jornada ---------- */
 const sinChofer = (s) => s.pasajeros > 0 && !s.chofer && !s.externo;
 const sinAvisos = (c) => !Number(c.dispositivos);
+// Quién recibe avisos en su teléfono: se guarda la última lectura. Si no se sabe, no se afirma nada
+let avisosDe = null;
+async function leerAvisos() {
+  const r = await db.rpc('admin_dispositivos_avisos');
+  if (!r.error) avisosDe = r.data;
+  return r;
+}
+const empresaSinAvisos = (nombre) => !!avisosDe?.length && avisosDe.filter(p => p.rol === 'cliente' && p.empresa === nombre).every(sinAvisos);
 // '2027-01-04' → «lunes 4», en UTC para que no se corra un día
 const diaJornada = (f) => { const d = new Date(f + 'T12:00:00Z'); return d.toLocaleDateString('es-VE', { weekday: 'long', timeZone: 'UTC' }) + ' ' + d.getUTCDate(); };
 const faltasJornada = () => [pj.data.servicios.filter(sinChofer).length, pj.data.choferes.filter(sinAvisos).length];
@@ -2556,12 +2564,12 @@ function detalleJornada() {
     <ul>${choferes.map(filaChofer).join('')}</ul>
     ${nC ? '<p class="text-xs text-slate-400">Se abre WhatsApp con el mensaje escrito. Tú lo revisas y lo envías.</p>' : ''}`;
 }
-function textoPasosAvisos(nombre) {
-  const primero = limpioWA(nombre).split(' ')[0];
+function textoPasosAvisos(nombre, empresa) {
+  const primero = empresa ? limpioWA(nombre) : limpioWA(nombre).split(' ')[0];
   return [
     'Hola' + (primero ? ', ' + primero : '') + '.',
     '',
-    'Activa los avisos de Fino Transportes en tu teléfono. Así te llega un recordatorio 15 minutos antes de tu ruta y un aviso cuando te asignen un servicio.',
+    'Activa los avisos de Fino Transportes en tu teléfono. ' + (empresa ? 'Así te enteras cuando tu transporte sale, cuando llega y cuando tu factura está lista.' : 'Así te llega un recordatorio 15 minutos antes de tu ruta y un aviso cuando te asignen un servicio.'),
     '',
     '1. Abre https://corporacionfino.github.io/fino-transportes/ en Chrome (Android). En iPhone ábrelo en Safari, toca Compartir, luego «Agregar a pantalla de inicio» y abre el panel desde ese icono.',
     '2. Escribe tu correo y tu contraseña y toca «Entrar».',
@@ -2574,6 +2582,11 @@ function textoPasosAvisos(nombre) {
 function enviarPasosAvisos(id) {
   const c = pj.data?.choferes.find(x => String(x.id) === id);
   if (c) enviarRutaWA(textoPasosAvisos(c.nombre), c.telefono);
+}
+// Desde Seguridad no se sabe el teléfono: WhatsApp deja elegir el contacto
+function enviarPasosA(usuario) {
+  const p = avisosDe?.find(x => x.usuario === usuario);
+  if (p) enviarRutaWA(p.rol === 'cliente' ? textoPasosAvisos(p.empresa || p.nombre, true) : textoPasosAvisos(p.nombre));
 }
 
 /* ---------- Inicio: puntualidad de las rutas (solo admin) ---------- */
@@ -4513,12 +4526,13 @@ async function cargarSeguridad() {
 
 const ROL_TEXTO = { admin: 'Administrador', conductor: 'Chofer', cliente: 'Cliente' };
 async function pintarDispositivos() {
-  const { data, error } = await db.rpc('admin_dispositivos_avisos');
+  const { data, error } = await leerAvisos();
   $('disp-lista').innerHTML = error ? '<li class="py-3 text-rose-400">No se pudo cargar quién recibe avisos. Recarga la página.</li>'
     : !(data || []).length ? '<li class="py-3 text-slate-400">No hay usuarios.</li>'
     : data.map(p => { const n = Number(p.dispositivos || 0); return `<li class="py-2 flex flex-wrap items-center justify-between gap-2">
       <div class="min-w-0 break-words"><p class="text-slate-100">${esc(p.nombre || 'Sin nombre')}</p><p class="text-xs text-slate-400">${esc([ROL_TEXTO[p.rol] || p.rol, p.empresa].filter(Boolean).join(' · '))}</p></div>
-      <span class="text-xs px-2 py-0.5 rounded-full border ${n ? OK : WARN}">${n ? 'Activos en ' + n + (n === 1 ? ' dispositivo' : ' dispositivos') : 'Sin activar'}</span></li>`; }).join('');
+      <span class="text-xs px-2 py-0.5 rounded-full border ${n ? OK : WARN}">${n ? 'Activos en ' + n + (n === 1 ? ' dispositivo' : ' dispositivos') : 'Sin activar'}</span>
+      ${n || p.rol === 'admin' ? '' : `<div class="w-full"><button type="button" data-id="${esc(p.usuario)}" onclick="enviarPasosA(this.dataset.id)" class="min-h-[44px] text-sm px-4 py-2 rounded-lg text-white bg-slate-700 hover:bg-slate-600">Enviarle los pasos</button></div>`}</li>`; }).join('');
 }
 // Desde «Falta hacer»: activar en este equipo, o decir cómo si no se puede con un toque
 async function activarAvisosAdmin() {
@@ -7095,6 +7109,10 @@ async function otraGuardar(key) {
   await enviarDeFuera(key, nombre, pago);
 }
 
+function textoLeLlega(perfil) {
+  const p = perfil && avisosDe?.find(x => x.usuario === perfil);
+  return !p ? 'Ya le sale en su panel; si no tiene los avisos activados, escríbele.' : sinAvisos(p) ? 'No tiene los avisos activos: escríbele para que se entere.' : 'Le llega el aviso a su teléfono.';
+}
 async function asignarExtra(key) {
   const d = datosAsignar[key], sel = $('chof-' + key);
   if (!d || asignandoExtra || sel.value === d.antes || sel.value === 'otra') return;
@@ -7103,7 +7121,7 @@ async function asignarExtra(key) {
   if (d.nombreAntes && !confirm(id ? '¿Cambiar a ' + d.nombreAntes + ' por ' + nuevo + '?'
     : '¿Quitar a ' + d.nombreAntes + '? El servicio quedará libre para que otro chofer lo acepte.')) return;
   await enviarExtra(key, 'admin_asignar_extra', { p_id: d.id, p_conductor: id || null },
-    () => id ? 'Asignado a ' + nuevo + '. Ya le sale en su panel; si no tiene los avisos activados, escríbele.' : 'Quedó libre: ' + d.nombreAntes + ' ya no lo tiene asignado.');
+    () => id ? 'Asignado a ' + nuevo + '. ' + textoLeLlega(d.lista.find(c => c.id === id)?.perfil_id) : 'Quedó libre: ' + d.nombreAntes + ' ya no lo tiene asignado.');
 }
 
 // Una solicitud con sus botones de respuesta (si sigue pendiente)
@@ -7703,9 +7721,11 @@ const fz = { turno: 0, turnoDetalle: 0, ocupado: false, ...FZ_NADA() };
 const fzActual = () => fz.lista?.find(f => f.id === fz.abierta) || null;
 const fzEmpresa = (id) => fz.empresas.find(e => e.id === id);
 const fzNombre = (id) => fzEmpresa(id)?.nombre || 'Empresa';
+const fzSinAvisos = (f) => empresaSinAvisos(fzEmpresa(f.empresa_id)?.nombre);
 const fzAMedias = () => !!(fz.nueva || fz.datos || fz.editando || (fz.abierta && (fz.form.descripcion || fz.form.monto)));
 const fzBoton = (clase, accion, texto) => `<button type="button" class="${clase}" onclick="${accion}" ${fz.ocupado ? 'disabled' : ''}>${texto}</button>`;
 function fzLimpiar() {
+  avisosDe = null;
   fz.turno++; fz.turnoDetalle++; fz.ocupado = false; Object.assign(fz, FZ_NADA());
   $('fz-cuerpo').innerHTML = ''; $('factura-doc-g').innerHTML = '';
 }
@@ -7719,6 +7739,7 @@ async function fzCargar() {
       db.from('facturas_empresas').select(FZ_COLUMNAS).order('desde', { ascending: false }),
       db.from('facturas_empresas_real').select(FZ_REAL),
       fzLeerPagos(turno),
+      leerAvisos().catch(() => {}),   // si falla, no se dice nada de los avisos
     ]);
   } catch (e) { fa = { error: e }; }
   if (turno !== fz.turno) return;
@@ -8026,7 +8047,7 @@ async function fzCerrar(si) {
   if (!f || f.pagada || fz.ocupado) return;
   if (si && !(Number(f.monto_usd) > 0)) return fzAvisar('Para cerrarla, primero agrega los viajes o la base.');
   if (si && (fz.form.descripcion || fz.form.monto || fz.datos)) return fzAvisar('Guarda o cancela lo que estás escribiendo antes de cerrar.');
-  if (!confirm(si ? '¿Cerrar la factura de ' + fzNombre(f.empresa_id) + ' ' + fzPeriodoTxt(f) + ' por ' + usd(f.monto_usd) + '? Ya no se podrá cambiar. La empresa la verá y se le recordará cada día hábil a las 9 de la mañana hasta que pague.'
+  if (!confirm(si ? '¿Cerrar la factura de ' + fzNombre(f.empresa_id) + ' ' + fzPeriodoTxt(f) + ' por ' + usd(f.monto_usd) + '? Ya no se podrá cambiar. La empresa la verá' + (fzSinAvisos(f) ? ', pero no tiene los avisos activos: tendrás que recordarle el pago por WhatsApp.' : ' y se le recordará cada día hábil a las 9 de la mañana hasta que pague.')
     : 'Se podrá cambiar otra vez y dejará de recordarse el pago. ¿Abrirla?')) return;
   await fzHacer(async () => {
     const { error } = await db.rpc('admin_cerrar_factura', { p_factura: f.id, p_cerrar: si });
@@ -8034,7 +8055,7 @@ async function fzCerrar(si) {
     Object.assign(fz, { form: fzFormVacio(), editando: null, datos: null });
     vsCargar();
     await fzRefrescar(f.id);
-    fz.msgAccion = si ? 'Factura cerrada: la empresa recibirá el recordatorio.' : 'Factura abierta: ya no se recordará el pago.';
+    fz.msgAccion = si ? (fzSinAvisos(f) ? 'Factura cerrada. Ahora toca «Recordar por WhatsApp» para que la empresa se entere.' : 'Factura cerrada: la empresa recibirá el recordatorio.') : 'Factura abierta: ya no se recordará el pago.';
   }, 'msgAccion');
 }
 // Solo abre WhatsApp: la persona lo envía. Sin await, para que el navegador no bloquee la ventana
@@ -8148,6 +8169,15 @@ function fzAccionesHtml(f, cerrada) {
       ${f.pagada ? '' : `<div class="border-t border-slate-800 pt-3">${fzBoton(FZ_ROJO, 'fzBorrar()', 'Borrar factura')}</div>`}</div></div>`;
 }
 function fzMas() { fz.mas = fz.mas === fz.abierta ? null : fz.abierta; fz.enfocar = 'fz-mas'; fzPintar(); }
+function fzCerradaHtml(f) {
+  if (!fzSinAvisos(f)) return '<p class="text-base sm:text-sm text-slate-300">Está cerrada y a la empresa se le recuerda cada día hábil hasta que pague.</p>';
+  return `<div><p class="text-base sm:text-sm text-amber-300 break-words">Está cerrada, pero ${esc(fzNombre(f.empresa_id))} no tiene los avisos activos y el recordatorio no le llega. Usa «Recordar por WhatsApp».</p>
+    <button type="button" class="min-h-[44px] text-base sm:text-sm text-slate-300 underline" onclick="fzPasosAvisos()">Enviarle cómo activar los avisos</button></div>`;
+}
+function fzPasosAvisos() {
+  const e = fzEmpresa(fzActual()?.empresa_id);
+  if (e) enviarRutaWA(textoPasosAvisos(e.nombre, true), e.telefono);
+}
 function fzAbiertaHtml(f) {
   const rs = fz.renglones;
   const cerrada = !f.pagada && !!f.cerrada_en, fija = f.pagada || cerrada;
@@ -8160,7 +8190,7 @@ function fzAbiertaHtml(f) {
   if (!rs) return cabeza + '<p class="text-base sm:text-sm text-slate-400">Cargando…</p>';
   const acciones = fija ? null : (r) => `<div class="flex flex-wrap justify-end gap-3">${fzBoton(FZ_GRIS, `fzEditar('${esc(r.id)}')`, 'Editar')}${fzBoton(FZ_ROJO, `fzBorrarRenglon('${esc(r.id)}')`, 'Borrar')}</div>`;
   return cabeza + fzDatosHtml(f)
-    + fzCuerpoHtml(f, rs, acciones, f.pagada ? '<p class="text-base sm:text-sm text-slate-300">Está pagada y no se puede cambiar. Para cambiarla o mostrarla, toca «Deshacer pago».</p>' : cerrada ? '<p class="text-base sm:text-sm text-slate-300">Está cerrada y a la empresa se le recuerda cada día hábil hasta que pague.</p>' : fzFormHtml(f))
+    + fzCuerpoHtml(f, rs, acciones, f.pagada ? '<p class="text-base sm:text-sm text-slate-300">Está pagada y no se puede cambiar. Para cambiarla o mostrarla, toca «Deshacer pago».</p>' : cerrada ? fzCerradaHtml(f) : fzFormHtml(f))
     + `<p id="fz-msg-accion" role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(fz.msgAccion)}</p>${fzEnlaceHtml(fz.enlace)}${avisoArchivoHtml('fz-aviso', fz.aviso, 'fzVerArchivadas()')}
     ${fzAccionesHtml(f, cerrada)}`;
 }
