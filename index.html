@@ -214,7 +214,7 @@
     .tira .text-2xl { font-size: 1.45rem !important; }
     #fg-resumen { border-block: 1px solid var(--linea); }
     @media (max-width: 767px) { .tira.tira.tira > * { flex-basis: 34%; padding: .65rem 0 !important; } .tira { gap: 0 1rem !important; } }
-    #tabs-empresa [aria-selected="true"] { background: transparent !important; color: var(--verde-osc) !important; border-color: var(--verde-marca) !important; font-weight: 600; }
+    #tabs-empresa [aria-selected="true"], #ev-empresas [aria-pressed="true"] { background: transparent !important; color: var(--verde-osc) !important; border-color: var(--verde-marca) !important; font-weight: 600; }
     button, summary, a { touch-action: manipulation; }
     input[type="date"], input[type="month"], input[type="time"] { line-height: 1.25rem; }
     input::-webkit-datetime-edit { padding: 0; }
@@ -347,9 +347,6 @@
       #tarde-cuerpo .rt-barra { position: sticky; bottom: 0; z-index: 10; margin: 1rem 0 0 !important; padding: .75rem 0; background: var(--superficie); }
       #tarde-cuerpo button { scroll-margin-bottom: 10rem; }
     }
-    .empresa-ev { min-width: 4.5rem; text-align: left; color: var(--tinta-3); border: 1px solid transparent; background: transparent; cursor: pointer; }
-    .empresa-ev:hover { background: #E3E8EC; color: var(--tinta); }
-    .empresa-ev.on { background: var(--verde-osc); color: #fff; }
     .carro { width:38px; height:38px; transition: transform .8s ease-out; filter: drop-shadow(0 2px 3px rgba(0,0,0,.55)); }
     .pin-g.inicio::before { background:#34a853; border-color:#137333; }
     .pin-num { background:#ea4335; color:#fff; border:2px solid #fff; border-radius:9999px; width:28px; height:28px;
@@ -495,9 +492,11 @@
       /* sin menú lateral, las pestañas bajan de línea para que se vean todas */
       #vista-cliente:not(.menu-lateral) > #pestanas-cliente { flex-wrap: wrap !important; }
     }
+    .leaflet-tooltip.etiqueta-sede { white-space: normal; width: max-content; max-width: 8.75rem; text-align: center; }
     @media screen and (max-width: 639.98px) {
       /* Teléfono: texto normal de 16 px y secundario de 14 px como mínimo */
       body .text-sm, body :is(input, select, textarea), #tabla-cuerpo td:not([data-label]:first-child), .fichas-emp td:not([data-label]:first-child), .sol-datos { font-size: 1rem !important; }
+      #vista-app :is(input, select, textarea).text-xs { font-size: 1rem !important; }   /* con menos de 16 px el iPhone agranda la pantalla al tocarlo */
       h4 { font-size: 1rem !important; }
       body .text-xs, body [class~="text-[11px]"], #vista-app :is(p, label, span).text-xs, small, thead th, .cuenta small, .cuentas-clave, .cuentas-extra, .cuenta-num, .chip-f, .fdoc table, #status-badge,
       #pestanas-chofer .insignia, #barra-chofer .insignia, #vista-chofer > #barra-chofer button, #tabla-cuerpo td[data-label]:not(:first-child)::before, .fichas-emp td[data-label]:not(:first-child)::before { font-size: .875rem !important; }
@@ -775,16 +774,17 @@
         <div id="p-envivo" class="hidden bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
           <div class="px-4 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 class="font-semibold text-white">Choferes en vivo</h3>
-              <p class="text-xs text-slate-400">Elige el turno; toca una ruta para ver su chofer, su mapa y sus paradas. Cada carro aparece cuando su chofer inicia la ruta o un servicio extra, y desaparece al finalizarlo.</p>
+              <h3 id="ev-titulo" class="font-semibold text-white">Mapa en vivo de todas las empresas</h3>
+              <p class="text-xs text-slate-400">Toca una empresa, una ruta o un viaje para ver solo eso. Cada carro aparece cuando su chofer inicia la ruta o el viaje.</p>
             </div>
-            <button type="button" onclick="rutaSelEV ? encuadrarRI() : encuadrarEnVivo()" class="text-xs bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-lg transition">Centrar mapa</button>
+            <button type="button" onclick="centrarEV()" class="text-xs bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-lg transition">Centrar mapa</button>
           </div>
           <div id="leyenda-envivo" class="px-4 py-2 border-b border-slate-800"></div>
 
           <!-- Vista general: todas las rutas y todos los carros -->
           <div id="ev-todas">
             <div id="mapa-envivo" class="h-[70vh] min-h-[360px]"></div>
+            <div id="ev-viaje" class="hidden px-4 py-3"></div>
             <ul id="lista-envivo" class="divide-y divide-slate-800 text-sm"></ul>
           </div>
 
@@ -1560,7 +1560,7 @@ async function entrar() {
   $('clave').value = '';
 }
 async function salir() {
-  await quitarPushDispositivo();   // este dispositivo deja de recibir avisos de esta cuenta
+  pushActivo = false; pushVisto = 0;   // los avisos siguen llegando a este dispositivo, a la última cuenta que entró
   chatCerrar();
   detenerExtras();
   await detenerGPS(true);
@@ -1859,7 +1859,8 @@ const GRUPOS_MENU = [
   ['viajes', 'Rutas y viajes', ['rutas', 'tarde', 'viajes', 'solicitudes']],
   ['pagos', 'Facturas y pagos', ['adelantos', 'gastos']],
   ['gastos', 'Gastos', ['operativos']],
-  ['gente', 'Gente y carros', ['pasajeros', 'empresas', 'conductores', 'vehiculos']],
+  ['pasajeros', 'Pasajeros', ['pasajeros', 'empresas']],
+  ['carros', 'Choferes y carros', ['conductores', 'vehiculos']],
   ['seguridad', 'Seguridad', ['seguridad']],
 ];
 const grupoDe = (tab) => GRUPOS_MENU.find(g => g[2].includes(tab));
@@ -3701,11 +3702,15 @@ const sedeDe = (emp) => emp?.origen_lat != null && emp?.origen_lng != null
   ? { lat: Number(emp.origen_lat), lng: Number(emp.origen_lng), nombre: emp.origen_predeterminado || 'Punto de la empresa' } : null;
 // Con plan semanal hay viajes de entrada y de salida; sin él, siempre se sale de ahí
 const marcaSede = (sede, idaYVuelta) => L.circleMarker([sede.lat, sede.lng], { radius: 10, color: '#1e3a8a', weight: 3, fillColor: '#2563eb', fillOpacity: .9 })
-  .bindTooltip((idaYVuelta ? 'Llegada o salida: ' : 'Salida: ') + esc(sede.nombre), { permanent: true, direction: 'top', offset: [0, -8] });
+  .bindTooltip((idaYVuelta ? 'Llegada o salida: ' : 'Salida: ') + esc(sede.nombre), { permanent: true, direction: 'top', offset: [0, -8], className: 'etiqueta-sede' });
 
 function encuadrar(m, lista) {
   if (lista.length === 1) m.mapa.setView([lista[0].lat, lista[0].lng], 15);
-  else if (lista.length > 1) m.mapa.fitBounds(lista.map(p => [p.lat, p.lng]), { padding: [30, 30], maxZoom: 16 });
+  else if (lista.length > 1) {
+    // en el teléfono, con el nombre de la sede a la vista, se deja sitio para que no salga cortado
+    const aire = m.mapa.getSize().x < 500 && m.mapa.getContainer().querySelector('.etiqueta-sede') ? 72 : 30;
+    m.mapa.fitBounds(lista.map(p => [p.lat, p.lng]), { paddingTopLeft: [aire, aire > 30 ? 84 : 30], paddingBottomRight: [aire, 30], maxZoom: 16 });
+  }
   else m.mapa.setView(CENTRO_MAPA, 11);
 }
 
@@ -4574,8 +4579,11 @@ async function entrarEnVivo() {
   if (!mapaEV) mapaEV = crearMapa('mapa-envivo');
   setTimeout(() => mapaEV.mapa.invalidateSize(), 80);
   primeraEV = true;
+  const entrada = ++entradaEV;
   await cargarRutasEV();
+  if (entrada !== entradaEV) return;   // salió del mapa mientras cargaba
   await cargarEnVivo();
+  if (entrada !== entradaEV) return;
   aplicarVistaEV();
   if (!canalEV) {
     canalEV = db.channel('ubicaciones-vivas')
@@ -4587,17 +4595,30 @@ async function entrarEnVivo() {
 }
 
 function salirEnVivo() {
+  entradaEV++; leidaEV = ++lecturaEV; viajesPedidosEV = 0;   // lo que esté en camino ya no se pinta
   clearInterval(relojEV); relojEV = null;
-  if (mapaEV) { Object.values(trazosEV).forEach(t => mapaEV.mapa.removeLayer(t.capa)); trazosEV = {}; }
+  if (mapaEV) [...Object.values(trazosEV).map(t => t.capa), ...Object.values(sedesEV), ...Object.values(marcasEV)].forEach(c => mapaEV.mapa.removeLayer(c));
+  trazosEV = {}; sedesEV = {}; Object.keys(marcasEV).forEach(id => delete marcasEV[id]);
+  $('ev-viaje').innerHTML = ''; $('ev-viaje').classList.add('hidden');   // no dejar nombres en la pantalla oculta
+  if (rutasEV.some(r => r.esViaje && r.id === rutaSelEV)) rutaSelEV = null;
+  rutasEV = rutasEV.filter(r => !r.esViaje);
+  viajesFirmaEV = ''; viajesCargadosEV = false; viajesFallaEV = false; colorViajeEV = {};
   if (canalEV) { db.removeChannel(canalEV); canalEV = null; }
 }
 
 async function cargarEnVivo() {
-  const [ub, ej] = await Promise.all([
+  const lectura = ++lecturaEV;
+  if (Date.now() - viajesPedidosEV > 10000) { viajesPedidosEV = Date.now(); viajesLeidosEV = leerViajesEV(); }   // con cada punto de GPS se comparte la última lectura
+  const [ub, ej, viajes] = await Promise.all([
     db.from('ubicaciones_vivas')
       .select('conductor_id, lat, lng, velocidad_kmh, rumbo, actualizado_en, conductores(nombre, vehiculos(placa))'),
     db.from('ruta_ejecuciones').select('conductor_id, ruta_id').eq('fecha', hoy()).is('finalizada_en', null),
+    viajesLeidosEV,
   ]);
+  if (lectura < leidaEV) return;   // ya se pintó una lectura más nueva, o se salió del mapa
+  leidaEV = lectura;
+  if (viajes === null) viajesPedidosEV = 0;   // falló: se reintenta en la siguiente
+  if (ponerViajesEV(viajes)) { pintarLeyendaEV(); capasEV(); }   // sin volver a encuadrar
   if (ub.error) {
     $('lista-envivo').innerHTML = `<li class="px-4 py-4 text-rose-400">No se pudo leer la ubicación: ${esc(textoFallo(ub.error))}</li>`;
     return;
@@ -4605,8 +4626,11 @@ async function cargarEnVivo() {
   const rutaDe = {};                               // ruta de cada chofer: la que tiene en curso o, si no, la asignada más cercana a esta hora
   const ahora = minutosDe(new Date().toLocaleTimeString('en-GB', { timeZone: 'America/Caracas' }));
   const lejos = (r) => Math.abs(minutosDe(r.hora_inicio) - ahora);
-  rutasEV.slice().sort((a, b) => lejos(b) - lejos(a)).forEach(r => { if (r.conductor_id) rutaDe[r.conductor_id] = r.id; });
+  rutasEV.filter(r => !r.esViaje).sort((a, b) => lejos(b) - lejos(a)).forEach(r => { if (r.conductor_id) rutaDe[r.conductor_id] = r.id; });
   (ej.data || []).forEach(e => { rutaDe[e.conductor_id] = e.ruta_id; });
+  // un viaje ya iniciado y sin finalizar manda sobre la ruta
+  rutasEV.filter(r => r.esViaje && r.iniciada_en && !r.finalizada_en).sort((a, b) => String(a.iniciada_en).localeCompare(String(b.iniciada_en)))
+    .forEach(v => { if (v.conductor_id) rutaDe[v.conductor_id] = v.id; });
   filasEV = (ub.data || [])
     .filter(u => Date.now() - new Date(u.actualizado_en).getTime() < 30 * 60 * 1000)   // oculta sesiones cerradas sin salir
     .map(u => ({ ...u, ruta_id: rutaDe[u.conductor_id] || null }));
@@ -4615,7 +4639,10 @@ async function cargarEnVivo() {
 
 // Todas las rutas activas: se dibuja el trazo de cada una (paradas en orden + Hesperia) con su propio color
 const COLORES_RUTA = ['#1a73e8', '#e8710a', '#9334e6', '#0b8043', '#d93025', '#00838f', '#c2185b', '#5d4037'];
-let rutasEV = [];
+let rutasEV = [];   // rutas fijas y, marcados con esViaje, los viajes pedidos de hoy
+let empresasEV = [], sedesEV = {}, colorViajeEV = {};
+let viajesFirmaEV = '', viajesCargadosEV = false, viajesFallaEV = false;
+let entradaEV = 0, lecturaEV = 0, leidaEV = 0, viajesPedidosEV = 0, viajesLeidosEV = null;   // para descartar respuestas tardías
 // "Ruta 5 mañana". Las de tarde y noche se arman cada día y se llaman todas igual, sin número
 const esDiaria = (turno) => turno === 'Tarde' || turno === 'Noche';
 const nombreTurno = (r) => esDiaria(r.turno) ? 'Ruta de ' + r.turno.toLowerCase() : r.nombre + (r.turno ? ' ' + r.turno.toLowerCase() : '');
@@ -4656,16 +4683,19 @@ const chipRutaHtml = (accion, on, texto, color) => `<button type="button" onclic
       <span style="background:${color}" class="inline-block w-4 h-1.5 rounded"></span>${esc(texto)}</button>`;
 
 async function cargarRutasEV() {
+  const entrada = entradaEV;
   const [{ data }, emp, ausentes] = await Promise.all([
     db.from('rutas')
       .select('id, nombre, turno, hora_inicio, destino, empresa_id, conductor_id, conductores(nombre), ruta_paradas(orden, pasajero_id, pasajeros(nombre, lat, lng)), ruta_paradas_dia(orden, pasajero_id, pasajeros(nombre, lat, lng))')
       .eq('ruta_paradas_dia.fecha', hoy()).eq('activa', true).order('nombre').order('hora_inicio'),
-    db.from('empresas').select('id, nombre'),
+    db.from('empresas').select('id, nombre, activa, opciones_panel, origen_predeterminado, origen_lat, origen_lng'),
     ausentesHoy(),
   ]);
-  const nombreEmp = Object.fromEntries((emp.data || []).map(e => [e.id, e.nombre]));
+  if (entrada !== entradaEV) return;
+  empresasEV = emp.data || [];
+  const nombreEmp = Object.fromEntries(empresasEV.map(e => [e.id, e.nombre]));
   Object.values(trazosEV).forEach(t => mapaEV.mapa.removeLayer(t.capa)); trazosEV = {};
-  rutasEV = (data || []).map((r, i) => {
+  const fijas = (data || []).map((r, i) => {
     const lista = paradasDeHoy(r).filter(x => !ausentes(turnoRuta(r)).has(x.pasajero_id))
       .map(x => ({ nombre: x.pasajeros?.nombre, lat: x.pasajeros?.lat, lng: x.pasajeros?.lng }))
       .filter(p => p.lat != null && p.lng != null);
@@ -4673,44 +4703,156 @@ async function cargarRutasEV() {
     else if (esHesperia(r.destino)) lista.push({ lat: HESPERIA.lat, lng: HESPERIA.lng, nombre: HESPERIA.nombre });
     return { ...r, empresaNombre: nombreEmp[r.empresa_id] || 'Sin empresa', color: COLORES_RUTA[i % COLORES_RUTA.length], puntos: lista };
   });
+  rutasEV = fijas.concat(rutasEV.filter(r => r.esViaje));
   if (rutaSelEV && !rutasEV.some(r => r.id === rutaSelEV)) rutaSelEV = null;
-  if (empresaSelEV && !rutasEV.some(r => r.empresaNombre === empresaSelEV)) empresaSelEV = null;
+  if (empresaSelEV && !nombresEV().includes(empresaSelEV)) empresaSelEV = null;
   pintarLeyendaEV();
-  for (const r of rutasEV) {
-    if (r.puntos.length < 2) continue;
-    const capa = L.layerGroup();
-    if (rutaVisibleEV(r.id)) capa.addTo(mapaEV.mapa);       // solo se muestran las rutas elegidas
-    trazosEV[r.id] = { capa };
-    trazarEnCapa(capa, r.puntos, r.color);
-  }
+  rutasEV.forEach(dibujarEV);
+  pintarSedesEV();
 }
 
-// Selector de rutas: las del turno elegido (de todas las empresas o de una), o una sola
+function dibujarEV(r) {
+  if (r.puntos.length < 2) return;
+  const capa = L.layerGroup();
+  if (rutaVisibleEV(r.id)) capa.addTo(mapaEV.mapa);       // solo se muestran las rutas elegidas
+  trazosEV[r.id] = { capa, firma: JSON.stringify([r.puntos, r.color]) };
+  trazarEnCapa(capa, r.puntos, r.color);
+}
+
+/* ---------- Viajes pedidos de hoy, de cualquier empresa ---------- */
+// null = no se pudieron leer
+async function leerViajesEV() {
+  try {
+    const { data, error } = await db.from('solicitudes')
+      .select('id, empresa_id, fecha, hora, origen, destino, sentido, num_pasajeros, pasajero_ids, aceptada_por, aceptada_chofer, aceptada_placa, servicio_iniciado_en, servicio_finalizado_en')
+      .eq('tipo', 'servicio_extra').neq('estado', 'Rechazada')
+      .or(`fecha.eq.${hoy()},and(servicio_iniciado_en.not.is.null,servicio_finalizado_en.is.null)`).order('hora');
+    if (error) return null;
+    const ids = [...new Set((data || []).flatMap(v => v.pasajero_ids || []))];
+    const [pas, chs] = await Promise.all([
+      ids.length ? db.from('pasajeros').select('id, nombre, lat, lng').in('id', ids) : { data: [] },
+      (data || []).some(v => v.aceptada_por) ? db.from('conductores').select('id, perfil_id') : { data: [] },
+    ]);
+    return pas.error || chs.error ? null : { viajes: data || [], pasajeros: pas.data || [], choferes: chs.data || [] };
+  } catch (e) { return null; }
+}
+function estadoViajeEV(v) {
+  if (v.servicio_finalizado_en) return 'finalizada';
+  if (v.servicio_iniciado_en) return 'en_curso';
+  if (!v.aceptada_por && !v.aceptada_chofer) return 'esperando_chofer';
+  return !v.hora || v.fecha > hoy() || minutosDe(v.hora) > ahoraCaracas().min ? 'programada' : 'por_iniciar';
+}
+function armarViajeEV(v, porId, choferes) {
+  // aceptada_por puede traer el id del chofer o el de su usuario; el carro se busca por el del chofer
+  const chofer = v.aceptada_por && choferes.find(c => c.id === v.aceptada_por || c.perfil_id === v.aceptada_por);
+  const emp = empresasEV.find(e => e.id === v.empresa_id), sede = sedeDe(emp);
+  const pasajeros = (v.pasajero_ids || []).map(id => porId.get(id)).filter(Boolean).map(p => ({ nombre: p.nombre, lat: p.lat, lng: p.lng }));
+  const puntos = pasajeros.filter(p => p.lat != null && p.lng != null);
+  // la misma regla que usa el panel del cliente para saber de qué lado va la sede; nunca Hesperia por defecto
+  const fija = emp?.origen_predeterminado;
+  const sedeEn = v.sentido === 'entrada' ? 'fin' : v.sentido === 'salida' ? 'inicio' : fija && v.origen === fija ? 'inicio' : fija && v.destino === fija ? 'fin' : null;
+  if (sede && sedeEn === 'inicio') puntos.unshift(sede);
+  if (sede && sedeEn === 'fin') puntos.push(sede);
+  colorViajeEV[v.id] ||= COLORES_RUTA[(rutasEV.filter(r => !r.esViaje).length + Object.keys(colorViajeEV).length) % COLORES_RUTA.length];
+  const cual = v.sentido === 'entrada' ? 'Entrada' : v.sentido === 'salida' ? 'Salida' : 'Viaje';
+  return { id: v.id, esViaje: true, empresaNombre: emp?.nombre || 'Sin empresa', color: colorViajeEV[v.id], puntos, pasajeros, num: v.num_pasajeros,
+    nombre: cual + (v.hora ? ' ' + hora(v.hora) : ''), hora_inicio: v.hora, origen: v.origen, destino: v.destino,
+    conductor_id: chofer?.id || v.aceptada_por, conductores: { nombre: v.aceptada_chofer }, placa: v.aceptada_placa,
+    estado: estadoViajeEV(v), iniciada_en: v.servicio_iniciado_en, finalizada_en: v.servicio_finalizado_en };
+}
+// Devuelve true si hay que repintar la leyenda. Los trazos solo se rehacen si cambió su recorrido
+function ponerViajesEV(lectura) {
+  if (!lectura) {   // se queda lo último; si nunca cargó, se dice
+    if (viajesCargadosEV || viajesFallaEV) return false;
+    return viajesFallaEV = true;
+  }
+  const porId = new Map(lectura.pasajeros.map(p => [p.id, p]));
+  const nuevos = lectura.viajes.map(v => armarViajeEV(v, porId, lectura.choferes)).sort((a, b) => String(a.hora_inicio).localeCompare(String(b.hora_inicio)));
+  const viejos = rutasEV.filter(r => r.esViaje);
+  rutasEV = rutasEV.filter(r => !r.esViaje).concat(nuevos);
+  viajesCargadosEV = true; viajesFallaEV = false;
+  new Set(viejos.concat(nuevos).map(v => v.id)).forEach(id => {
+    const v = nuevos.find(x => x.id === id), t = trazosEV[id];
+    if (t && v && t.firma === JSON.stringify([v.puntos, v.color])) return;
+    if (t) { mapaEV.mapa.removeLayer(t.capa); delete trazosEV[id]; }
+    if (v) dibujarEV(v);
+  });
+  const firma = JSON.stringify(nuevos.map(v => [v.id, v.nombre, v.empresaNombre, v.estado, v.iniciada_en, v.finalizada_en, v.conductores.nombre, v.placa, v.origen, v.destino, v.num, v.pasajeros]));
+  if (firma === viajesFirmaEV) return false;
+  viajesFirmaEV = firma;
+  if (rutaSelEV && !rutasEV.some(r => r.id === rutaSelEV)) rutaSelEV = null;   // queda elegida su empresa
+  return true;
+}
+
+// Selector: una empresa o todas; de las rutas fijas, las del turno elegido; y los viajes de hoy
 let rutaSelEV = null;
-let empresaSelEV = null;   // nombre de la empresa elegida (muestra solo sus rutas en el mapa general)
+let empresaSelEV = null;   // nombre de la empresa elegida (muestra solo lo suyo en el mapa general)
 let turnoElegidoEV = null; // el que tocó el admin; sin tocar, manda la hora
 let turnoAutoEV = null;    // se fija al pintar los botones
 const rutasEmpresaEV = () => rutasEV.filter(r => !empresaSelEV || r.empresaNombre === empresaSelEV);
-const turnoEV = () => turnoElegidoEV || turnoAutoEV || turnoInicial(rutasEmpresaEV());
-const rutaVisibleEV = (rutaId) => rutaSelEV ? rutaId === rutaSelEV
-  : rutasEmpresaEV().some(r => r.id === rutaId && turnoRuta(r) === turnoEV());
+const fijasEV = () => rutasEmpresaEV().filter(r => !r.esViaje);
+const viajeElegidoEV = () => rutasEV.find(r => r.esViaje && r.id === rutaSelEV);
+// Las activas y las que tengan algo que mostrar; alfabético y «Sin empresa» al final
+const nombresEV = () => [...new Set(empresasEV.filter(e => e.activa !== false).map(e => e.nombre).concat(rutasEV.map(r => r.empresaNombre)))]
+  .sort((a, b) => (a === 'Sin empresa') - (b === 'Sin empresa') || a.localeCompare(b, 'es'));
+const turnoEV = () => turnoElegidoEV || turnoAutoEV || turnoInicial(fijasEV());
+// Los viajes no dependen del turno; los finalizados solo con su empresa o ese viaje elegido
+function rutaVisibleEV(rutaId) {
+  if (rutaSelEV) return rutaId === rutaSelEV;
+  const r = rutasEmpresaEV().find(x => x.id === rutaId);
+  return !!r && (r.esViaje ? r.estado !== 'finalizada' || !!empresaSelEV : turnoRuta(r) === turnoEV());
+}
 
 function pintarLeyendaEV() {
-  turnoAutoEV = turnoInicial(rutasEmpresaEV());
+  const elegidas = rutasEmpresaEV(), fijas = fijasEV();
+  turnoAutoEV = turnoInicial(fijas);
   const turno = turnoEV();
-  const delTurno = rutasEmpresaEV().filter(r => turnoRuta(r) === turno);
-  const sueltas = delTurno.length > 1 || !!rutaSelEV;   // fila para ver una sola
-  // Se agrupan por empresa (orden alfabético; "Sin empresa" al final). El color de cada ruta no cambia.
-  const grupos = {};
-  rutasEV.forEach(r => (grupos[r.empresaNombre] = grupos[r.empresaNombre] || []).push(r));
-  const nombres = Object.keys(grupos).sort((a, b) => (a === 'Sin empresa') - (b === 'Sin empresa') || a.localeCompare(b, 'es'));
-  $('leyenda-envivo').innerHTML = botonesTurnoHtml(turno, 'elegirTurnoEV')
-    + nombres.map(n => `<div role="group" aria-label="Rutas de ${esc(n)}" class="mt-2 flex flex-wrap items-center gap-2">
-      <button type="button" onclick="elegirEmpresaEV(${esc(JSON.stringify(n))})" aria-pressed="${empresaSelEV === n}" title="Ver solo las rutas de ${esc(n)}"
-        class="empresa-ev min-h-[44px] sm:min-h-0 text-xs font-semibold px-2 py-1 rounded ${empresaSelEV === n ? 'on' : ''}">${esc(n)} <span aria-hidden="true">▸</span></button>
-      ${sueltas ? grupos[n].filter(r => delTurno.includes(r)).map(r => chipRutaHtml(`elegirRutaEV(${rutaSelEV === r.id ? 'null' : "'" + esc(r.id) + "'"})`, rutaSelEV === r.id,
-        nombreConChofer(r, r.conductores?.nombre), r.color)).join('') : ''}</div>`).join('')
-    + avisoTurnoHtml(turno, delTurno, r => !r.ruta_paradas_dia?.length, 'Las rutas de la ' + turno.toLowerCase() + ' se cargan cada día. Todavía no hay lista para hoy.');
+  const delTurno = fijas.filter(r => turnoRuta(r) === turno);
+  const tab = (nombre, texto) => {
+    const on = empresaSelEV === nombre;
+    return `<button type="button" aria-pressed="${on}" onclick="elegirEmpresaEV(${esc(JSON.stringify(nombre))})"
+      class="min-h-[44px] sm:min-h-0 px-4 py-2 text-sm rounded-t-lg border-b-2 transition ${on ? 'border-blue-500 text-white bg-slate-800/60' : 'border-transparent text-slate-400 hover:text-slate-200'}">${esc(texto)}</button>`;
+  };
+  const chip = (r, texto) => chipRutaHtml(`elegirRutaEV(${rutaSelEV === r.id ? 'null' : "'" + esc(r.id) + "'"})`, rutaSelEV === r.id, texto, r.color);
+  const chips = (n) => delTurno.filter(r => r.empresaNombre === n).map(r => chip(r, nombreConChofer(r, r.conductores?.nombre))).join('')
+    + rutasEV.filter(r => r.esViaje && r.empresaNombre === n).map(v => chip(v, [v.nombre, v.conductores.nombre || 'sin chofer', opcionEstadoC(v)?.[1]].filter(Boolean).join(' · '))).join('');
+  const grupos = (empresaSelEV ? [empresaSelEV] : nombresEV()).map(n => [n, chips(n)]).filter(g => g[1]);
+  const aviso = viajesFallaEV ? 'No se pudieron cargar los viajes de hoy.' : !viajesCargadosEV ? 'Cargando los viajes de hoy…' : elegidas.length ? '' : 'Hoy no hay viajes pedidos.';
+  $('ev-titulo').textContent = 'Mapa en vivo de ' + (empresaSelEV || 'todas las empresas');
+  $('leyenda-envivo').innerHTML = `<div id="ev-empresas" class="flex flex-wrap gap-1" role="group" aria-label="Empresas">${tab(null, 'Todas') + nombresEV().map(n => tab(n, n)).join('')}</div>`
+    + (fijas.length ? `<div class="mt-2">${botonesTurnoHtml(turno, 'elegirTurnoEV')}</div>` : '')
+    + grupos.map(([n, html]) => `<div role="group" aria-label="Rutas y viajes de ${esc(n)}" class="mt-2 flex flex-wrap items-center gap-2">${empresaSelEV ? '' : `<span class="w-full text-xs font-semibold text-slate-400">${esc(n)}</span>`}${html}</div>`).join('')
+    + (fijas.length ? avisoTurnoHtml(turno, delTurno, r => !r.ruta_paradas_dia?.length, 'Las rutas de la ' + turno.toLowerCase() + ' se cargan cada día. Todavía no hay lista para hoy.') : '')
+    + (aviso ? `<p class="text-sm text-slate-400 mt-2" role="status">${aviso}</p>` : '');
+  pintarViajeEV();
+}
+
+// Tarjeta del viaje elegido, debajo del mapa
+function pintarViajeEV() {
+  const v = viajeElegidoEV();
+  $('ev-viaje').classList.toggle('hidden', !v);
+  $('ev-viaje').innerHTML = !v ? '' : `<h4 class="font-semibold text-white">${esc(v.nombre)} · ${esc(v.empresaNombre)}</h4>
+    <p class="text-sm text-slate-300">${esc(v.origen || '-')} → ${esc(v.destino || '-')}</p>
+    <p class="text-sm text-slate-200">${esc(v.conductores.nombre || 'Sin chofer')}${v.placa ? ' · ' + esc(v.placa) : ''} · ${insigniaEstadoHtml(v)}</p>`
+    + (v.pasajeros.length
+      ? `<ol class="list-decimal pl-5 mt-2 text-sm text-slate-200">${v.pasajeros.map(p => `<li>${esc(p.nombre)}${p.lat == null || p.lng == null ? ' <span class="text-xs text-slate-400">sin ubicación en el mapa</span>' : ''}</li>`).join('')}</ol>`
+      : v.num ? `<p class="text-sm text-slate-400 mt-2">${Number(v.num)} pasajero${v.num === 1 ? '' : 's'}, sin lista</p>` : '');
+}
+
+// Sedes de las empresas que trabajan con viajes: todas, o solo la de la empresa elegida
+function pintarSedesEV() {
+  if (!mapaEV) return;
+  empresasEV.forEach(e => {
+    const sede = sedeDe(e);
+    const ver = sede && (!empresaSelEV || e.nombre === empresaSelEV)
+      && (rutasEV.some(r => r.esViaje && r.empresaNombre === e.nombre) || (e.activa !== false && (e.opciones_panel || []).includes('viajes_en_vivo')));
+    if (ver && !sedesEV[e.id]) sedesEV[e.id] = marcaSede(sede, true).addTo(mapaEV.mapa);
+    if (!ver && sedesEV[e.id]) { mapaEV.mapa.removeLayer(sedesEV[e.id]); delete sedesEV[e.id]; }
+  });
+}
+function capasEV() {
+  Object.entries(trazosEV).forEach(([id, t]) => { if (rutaVisibleEV(id)) mapaEV.mapa.addLayer(t.capa); else mapaEV.mapa.removeLayer(t.capa); });
+  pintarSedesEV();
 }
 
 function elegirTurnoEV(turno) {
@@ -4721,36 +4863,39 @@ function elegirTurnoEV(turno) {
 }
 
 function elegirRutaEV(id) {
-  const r = rutasEV.find(x => x.id === id);
-  if (r) turnoElegidoEV = turnoRuta(r);
+  const r = rutasEV.find(x => x.id === id), antes = viajeElegidoEV();
   rutaSelEV = id;
-  empresaSelEV = null;
+  if (r?.esViaje) empresaSelEV = r.empresaNombre;
+  else {
+    if (r) turnoElegidoEV = turnoRuta(r);
+    if (id || !antes) empresaSelEV = null;   // al soltar un viaje se vuelve a su empresa
+  }
   pintarLeyendaEV();
   aplicarVistaEV();
 }
 
 function elegirEmpresaEV(nombre) {
   rutaSelEV = null;
-  empresaSelEV = empresaSelEV === nombre ? null : nombre;   // tocar otra vez la empresa vuelve a "Todas"
+  empresaSelEV = empresaSelEV === nombre ? null : nombre;   // «Todas» (null) o tocar otra vez la empresa vuelve a todas
   pintarLeyendaEV();
   aplicarVistaEV();
 }
 
-// "Todas las rutas" = mapa general; una ruta = su vista individual (tarjetas, mapa y paradas)
+// Una ruta fija elegida = su vista individual (tarjetas, mapa y paradas); un viaje se ve en el mapa general
+const rutaIndividualEV = () => !!rutaSelEV && !viajeElegidoEV();
+const centrarEV = () => rutaIndividualEV() ? encuadrarRI() : encuadrarEnVivo();
 function aplicarVistaEV() {
-  const individual = !!rutaSelEV;
+  const individual = rutaIndividualEV();
   $('ev-todas').classList.toggle('hidden', individual);
   $('ev-ruta').classList.toggle('hidden', !individual);
   if (individual) { entrarRutaInd(rutaSelEV); return; }
   salirRutaInd();
-  Object.entries(trazosEV).forEach(([id, t]) => {
-    if (rutaVisibleEV(id)) mapaEV.mapa.addLayer(t.capa); else mapaEV.mapa.removeLayer(t.capa);
-  });
+  capasEV();
   pintarEnVivo();
   setTimeout(() => { mapaEV.mapa.invalidateSize(); encuadrarEnVivo(); }, 80);
 }
 
-// Los carros en curso se ven sea cual sea el turno; solo los acota la ruta o la empresa elegida
+// Los carros en curso se ven sea cual sea el turno; solo los acota la ruta, el viaje o la empresa elegida
 const visiblesEV = () => filasEV.filter(u => rutaSelEV ? u.ruta_id === rutaSelEV
   : !empresaSelEV || rutasEV.find(r => r.id === u.ruta_id)?.empresaNombre === empresaSelEV);
 
@@ -4782,9 +4927,9 @@ function pintarEnVivo() {
         </li>`;
       }).join('')
     : `<li class="px-4 py-6 text-center text-slate-400">${rutaSelEV
-        ? 'Esta ruta no está en curso ahora mismo.'
-        : empresaSelEV ? 'Ningún chofer de ' + esc(empresaSelEV) + ' tiene una ruta ni un servicio extra en curso ahora mismo.'
-        : 'Ningún chofer tiene una ruta ni un servicio extra en curso ahora mismo.'}</li>`;
+        ? (viajeElegidoEV() ? 'Este viaje' : 'Esta ruta') + ' no está en curso ahora mismo.'
+        : empresaSelEV ? 'Ningún chofer de ' + esc(empresaSelEV) + ' tiene una ruta ni un viaje en curso ahora mismo.'
+        : 'Ningún chofer tiene una ruta ni un viaje en curso ahora mismo.'}</li>`;
   if (primeraEV) { primeraEV = false; encuadrarEnVivo(); }
 }
 
@@ -4794,6 +4939,8 @@ function encuadrarEnVivo() {
   const pts = rutasEV.filter(r => rutaVisibleEV(r.id)).flatMap(r => r.puntos.map(p => ({ lat: p.lat, lng: p.lng })));
   const carros = visiblesEV();
   (pts.length ? carros.filter(u => rutaVisibleEV(u.ruta_id)) : carros).forEach(u => pts.push({ lat: u.lat, lng: u.lng }));
+  // la sede solo encuadra cuando no hay recorridos ni carros
+  if (!pts.length) empresasEV.filter(e => empresaSelEV ? e.nombre === empresaSelEV : sedesEV[e.id]).forEach(e => { const s = sedeDe(e); if (s) pts.push(s); });
   encuadrar(mapaEV, pts);
 }
 
@@ -5659,11 +5806,9 @@ function pintarKpisCobrosC() {
 }
 
 // Estado de cada ruta HOY (lo calcula el servidor con la hora de Caracas)
-function insigniaEstadoRutaC(r) {
-  const e = estadoC[r.id];
-  if (!e) return '';
+function opcionEstadoC(e) {
   const NEUTRO = 'border-slate-700 text-slate-300';
-  const op = {
+  return {
     programada: [NEUTRO, 'Aún no sale'],
     por_iniciar: [WARN, 'Aún sin salida registrada'],
     no_iniciada: [WARN, 'Sin salida registrada hoy'],
@@ -5672,8 +5817,12 @@ function insigniaEstadoRutaC(r) {
     finalizada: [OK, 'Finalizada · ' + horaLocal(e.iniciada_en) + ' a ' + horaLocal(e.finalizada_en)],
     no_opera_hoy: [NEUTRO, 'No sale hoy'],
   }[e.estado];
+}
+function insigniaEstadoHtml(e) {
+  const op = opcionEstadoC(e);
   return op ? `<span class="text-xs px-2 py-0.5 rounded-full border ${op[0]}">${esc(op[1])}</span>` : '';
 }
+const insigniaEstadoRutaC = (r) => estadoC[r.id] ? insigniaEstadoHtml(estadoC[r.id]) : '';
 
 function filaViajeC(r) {
   const estado = estadoC[r.id]?.estado, n = r.num_pasajeros;
@@ -6506,8 +6655,9 @@ async function cargarSolicitudes() {
     : '<li class="py-1.5 text-slate-400">Todavía no hay clientes vinculados.</li>';
 }
 
-async function resolverSolicitud(id, estado) {
-  const r = ($('sol-r-' + id)?.value || '').trim();
+// boton: el que se tocó. La misma solicitud puede salir en dos listas y se lee la respuesta escrita en la suya
+async function resolverSolicitud(id, estado, boton) {
+  const r = (boton?.closest('li')?.querySelector('[data-respuesta]')?.value || '').trim();
   const { error } = await db.from('solicitudes').update({ estado, respuesta: r || null }).eq('id', id);
   if (error) { alert('No se pudo guardar: ' + textoFallo(error)); return; }
   if (actual === 'gastos') cargarExtrasEmpresas(); else cargarSolicitudes();
@@ -6675,12 +6825,12 @@ async function asignarExtra(key) {
 // Una solicitud con sus botones de respuesta (si sigue pendiente)
 function solicitudConAcciones(s, donde, choferes) {
   const acciones = s.estado !== 'Pendiente' || s.respuesta === CANCELADA_C ? '' : `<div class="flex flex-wrap items-center gap-2 pt-1">
-    <label class="sr-only" for="sol-r-${esc(s.id)}">Respuesta para la empresa</label>
-    <input id="sol-r-${esc(s.id)}" type="text" maxlength="1000" placeholder="Respuesta para la empresa (opcional)" class="flex-1 min-w-full sm:min-w-[12rem] bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm" />
+    <label class="sr-only" for="sol-r-${donde}-${esc(s.id)}">Respuesta para la empresa</label>
+    <input id="sol-r-${donde}-${esc(s.id)}" data-respuesta type="text" maxlength="1000" placeholder="Respuesta para la empresa (opcional)" class="flex-1 min-w-full sm:min-w-[12rem] bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm" />
     ${s.tipo === 'servicio_extra'
-      ? `<button type="button" onclick="resolverSolicitud('${esc(s.id)}','Aprobada')" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg transition">Aprobar</button>
-         <button type="button" onclick="resolverSolicitud('${esc(s.id)}','Rechazada')" class="text-xs bg-rose-600 hover:bg-rose-500 text-white px-3 py-1.5 rounded-lg transition">Rechazar</button>`
-      : `<button type="button" onclick="resolverSolicitud('${esc(s.id)}','Atendida')" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg transition">Marcar atendida</button>`}</div>`;
+      ? `<button type="button" onclick="resolverSolicitud('${esc(s.id)}','Aprobada',this)" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg transition">Aprobar</button>
+         <button type="button" onclick="resolverSolicitud('${esc(s.id)}','Rechazada',this)" class="text-xs bg-rose-600 hover:bg-rose-500 text-white px-3 py-1.5 rounded-lg transition">Rechazar</button>`
+      : `<button type="button" onclick="resolverSolicitud('${esc(s.id)}','Atendida',this)" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg transition">Marcar atendida</button>`}</div>`;
   return itemSolicitud(s, true).replace(/<\/li>$/, () => controlChoferHtml(s, donde, choferes) + acciones + '</li>');
 }
 
@@ -6749,10 +6899,12 @@ async function guardarPrecioExtra(ev, id) {
 }
 
 // Cambiar el precio de un servicio extra finalizado desde cualquier lista del admin (vacío = ya registrado o sin precio)
+let numPrecio = 0;   // el mismo servicio puede salir en dos listas: cada campo lleva su propio id
 function precioInlineHtml(id, actual) {
+  const campo = 'pi-' + (++numPrecio);
   return '<form onsubmit="guardarPrecioInline(event, \'' + esc(id) + '\')" class="flex flex-wrap items-center gap-1 justify-end mt-1">'
-    + '<label class="sr-only" for="pi-' + esc(id) + '">Precio a cobrar a la empresa (USD)</label>'
-    + '<input id="pi-' + esc(id) + '" name="precio" type="number" min="0" step="0.01" required value="' + (actual != null ? esc(Number(actual).toFixed(2)) : '') + '" placeholder="Precio $" class="w-24 bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs">'
+    + '<label class="sr-only" for="' + campo + '">Precio a cobrar a la empresa (USD)</label>'
+    + '<input id="' + campo + '" name="precio" type="number" min="0" step="0.01" required value="' + (actual != null ? esc(Number(actual).toFixed(2)) : '') + '" placeholder="Precio $" class="w-24 bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs">'
     + '<button class="btn-fila text-xs bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white px-2 py-1 rounded whitespace-nowrap">' + (actual != null ? 'Cambiar precio' : 'Guardar precio') + '</button></form>';
 }
 async function guardarPrecioInline(ev, id) {
@@ -10818,30 +10970,53 @@ function claveB64(b64) {
   const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
   return Uint8Array.from(raw, c => c.charCodeAt(0));
 }
-async function suscripcionActual() {
-  if (!pushSoportado()) return null;
-  const reg = await navigator.serviceWorker.ready;
-  return reg.pushManager.getSubscription();
-}
 async function registrarSuscripcion(sub) {
   const j = sub.toJSON();
   const { error } = await db.rpc('push_registrar', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
   if (error) throw error;
 }
+// Con el permiso ya dado no hace falta preguntar: se vuelve a suscribir sin que nadie toque nada
+async function crearSuscripcion(reg) {
+  const { data: clave, error } = await db.rpc('push_clave_publica');
+  if (error || !clave) throw error || new Error('Sin clave pública');
+  return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: claveB64(clave) });
+}
+// Si el servidor quitó la suscripción es porque ya no entregaba avisos: se cambia por una nueva
+const CLAVE_PUSH = 'fino_push_registrada';
+async function asegurarSuscripcion() {
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription(), antes = '';
+  try { antes = localStorage.getItem(CLAVE_PUSH) || ''; } catch (e) {}
+  if (sub && antes === sub.endpoint) {
+    const { data, error } = await db.rpc('push_existe', { p_endpoint: sub.endpoint });
+    if (!error && data === false) { await sub.unsubscribe(); sub = null; }
+  }
+  sub = sub || await crearSuscripcion(reg);
+  await registrarSuscripcion(sub);
+  try { localStorage.setItem(CLAVE_PUSH, sub.endpoint); } catch (e) {}
+  return reg;
+}
+var pushVisto = 0;   // cuándo se comprobó por última vez
+// Al volver a la app: como mucho una vez por hora, o siempre que falten
+async function repasarPush() {
+  if (document.hidden || !usuarioActual || !pushRevisado || (pushActivo && Date.now() - pushVisto < 3600000)) return;
+  await revisarPush();
+}
+document.addEventListener('visibilitychange', repasarPush);
 // Botón "Activar avisos": visible si el dispositivo admite push y aún no está suscrito para esta cuenta
 async function revisarPush() {
-  const b = $('btn-avisos');
-  pushActivo = false;
-  pushRevisado = false;
+  const b = $('btn-avisos'), uid = usuarioActual;
+  let activo = false;
   if (!usuarioActual || !pushSoportado()) b.classList.add('hidden');
   else {
     try {
-      const sub = Notification.permission === 'granted' ? await suscripcionActual() : null;
-      if (sub) { await registrarSuscripcion(sub); pushActivo = true; }
+      if (Notification.permission === 'granted') { await asegurarSuscripcion(); activo = true; }
     } catch (e) { console.warn('Avisos:', e); }
+    if (uid !== usuarioActual) return;   // salió o entró otra cuenta mientras tanto
+    pushActivo = activo;
     b.classList.toggle('hidden', pushActivo || Notification.permission === 'denied');
   }
-  pushRevisado = true;
+  pushRevisado = true; pushVisto = Date.now();
   pintarAvisosCliente();
   if (extraUid) pintarRecordatorioAvisos();
 }
@@ -10857,13 +11032,8 @@ async function activarPush() {
   try {
     const permiso = await Notification.requestPermission();
     if (permiso !== 'granted') { alert('Sin permiso no podemos enviarte avisos. Puedes activarlo en los ajustes del navegador.'); return; }
-    const { data: clave, error } = await db.rpc('push_clave_publica');
-    if (error || !clave) throw error || new Error('Sin clave pública');
-    const reg = await navigator.serviceWorker.ready;
-    const sub = (await reg.pushManager.getSubscription())
-      || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: claveB64(clave) });
-    await registrarSuscripcion(sub);
-    pushActivo = true;
+    const reg = await asegurarSuscripcion();
+    pushActivo = true; pushVisto = Date.now();
     b.classList.add('hidden');
     if (extraUid) pintarPermisoExtra();
     reg.showNotification('Avisos activados', { body: 'Te avisaremos aunque la app esté cerrada.', ...LOGO_AVISO, tag: 'avisos-ok' });
@@ -10875,13 +11045,6 @@ async function activarPush() {
     pintarAvisosCliente();   // la tarjeta del cliente se quita, o pasa a «bloqueados»
     if (extraUid) pintarRecordatorioAvisos();   // y la del chofer
   }
-}
-async function quitarPushDispositivo() {
-  try {
-    const sub = await suscripcionActual();
-    if (sub) { await db.rpc('push_quitar', { p_endpoint: sub.endpoint }); await sub.unsubscribe(); }
-  } catch (e) { /* sin conexión: se limpiará cuando el servidor vea que ya no existe */ }
-  pushActivo = false;
 }
 </script>
 </body>
