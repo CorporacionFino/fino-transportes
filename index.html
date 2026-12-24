@@ -417,16 +417,20 @@
       body .cuentas-extra .btn-fila:not(.hidden) { padding-inline: 0; }
     }
     body .gr-mv { flex-shrink: 0; min-width: 28px; min-height: 28px; }
-    /* Inicio: columnas de crecimiento, una por quincena */
+    /* Inicio: líneas de crecimiento, un punto por quincena */
     .crec { display: grid; gap: 1.25rem; padding-top: .5rem; font-variant-numeric: tabular-nums; }
-    .crec-cols { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .5rem; max-width: 40rem; }
-    .crec-col { display: flex; flex-direction: column; align-items: center; min-width: 0; font-size: .8125rem; line-height: 1.25; text-align: center; color: #46535B; }
-    .crec-n { font-weight: 700; color: #14201A; margin-bottom: .25rem; }
-    .crec-area { position: relative; width: 100%; max-width: 3.5rem; height: 7.5rem; border-bottom: 1px solid #7F8A92; }
-    .crec-area i { position: absolute; left: 0; right: 0; bottom: 0; min-height: 2px; border-radius: 4px 4px 0 0; background: #CFE3D6; }
-    .crec-area i + i { background: var(--verde-marca); }
-    .crec-area.falta::after { content: ''; position: absolute; inset: 55% 0 0; border: 1px dashed #AEB9BF; border-bottom: 0; border-radius: 4px 4px 0 0; }
-    .crec-q { margin-top: .35rem; }
+    .crec-dibujo { max-width: 40rem; font-size: .8125rem; line-height: 1.25; }
+    .crec-area { position: relative; height: 8.5rem; margin: 1.5rem 0; }   /* el margen deja sitio a los montos de arriba y de abajo */
+    .crec-area svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+    .crec-area path { fill: none; stroke: var(--tono); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+    .crec-area path.abierta { stroke-dasharray: 2 7; }
+    .crec-cero { position: absolute; left: 0; right: 0; border-top: 1px solid #AEB9BF; }
+    .crec-p { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--tono); box-shadow: 0 0 0 2px #fff; }
+    .crec-p b { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; font-weight: 700; color: #14201A; text-shadow: 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff, 1px 1px 0 #fff, -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff; }
+    .crec-p.arriba b { bottom: 12px; font-weight: 400; color: #46535B; }
+    .crec-p.abajo b { top: 12px; }
+    .crec-fechas { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); text-align: center; color: #46535B; }
+    .crec-fechas .falta { color: #66727A; }
     .crec-clave { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin-top: .75rem; font-size: .8125rem; color: #46535B; }
     .crec-clave i { display: inline-block; width: .75rem; height: .75rem; margin-right: .35rem; border-radius: 2px; vertical-align: -1px; }
     @media (min-width: 768px) { .crec { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); align-items: center; gap: 2rem; } }
@@ -2866,7 +2870,7 @@ function fraseCrecimiento(lista) {
   }
   return { frase, nota };
 }
-// Inicio: seis columnas, de la quincena más vieja a la más nueva; las que faltan salen vacías con su fecha
+// Inicio: dos líneas (lo facturado y lo que queda), de la quincena más vieja a la más nueva. Las que faltan solo llevan su fecha
 function crecHtml(lista) {
   if (!lista.length) return '';
   const { frase, nota } = fraseCrecimiento(lista), ver = lista.slice(0, 6).reverse();
@@ -2874,18 +2878,25 @@ function crecHtml(lista) {
     const d = new Date(ver[ver.length - 1].hasta + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 10);   // 10 días después cae siempre en el corte siguiente
     ver.push({ ...quincenaCorte(d.toISOString().slice(0, 10)), futura: true });
   }
-  const tope = Math.max(0, ...ver.flatMap(q => [q.cobro || 0, q.margen || 0])) || 1;
-  const alto = (n) => n > 0 ? `<i style="height:${(n / tope * 100).toFixed(2)}%"></i>` : '<i style="height:0;min-height:0"></i>';
+  const hay = (n) => n !== null && n !== undefined;
+  const montos = ver.flatMap(q => [q.cobro, q.margen]).filter(hay), piso = Math.min(0, ...montos), tope = Math.max(0, ...montos);
+  const x = (i) => (i + .5) / 6 * 100, y = (n) => (tope - n) / ((tope - piso) || 1) * 100;
   const entero = (n) => (n < 0 ? '−' : '') + '$' + String(Math.round(Math.abs(n))).replace(/\B(?=(\d{3})+$)/g, '.');
   const mes = (f) => new Date(f + 'T12:00:00Z').toLocaleDateString('es-VE', { month: 'short', timeZone: 'UTC' }).replace('.', '');
   const dias = (q) => Number(q.desde.slice(8)) + '–' + Number(q.hasta.slice(8)), meses = (q) => [...new Set([mes(q.desde), mes(q.hasta)])].join('–');
-  const col = (q) => `<div class="crec-col"><span class="crec-n"${q.margen < 0 ? ' style="color:var(--ambar)"' : ''}>${q.futura ? '&nbsp;' : q.margen === null ? '—' : entero(q.margen)}</span>
-    <span class="crec-area${q.futura ? ' falta' : ''}">${q.futura ? '' : alto(q.cobro) + alto(q.margen)}</span><span class="crec-q">${dias(q)}<br>${meses(q)}</span></div>`;
+  // el tramo hacia la quincena que no ha cerrado va punteado: todavía le falta sumar
+  const linea = (k, tono) => ver.slice(1).map((q, i) => hay(ver[i][k]) && hay(q[k])
+    ? `<path style="--tono:${tono}"${q.actual ? ' class="abierta"' : ''} d="M${x(i).toFixed(2)} ${y(ver[i][k]).toFixed(2)}L${x(i + 1).toFixed(2)} ${y(q[k]).toFixed(2)}"/>` : '').join('');
+  const punto = (k, tono, lado) => ver.map((q, i) => hay(q[k])
+    ? `<span class="crec-p ${lado}" style="--tono:${tono};left:${x(i).toFixed(2)}%;top:${y(q[k]).toFixed(2)}%"><b${q[k] < 0 ? ' style="color:var(--ambar)"' : ''}>${entero(q[k])}</b></span>` : '').join('');
+  const FACT = '#5E9777', QUEDA = 'var(--verde-marca)';
   const leido = ver.filter(q => !q.futura).map(q => 'Del ' + dias(q).replace('–', ' al ') + ' de ' + meses(q) + ': ' + (q.margen === null ? 'falta un dato' : 'facturaste ' + usd(q.cobro) + ', ' + quedo(q.margen).toLowerCase())).join('. ');
   return `<div class="crec"><div class="space-y-2"><p class="text-2xl font-bold text-white">${frase}</p>${nota ? `<p class="text-base sm:text-sm text-slate-400">${nota}</p>` : ''}
       <button type="button" class="min-h-[44px] text-base sm:text-sm text-slate-300 underline" onclick="irACrecimiento()">Ver por empresa</button></div>
-    <div><div class="crec-cols" role="img" aria-label="${esc(leido)}">${ver.map(col).join('')}</div>
-      <p class="crec-clave"><span><i style="background:var(--verde-marca)"></i>Lo que te queda</span><span><i style="background:#CFE3D6"></i>Lo que facturaste</span></p></div></div>`;
+    <div class="crec-dibujo"><div role="img" aria-label="${esc(leido)}"><div class="crec-area"><span class="crec-cero" style="top:${y(0).toFixed(2)}%"></span>
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${linea('cobro', FACT)}${linea('margen', QUEDA)}</svg>${punto('cobro', FACT, 'arriba')}${punto('margen', QUEDA, 'abajo')}</div>
+      <div class="crec-fechas">${ver.map(q => `<span${q.futura ? ' class="falta"' : ''}>${dias(q)}<br>${meses(q)}</span>`).join('')}</div></div>
+      <p class="crec-clave"><span><i style="background:${FACT}"></i>Lo que facturaste</span><span><i style="background:${QUEDA}"></i>Lo que te queda</span>${ver.some((q, i) => i && q.actual) ? '<span>Punteado: todavía no cierra</span>' : ''}</p></div></div>`;
 }
 async function irACrecimiento() {
   await mostrar('adelantos');
