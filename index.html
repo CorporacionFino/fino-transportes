@@ -24,7 +24,7 @@
   <script src="mapa-base.js"></script>
   <link rel="icon" href="logo.jpg" />
   <link rel="manifest" href="manifest.webmanifest" />
-  <meta name="theme-color" content="#1A2027" />
+  <meta name="theme-color" content="#0F5A33" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Fino" />
@@ -32,46 +32,56 @@
   <link rel="apple-touch-icon" href="app/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
-    /* ===== Rediseño visual: señalización vial. Solo estilos; la estructura y los datos no cambian. =====
-       Asfalto (cabecera) · concreto (fondo) · amarillo de línea de calzada (único acento) */
+    /* ===== Diseño: blanco, verde de la marca y líneas finas. Solo estilos; la estructura y los datos no cambian ===== */
     :root {
-      --concreto: #F7F9F8; --superficie: #FFFFFF; --superficie-2: #EAEFEC;
-      --asfalto: #1A2027; --tinta: #161C22; --tinta-2: #2A333B; --tinta-3: #3D4852; --tinta-mute: #55616C;
-      --linea: #DDE4E0; --linea-fuerte: #B9C4BE;
-      --lima: #8CCB3F; --verde-marca: #23803A; --verde-osc: #14532B; --azul: #1B5FA8;
-      --verde: #17663B; --rojo: #A8281F; --ambar: #7F5400;
-      --f-display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
-      --f-texto: 'Barlow', system-ui, -apple-system, 'Segoe UI', sans-serif;
-      --radio: 8px; --cabecera: 64px; --lateral: 14.5rem;
+      --concreto: #FFFFFF; --superficie: #FFFFFF; --superficie-2: #F0F1F0; --gris: #F5F6F5;
+      --tinta: #1A1F1C; --tinta-2: #2A312D; --tinta-3: #3F4843; --tinta-mute: #555E58;
+      --linea: #DFE3E0; --linea-fuerte: #CDD3CF;
+      --verde-marca: #0F5A33; --verde-osc: #0A4326; --verde: #0F5A33; --menu-tinta: #DCEBE2; --menu-linea: #8FB8A1;
+      --azul: #0F5A33; --rojo: #A8281F; --ambar: #7F5400; --foco: #9A6B00;
+      --f-texto: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
+      --radio: 6px; --cabecera: 64px; --lateral: 14rem;
     }
-    body { background: var(--concreto) !important; color: var(--tinta) !important; font-family: var(--f-texto) !important; font-size: 1rem; line-height: 1.5; }
-    h1, h2, h3, h4 { font-family: var(--f-display) !important; letter-spacing: .01em; }
-    h2 { font-size: 1.6rem !important; line-height: 1.1; color: var(--tinta) !important; }
-    h3, h4 { font-family: var(--f-texto) !important; font-weight: 600; letter-spacing: 0; }
+    body { background: var(--concreto) !important; color: var(--tinta) !important; font-family: var(--f-texto) !important; font-size: 1rem; line-height: 1.45; font-variant-numeric: tabular-nums; }
+    h1, h2, h3, h4 { font-family: var(--f-texto) !important; font-weight: 600; letter-spacing: 0; }
+    h2 { font-size: 1.5rem !important; font-weight: 700; line-height: 1.2; color: var(--tinta) !important; }
     h3 { font-size: 1.0625rem !important; line-height: 1.3; }
     h4 { font-size: .975rem !important; }
-    body .text-2xl { font-family: var(--f-display) !important; font-size: 2.1rem !important; line-height: 1 !important; font-variant-numeric: tabular-nums; }
+    body .text-2xl { font-size: 1.65rem !important; font-weight: 700; line-height: 1.1 !important; font-variant-numeric: tabular-nums; }
     table { font-variant-numeric: tabular-nums; }
-    :focus-visible { outline: 2px solid var(--azul) !important; outline-offset: 2px; }
+    :focus-visible { outline: 3px solid var(--foco) !important; outline-offset: 2px; }
+    header, #pestanas, #pestanas-chofer, #vista-cliente.menu-lateral > #pestanas-cliente { --foco: #FFC93C; }   /* sobre el verde, el contorno va claro */
 
     /* Superficies */
     body .bg-slate-950 { background: var(--concreto) !important; }
-    body .bg-slate-900, body .bg-slate-900\/80 { background: var(--superficie) !important; }
-    body .bg-slate-950\/40 { background: #F3F5F7 !important; }
+    body .bg-slate-900 { background: var(--superficie) !important; }
+    body .bg-slate-950\/40 { background: var(--gris) !important; }
     body .bg-slate-800\/60, body .bg-slate-800\/50 { background: var(--superficie-2) !important; }
     body .bg-slate-800 { background: var(--superficie-2) !important; }
-    body input.bg-slate-800, body select.bg-slate-800 { background: #fff !important; color: var(--tinta) !important; }
+    body input.bg-slate-800, body select.bg-slate-800, body textarea.bg-slate-800 { background: #fff !important; color: var(--tinta) !important; }
     body .border-slate-800, body .border-slate-800\/60 { border-color: var(--linea) !important; }
     body .border-slate-700 { border-color: var(--linea-fuerte) !important; }
     body .divide-slate-800 > * { border-color: var(--linea) !important; }
-    body .hover\:bg-slate-800\/40:hover { background: #F1F4F6 !important; }
+    body .hover\:bg-slate-800\/40:hover { background: var(--gris) !important; }
     body .rounded-xl, body .rounded-lg { border-radius: var(--radio) !important; }
     body .rounded-t-lg { border-radius: var(--radio) var(--radio) 0 0 !important; }
     body .rounded-xl { border-color: var(--linea) !important; }
-    body input::placeholder { color: #7A8590; }
-    body .focus\:ring-blue-500:focus { --tw-ring-color: var(--azul) !important; }
+    body input::placeholder, body textarea::placeholder { color: #68716B; }
+    body .focus\:ring-blue-500:focus { --tw-ring-color: var(--verde-marca) !important; }
+
+    /* Secciones: sin tarjeta, separadas por espacio y una línea fina arriba; todo alineado al mismo borde izquierdo */
+    /* Los formularios, desplegables, el mapa y las ventanas emergentes sí conservan su caja */
+    body .bg-slate-900.border.rounded-xl:not(:where(dialog, details, form, #bloque-mapa-viajes)) { border-width: 1px 0 0 !important; border-radius: 0 !important; }
+    body .bg-slate-900.border.rounded-xl.overflow-hidden:not(:where(dialog, details, form, #bloque-mapa-viajes)) { overflow: visible !important; }   /* que no recorte el contorno del foco */
+    body .bg-slate-900.border.rounded-xl:not(:where(dialog, details, form, #bloque-mapa-viajes)):is(.p-3, .p-4, .p-5, .p-6, .px-3, .px-4) { padding-inline: 0 !important; }
+    body .bg-slate-900.border.rounded-xl:not(:where(dialog, details, form, #bloque-mapa-viajes)) :is(div, li, p, summary, form, ul, h3, h4):is(.p-3, .p-4, .px-3, .px-4):not([class*="bg-"]) { padding-inline: 0 !important; }
+    body .bg-slate-900.border.rounded-xl:not(:where(dialog, details, form, #bloque-mapa-viajes)) table :is(th, td):first-child { padding-left: 0 !important; }
+    body .bg-slate-900.border.rounded-xl:not(:where(dialog, details, form, #bloque-mapa-viajes)) table :is(th, td):last-child { padding-right: 0 !important; }
+    /* sin caja dentro de caja: las de adentro pasan a líneas */
+    body .bg-slate-900.border.rounded-xl:not(dialog) :is(div, li, section).rounded-lg.border:not([class*="bg-"]) { border-width: 1px 0 0 !important; border-radius: 0 !important; padding-inline: 0 !important; }
+    body .bg-slate-900.border.rounded-xl:not(dialog) details.rounded-lg.border :is(summary, ul).px-3 { padding-inline: .75rem !important; }
 
     /* Texto */
     body .text-white, body .text-slate-100 { color: var(--tinta) !important; }
@@ -82,143 +92,128 @@
     body .text-rose-300, body .text-rose-400 { color: var(--rojo) !important; }
     body .text-amber-300 { color: var(--ambar) !important; }
     body .text-sky-300 { color: #17598F !important; }
-    body .text-blue-400, body .text-blue-300 { color: var(--azul) !important; }
+    body .text-blue-400, body .text-blue-300 { color: var(--azul) !important; font-weight: 600; }
     body .hover\:text-white:hover { color: var(--tinta) !important; }
-    body .hover\:text-blue-300:hover { color: #123F73 !important; }
+    body .hover\:text-blue-300:hover { color: var(--verde-osc) !important; text-decoration: underline; }
     body .hover\:text-rose-300:hover { color: #7C1C15 !important; }
-    body .accent-blue-500, body .accent-blue-600 { accent-color: var(--tinta); }
+    body .accent-blue-500, body .accent-blue-600 { accent-color: var(--verde-marca); }
     body .text-\[\#188038\] { color: #137333 !important; }
 
-    /* Cabecera: asfalto con la línea central amarilla como firma */
-    header { background: #fff !important; border: 0 !important; position: sticky; }
-    header::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--linea); }
-    header h1 { color: var(--verde-osc) !important; font-size: 1.35rem !important; text-transform: uppercase; letter-spacing: .05em; line-height: 1; white-space: nowrap; }
-    .logo-marca { height: 40px; width: 40px; object-fit: contain; mix-blend-mode: multiply; }
-    header > div:first-child { padding-top: .5rem !important; padding-bottom: .6rem !important; flex-wrap: nowrap !important; }
-    @media (min-width: 768px) { header h1 { font-size: 1.6rem !important; } .logo-marca { height: 48px; width: 48px; } }
+    /* Cabecera verde. En computadora con menú lateral pasa a ser la columna de la izquierda (más abajo) */
+    header { background: var(--verde-marca); color: #fff; position: sticky; }
+    header h1 { color: #fff !important; font-size: 1.2rem !important; font-weight: 700; line-height: 1.15; }
+    .logo-marca { height: 36px; width: 36px; object-fit: contain; }
+    header > div:first-child { padding-top: .5rem !important; padding-bottom: .5rem !important; }
+    header :is(#btn-menu, #btn-ayuda, #btn-salir) { background: transparent !important; color: #fff !important; border: 1px solid var(--menu-linea) !important; font-weight: 600; }
+    header :is(#btn-menu, #btn-ayuda, #btn-salir):hover { background: var(--verde-osc) !important; }
+    header #btn-avisos { background: #fff !important; color: var(--verde-marca) !important; border: 1px solid #fff !important; font-weight: 700; }
+    #ayuda-panel a { background: #fff !important; color: var(--verde-marca) !important; border: 1px solid var(--linea-fuerte) !important; font-weight: 600; }
 
-    /* Botones */
-    body .bg-blue-600 { background: var(--verde-marca) !important; color: #fff !important; font-weight: 600; }
-    body .hover\:bg-blue-500:hover { background: var(--verde-osc) !important; }
+    /* Botones: uno principal verde lleno; los demás blancos con borde */
+    body .bg-blue-600, body .bg-emerald-600, body button.bg-sky-600 { background: var(--verde-marca) !important; color: #fff !important; font-weight: 600; }
+    body .hover\:bg-blue-500:hover, body .hover\:bg-emerald-500:hover, body button.bg-sky-600:hover { background: var(--verde-osc) !important; }
     body .bg-slate-700 { background: var(--tinta-2) !important; color: #fff !important; }
     body .hover\:bg-slate-600:hover { background: var(--tinta) !important; }
     body .bg-slate-700.text-white { color: #fff !important; }
-    body button.bg-slate-700, body a.bg-slate-700, body button.bg-slate-700.text-white, body a.bg-slate-700.text-white { background: #fff !important; color: var(--tinta-2) !important; border: 1px solid var(--linea-fuerte) !important; font-weight: 600; }
-    body button.bg-slate-700:hover, body a.bg-slate-700:hover { background: #EEF3F0 !important; border-color: var(--tinta-mute) !important; }
-    body .bg-emerald-600 { background: #1E7B4A !important; color: #fff !important; }
-    body .hover\:bg-emerald-500:hover { background: #17663B !important; }
+    body button.bg-slate-700, body a.bg-slate-700, body button.bg-slate-700.text-white, body a.bg-slate-700.text-white,
+    body button.bg-sky-700, body a.bg-sky-700, body a.bg-sky-700.text-white, body button[data-chat][data-chat] { background: #fff !important; color: var(--tinta) !important; border: 1px solid var(--linea-fuerte) !important; font-weight: 600; }
+    body button.bg-slate-700:hover, body a.bg-slate-700:hover, body button.bg-sky-700:hover, body a.bg-sky-700:hover, body button[data-chat][data-chat]:hover { background: var(--superficie-2) !important; }
+    /* en las listas del administrador el botón que se repite en cada fila va sin relleno */
+    #vista-admin li :is(button, a):is(.bg-blue-600, .bg-emerald-600):not(.tab) { background: #fff !important; color: var(--verde-marca) !important; border: 1px solid var(--verde-marca) !important; }
+    #vista-admin li :is(button, a):is(.bg-blue-600, .bg-emerald-600):not(.tab):hover { background: var(--superficie-2) !important; }
     /* botones de color: letra blanca siempre legible */
     body button.bg-amber-600 { background: #8A5A00 !important; color: #fff !important; }
     body button.bg-amber-600:hover { background: #6B4700 !important; }
-    body button[class*='bg-emerald-7'], body button[class*='bg-sky-7'], body .bg-sky-700.text-white { color: #fff !important; }
+    body button[class*='bg-emerald-7'] { color: #fff !important; }
     body .bg-rose-600 { background: #B3261E !important; color: #fff !important; }
     body .hover\:bg-rose-500:hover { background: #8F1D17 !important; }
     body button, body a.bg-slate-700, body a.bg-emerald-600 { font-family: var(--f-texto); }
-    body .hover\:bg-slate-700:hover { background: #D5DCE2 !important; }
-    body .hover\:bg-slate-800:hover { background: #D5DCE2 !important; }
+    body .hover\:bg-slate-700:hover, body .hover\:bg-slate-800:hover { background: #E3E7E4 !important; }
+    /* Acciones que quitan o rechazan: contorno rojo; el rojo lleno queda para "Finalizar" del chofer */
+    #vista-admin button.bg-rose-600, #vista-admin button.bg-rose-700 { background: #fff !important; color: var(--rojo) !important; border: 1px solid #E2A29C !important; font-weight: 600; }
+    #vista-admin button.bg-rose-600:hover, #vista-admin button.bg-rose-700:hover { background: #FBEDEB !important; }
 
-    /* Pestañas: placas de señal */
-    /* Barra de pestañas tipo SaaS: una sola línea que se desliza en el celular */
-    #pestanas, #pestanas-cliente, #pestanas-chofer { flex-wrap: nowrap !important; overflow-x: auto; gap: .25rem !important; padding: .25rem; background: var(--superficie); border: 1px solid var(--linea);
-      border-radius: 10px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
-    #pestanas::-webkit-scrollbar, #pestanas-cliente::-webkit-scrollbar, #pestanas-chofer::-webkit-scrollbar { display: none; }
+    /* Menús: verdes en los tres paneles; el cliente sin menú lateral usa la barra subrayada */
+    #pestanas, #pestanas-cliente, #pestanas-chofer { flex-wrap: nowrap !important; gap: .15rem !important; scrollbar-width: thin; }
+    .tab { flex: 0 0 auto; white-space: nowrap; background: transparent; color: var(--tinta-mute); border: 0 !important; border-radius: var(--radio) !important;
+      font-family: var(--f-texto); font-size: .9rem !important; font-weight: 500; padding: .5rem .8rem !important; }
+    .tab { transition: none !important; }   /* la sección marcada cambia al instante */
+    .tab:hover { background: var(--gris) !important; }
+    :is(#pestanas, #pestanas-chofer, #vista-cliente.menu-lateral > #pestanas-cliente) { flex-direction: column; overflow-x: hidden; overflow-y: auto; background: var(--verde-marca); color: var(--menu-tinta); }
+    :is(#pestanas, #pestanas-chofer, #vista-cliente.menu-lateral > #pestanas-cliente) .tab { display: flex; align-items: center; justify-content: space-between; gap: .5rem; width: 100%; text-align: left; white-space: normal; color: var(--menu-tinta); }
+    :is(#pestanas, #pestanas-chofer, #vista-cliente.menu-lateral > #pestanas-cliente) .tab:hover { background: var(--verde-osc) !important; }
+    :is(#pestanas, #pestanas-chofer, #vista-cliente.menu-lateral > #pestanas-cliente) .tab.bg-blue-600 { background: #fff !important; color: var(--verde-marca) !important; font-weight: 700; }
+    .tab .ico { display: none; }   /* los menús van solo con texto */
+    .menu-num { margin-left: auto; font-weight: 700; }
+    :is(#pestanas, #pestanas-chofer, #vista-cliente.menu-lateral > #pestanas-cliente) .tab:focus-visible { outline-offset: -3px; }
+    .menu-queda { flex: none; margin-top: auto; padding: 1rem .8rem .25rem; border-top: 1px solid #3E7D5B; text-align: left; color: var(--menu-tinta); font-size: .875rem; }
+    .menu-queda b { display: block; font-size: 1.5rem; line-height: 1.2; color: #fff; overflow-wrap: anywhere; }
+    .menu-queda[hidden] { display: none; }
+    /* Subsecciones y pestañas del cliente: texto subrayado con línea verde */
+    .subsec, #vista-cliente:not(.menu-lateral) > #pestanas-cliente { display: flex; flex-wrap: wrap !important; gap: 0 1.25rem !important; border-bottom: 1px solid var(--linea); }
+    .subsec.hidden { display: none; }
+    .subsec button, #vista-cliente:not(.menu-lateral) > #pestanas-cliente .tab { min-height: 44px; padding: .35rem 0 !important; font-weight: 500; color: var(--tinta-mute); border-bottom: 3px solid transparent !important; border-radius: 0 !important; }
+    .subsec button[aria-current="page"], #vista-cliente:not(.menu-lateral) > #pestanas-cliente .tab.bg-blue-600 { background: transparent !important; color: var(--verde-marca) !important; font-weight: 700; border-bottom-color: var(--verde-marca) !important; }
 
-    /* Barra lateral (administrador): fija a la izquierda en PC, y como menú deslizable en el celular */
-    #vista-admin { display: grid; grid-template-columns: 13.5rem minmax(0, 1fr); column-gap: 1.5rem; align-items: start; }
-    #vista-admin.hidden { display: none; }
-    #vista-admin > * { margin-top: 0 !important; grid-column: 2; }
-    #vista-admin > #pestanas { grid-column: 1; grid-row: 1 / span 40; position: sticky; top: 5.5rem; flex-direction: column;
-      overflow-x: visible; overflow-y: auto; max-height: calc(100vh - 7rem); padding: .5rem; gap: .15rem !important; }
-    #vista-admin > #pestanas .tab { display: block; width: 100%; text-align: left; font-size: .9rem !important; padding: .6rem .85rem !important; }
     #btn-menu, #velo-menu { display: none; }
+    #pestanas-chofer .insignia, #barra-chofer .insignia { font-size: .75rem; min-width: 1.25rem; text-align: center; padding: 0 .35rem; border-radius: 999px; background: #B45309; color: #fff; }
+    .sec-chofer.hidden { display: none; }
+    #barra-chofer { display: none; }
     @media (max-width: 767px) {
-      #vista-admin { display: block; }
-      #vista-admin > * + * { margin-top: 1.5rem !important; }
-      #vista-admin > #pestanas { position: fixed; top: 0; left: 0; bottom: 0; width: 78%; max-width: 18rem; max-height: none; z-index: 1300;
-        border-radius: 0; padding: 4.5rem .75rem 1rem; transform: translateX(-105%); box-shadow: 4px 0 24px rgba(0,0,0,.25);
+      #vista-admin > * + *, #vista-chofer > * + * { margin-top: 1.5rem !important; }
+      #vista-admin > #pestanas, #vista-chofer > #pestanas-chofer, #vista-cliente.menu-lateral > #pestanas-cliente { position: fixed; top: 0; left: 0; bottom: 0; width: 78%; max-width: 18rem; max-height: none; z-index: 1300;
+        padding: 4.5rem .75rem 1rem; transform: translateX(-105%); margin-top: 0 !important;
         /* Cerrado: fuera de pantalla Y fuera del orden de Tab y de los lectores de pantalla */
         visibility: hidden; transition: transform .2s ease, visibility 0s linear .2s; }
-      body.menu-abierto #vista-admin > #pestanas { transform: translateX(0); visibility: visible; transition: transform .2s ease, visibility 0s; }
+      body.menu-abierto #vista-admin > #pestanas, body.menu-abierto #vista-chofer > #pestanas-chofer, body.menu-abierto #vista-cliente.menu-lateral > #pestanas-cliente { transform: translateX(0); visibility: visible; transition: transform .2s ease, visibility 0s; }
       #btn-menu.visible { display: inline-flex; }
       body.menu-abierto #velo-menu { display: block; position: fixed; inset: 0; background: rgba(11,31,20,.45); z-index: 1250; }
+      .menu-queda { display: none; }
+      /* Barra de accesos del chofer: fija abajo. Por encima de los controles del mapa (1000) y por debajo del velo y el cajón */
+      #vista-chofer { padding-bottom: calc(4rem + env(safe-area-inset-bottom)); }
+      #vista-chofer > #barra-chofer { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); position: fixed; left: 0; right: 0; bottom: 0; margin: 0 !important; z-index: 1100;
+        background: var(--superficie); border-top: 1px solid var(--linea); padding-bottom: env(safe-area-inset-bottom); }
+      #barra-chofer button { position: relative; display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 56px; padding: .35rem .1rem; font-size: .75rem; font-weight: 500; line-height: 1.2; color: var(--tinta-3); }
+      #barra-chofer button[aria-current="page"] { background: var(--superficie-2); color: var(--verde-marca); font-weight: 700; }
+      #barra-chofer .con-ico { display: flex; flex-direction: column; align-items: center; gap: .2rem; }
+      #barra-chofer .insignia { position: absolute; top: .2rem; left: calc(50% + .35rem); }
+      /* con el teclado abierto se quita para no tapar lo que se está escribiendo */
+      body:has(input:not([type="checkbox"]):not([type="radio"]):focus, textarea:focus) #vista-chofer > #barra-chofer { display: none; }
     }
-    @media (prefers-reduced-motion: reduce) { #vista-admin > #pestanas, body.menu-abierto #vista-admin > #pestanas { transition: none; } }
+    @media (prefers-reduced-motion: reduce) { #vista-admin > #pestanas, body.menu-abierto #vista-admin > #pestanas, #vista-chofer > #pestanas-chofer, body.menu-abierto #vista-chofer > #pestanas-chofer, #vista-cliente.menu-lateral > #pestanas-cliente, body.menu-abierto #vista-cliente.menu-lateral > #pestanas-cliente { transition: none; } }
     /* Mapa a pantalla completa */
     .mapa-btn-completa { width: 34px; height: 34px; background: #fff; color: #1f2937; border: 2px solid rgba(0,0,0,.2) !important; border-radius: 4px; font-size: 18px; line-height: 1; cursor: pointer; }
     .mapa-btn-completa:hover { background: #f4f4f4; }
     .mapa-boton-ruta { margin: 0 12px 28px 0 !important; }
     .mapa-completa { position: fixed !important; inset: 0; z-index: 2000 !important; height: 100vh !important; max-height: none !important; width: 100vw !important; border-radius: 0 !important; }
     body.mapa-completa-abierto { overflow: hidden; }
-    /* Barra lateral del conductor: la misma que la del administrador */
-    #vista-chofer, #vista-cliente.menu-lateral { display: grid; grid-template-columns: 13.5rem minmax(0, 1fr); column-gap: 1.5rem; align-items: start; }
-    #vista-chofer.hidden, #vista-cliente.menu-lateral.hidden { display: none; }
-    #vista-chofer > *, #vista-cliente.menu-lateral > * { margin-top: 0 !important; grid-column: 2; }
-    #vista-chofer > * + * { margin-top: 1.5rem !important; }
-    #vista-chofer > #pestanas-chofer, #vista-cliente.menu-lateral > #pestanas-cliente { grid-column: 1; grid-row: 1 / span 40; position: sticky; top: 5.5rem; flex-direction: column;
-      overflow-x: visible; overflow-y: auto; max-height: calc(100vh - 7rem); padding: .5rem; gap: .15rem !important; margin-top: 0 !important; }
-    #vista-chofer > #pestanas-chofer .tab, #vista-cliente.menu-lateral > #pestanas-cliente .tab { display: flex; align-items: center; justify-content: space-between; gap: .5rem; width: 100%; text-align: left; font-size: .9rem !important; padding: .6rem .85rem !important; }
-    #pestanas-chofer .insignia, #barra-chofer .insignia { font-size: .7rem; min-width: 1.25rem; text-align: center; padding: 0 .35rem; border-radius: 999px; background: #B45309; color: #fff; }
-    .sec-chofer.hidden { display: none; }
-    #barra-chofer { display: none; }
-    @media (max-width: 767px) {
-      #vista-chofer, #vista-cliente.menu-lateral { display: block; }
-      #vista-chofer > * + * { margin-top: 1.5rem !important; }
-      #vista-chofer > #pestanas-chofer, #vista-cliente.menu-lateral > #pestanas-cliente { position: fixed; top: 0; left: 0; bottom: 0; width: 78%; max-width: 18rem; max-height: none; z-index: 1300;
-        border-radius: 0; padding: 4.5rem .75rem 1rem; transform: translateX(-105%); box-shadow: 4px 0 24px rgba(0,0,0,.25);
-        visibility: hidden; transition: transform .2s ease, visibility 0s linear .2s; margin-top: 0 !important; }
-      body.menu-abierto #vista-chofer > #pestanas-chofer, body.menu-abierto #vista-cliente.menu-lateral > #pestanas-cliente { transform: translateX(0); visibility: visible; transition: transform .2s ease, visibility 0s; }
-      /* Barra de accesos del chofer: fija abajo. Por encima de los controles del mapa (1000) y por debajo del velo y el cajón */
-      #vista-chofer { padding-bottom: calc(4rem + env(safe-area-inset-bottom)); }
-      #vista-chofer > #barra-chofer { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); position: fixed; left: 0; right: 0; bottom: 0; margin: 0 !important; z-index: 1100;
-        background: var(--superficie); border-top: 1px solid var(--linea); padding-bottom: env(safe-area-inset-bottom); }
-      #barra-chofer button { position: relative; display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 56px; padding: .35rem .1rem; font-size: .75rem; font-weight: 500; line-height: 1.2; color: var(--tinta-3); }
-      #barra-chofer button[aria-current="page"] { background: #E0F0E3; color: var(--verde-osc); font-weight: 600; }
-      #barra-chofer .con-ico { display: flex; flex-direction: column; align-items: center; gap: .2rem; }
-      #barra-chofer .insignia { position: absolute; top: .2rem; left: calc(50% + .35rem); }
-      /* con el teclado abierto se quita para no tapar lo que se está escribiendo */
-      body:has(input:not([type="checkbox"]):not([type="radio"]):focus, textarea:focus) #vista-chofer > #barra-chofer { display: none; }
-    }
-    @media (prefers-reduced-motion: reduce) { #vista-chofer > #pestanas-chofer, body.menu-abierto #vista-chofer > #pestanas-chofer, #vista-cliente.menu-lateral > #pestanas-cliente, body.menu-abierto #vista-cliente.menu-lateral > #pestanas-cliente { transition: none; } }
-    .tab { flex: 0 0 auto; white-space: nowrap; background: transparent; color: var(--tinta-3); border: 0 !important; border-radius: 8px !important;
-      font-family: var(--f-texto); font-size: .85rem !important; font-weight: 600; padding: .45rem .8rem !important; }
-    .tab { transition: none !important; }   /* la sección marcada cambia al instante */
-    .tab:hover { background: #EEF2F0 !important; }
-    .tab.bg-blue-600 { background: #E0F0E3 !important; color: var(--verde-osc) !important; }
-    body .border-blue-500 { border-color: var(--lima) !important; }
+    body .border-blue-500 { border-color: var(--verde-marca) !important; }
 
     /* Tablas */
     thead th { font-family: var(--f-texto); font-size: .8125rem !important; font-weight: 600; color: var(--tinta-mute) !important; }
     thead { border-color: var(--linea) !important; }
+    body thead.bg-slate-800\/60 { background: transparent !important; border-bottom: 1px solid var(--linea-fuerte); }
 
-    /* Estados (insignias y avisos) */
+    /* Avisos con fondo de color */
     body .bg-amber-500\/20 { background: #FBEBB8 !important; border-color: #E3C25A !important; }
     body .bg-emerald-500\/20 { background: #CDEBD8 !important; border-color: #8CC7A3 !important; }
     body .bg-rose-500\/20, body .bg-rose-500\/10 { background: #F8D9D6 !important; border-color: #E2A29C !important; }
     body .bg-sky-500\/10 { background: #D9E8F6 !important; border-color: #9CC0E2 !important; }
+    /* Estados: solo texto de color, sin píldora ni fondo (los filtros, contadores y la conexión no entran aquí) */
+    body span.rounded-full.border.px-2:not(.chip-ruta):not(.chip-f):not(:where(#status-badge)) { background: transparent !important; border: 0 !important; padding: 0 !important; font-weight: 600; }
 
-    .tarjeta-link { display: flex; flex-direction: column; justify-content: flex-start; align-items: flex-start; width: 100%; font: inherit; cursor: pointer; transition: border-color .18s ease-out, box-shadow .18s ease-out; }
-    .tarjeta-link:hover { border-color: var(--verde-marca) !important; box-shadow: 0 1px 0 var(--verde-marca); }
-    .tarjeta-link:active { transform: scale(.985); }
+    .tarjeta-link { display: flex; flex-direction: column; justify-content: flex-start; align-items: flex-start; width: 100%; font: inherit; cursor: pointer; }
+    .tarjeta-link:hover { background: var(--gris) !important; }
     .flecha::after { content: ' ▾'; color: var(--verde-marca); }   /* se abre y se cierra */
     details[open] > summary .flecha::after { content: ' ▴'; }
-    .plegada > li:not(:first-child):not([data-fijo]) { display: none; }   /* bloques del Inicio: solo la primera línea */
-    #pestanas .tab:not(.bg-blue-600), #pestanas-chofer .tab:not(.bg-blue-600), #vista-cliente.menu-lateral > #pestanas-cliente .tab:not(.bg-blue-600) { font-weight: 500; }
-    /* Resúmenes: una sola tira con divisiones, no tarjetas sueltas */
-    .tira { display: flex !important; flex-wrap: wrap; gap: 0 !important; background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--radio); overflow: hidden; }
+    /* Resúmenes: una sola tira con una línea arriba, no tarjetas sueltas */
+    .tira { display: flex !important; flex-wrap: wrap; gap: 0 2rem !important; border-top: 1px solid var(--linea); }
     .tira.hidden, .tira:empty { display: none !important; }
-    body .tira > .rounded-xl, body .tira > .rounded-lg { border-radius: 0 !important; }
     body input.rounded-lg:not([type="checkbox"]):not([type="radio"]), body select.rounded-lg { min-height: 40px; }
-    .tira.tira.tira > * { background: transparent !important; flex: 1 1 10rem; width: auto !important; min-width: 0; border: 0 !important; border-radius: 0 !important; box-shadow: 1px 0 0 var(--linea), 0 1px 0 var(--linea) !important; padding: .9rem 1.25rem !important; }
-    .tira.tira.tira > button:hover { background: #F3F8F4 !important; }
-    .tira .text-2xl { font-size: 1.8rem !important; }
-    #fg-resumen { border: 0; border-radius: 0; border-block: 1px solid var(--linea); }
-    @media (max-width: 767px) { .tira.tira.tira > * { flex-basis: 34%; padding: .65rem .85rem !important; } }
-    /* Acciones que quitan o rechazan: contorno rojo; el rojo lleno queda para "Finalizar" del chofer */
-    #vista-admin button.bg-sky-700, body button[data-chat][data-chat] { background: #fff !important; color: var(--tinta-2) !important; border: 1px solid var(--linea-fuerte) !important; font-weight: 600; }
-    #vista-admin button.bg-sky-700:hover, body button[data-chat][data-chat]:hover { background: #EEF3F0 !important; }
-    #vista-admin button.bg-rose-600, #vista-admin button.bg-rose-700 { background: #fff !important; color: var(--rojo) !important; border: 1px solid #E2A29C !important; font-weight: 600; }
-    #vista-admin button.bg-rose-600:hover, #vista-admin button.bg-rose-700:hover { background: #FBEDEB !important; }
-    body thead.bg-slate-800\/60 { background: #F7F9F8 !important; }
+    .tira.tira.tira > * { background: transparent !important; flex: 1 1 9rem; width: auto !important; min-width: 0; border: 0 !important; border-radius: 0 !important; padding: .9rem 0 !important; }
+    .tira .text-2xl { font-size: 1.45rem !important; }
+    #fg-resumen { border-block: 1px solid var(--linea); }
+    @media (max-width: 767px) { .tira.tira.tira > * { flex-basis: 34%; padding: .65rem 0 !important; } .tira { gap: 0 1rem !important; } }
     #tabs-empresa [aria-selected="true"] { background: transparent !important; color: var(--verde-osc) !important; border-color: var(--verde-marca) !important; font-weight: 600; }
     button, summary, a { touch-action: manipulation; }
     input[type="date"], input[type="month"], input[type="time"] { line-height: 1.25rem; }
@@ -227,20 +222,20 @@
     .sol-datos { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .15rem .9rem; font-size: .9rem; max-width: 65ch; }
     .sol-datos dt { color: var(--tinta-3); }
     .sol-datos dd { color: var(--tinta); overflow-wrap: anywhere; }
-    .ico { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; opacity: .75; }
-    .tab .con-ico { display: inline-flex; align-items: center; gap: .65rem; }
-    .tab.bg-blue-600 .ico { opacity: 1; }
-    .grupo-menu { font-size: .75rem; font-weight: 500; color: var(--tinta-mute); padding: 1rem .85rem .3rem; }
-    .grupo-menu:first-child { padding-top: .25rem; }
-    /* En PC el menú va pegado a la izquierda, a todo el alto, y el contenido ocupa el resto */
+    .ico { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+    /* Computadora: el menú a la izquierda, a todo el alto, y el contenido ocupa el resto */
     @media (min-width: 768px) {
-      header > div:first-child { max-width: none !important; height: var(--cabecera); padding: 0 1.25rem 3px !important; }
-      #vista-admin, #vista-chofer, #vista-cliente.menu-lateral { display: block; }
+      header > div:first-child { max-width: none !important; min-height: var(--cabecera); padding: 0 1.25rem !important; }
       #vista-admin > * + *, #vista-chofer > * + * { margin-top: 1.25rem !important; }
-      #vista-admin > #pestanas, #vista-chofer > #pestanas-chofer, #vista-cliente.menu-lateral > #pestanas-cliente { position: fixed; top: var(--cabecera); left: 0; bottom: 0; width: var(--lateral); max-height: none; margin: 0 !important;
-        padding: 1rem .75rem; border: 0; border-right: 1px solid var(--linea); border-radius: 0; z-index: 900; }
-      #vista-admin > #pestanas .tab, #vista-chofer > #pestanas-chofer .tab, #vista-cliente.menu-lateral > #pestanas-cliente .tab { padding: .5rem .85rem !important; }
-      body:has(#vista-admin:not(.hidden)) main, body:has(#vista-chofer:not(.hidden)) main, body:has(#vista-cliente.menu-lateral:not(.hidden)) main { margin-left: var(--lateral) !important; margin-right: 0 !important; padding: 1.5rem 2rem 3rem !important; max-width: 78rem !important; }
+      #vista-admin > #pestanas, #vista-chofer > #pestanas-chofer, #vista-cliente.menu-lateral > #pestanas-cliente { position: fixed; top: var(--cabecera); left: 0; bottom: var(--lat-abajo, 11rem); width: var(--lateral); margin: 0 !important; padding: .5rem .75rem 1rem; z-index: 1041; }
+      body:has(#vista-app:not(.hidden) :is(#vista-admin:not(.hidden), #vista-chofer:not(.hidden), #vista-cliente.menu-lateral:not(.hidden))) header { position: fixed; top: 0; bottom: 0; left: 0; width: var(--lateral); z-index: 1040; }
+      body:has(#vista-app:not(.hidden) :is(#vista-admin:not(.hidden), #vista-chofer:not(.hidden), #vista-cliente.menu-lateral:not(.hidden))) header > div:first-child { height: 100%; margin: 0; padding: 0 !important; flex-wrap: nowrap !important; flex-direction: column; justify-content: space-between; align-items: stretch; }
+      body:has(#vista-app:not(.hidden) :is(#vista-admin:not(.hidden), #vista-chofer:not(.hidden), #vista-cliente.menu-lateral:not(.hidden))) header > div:first-child > div:first-child { flex: none; height: var(--cabecera); padding: 0 1rem; gap: .6rem; }
+      body:has(#vista-app:not(.hidden) :is(#vista-admin:not(.hidden), #vista-chofer:not(.hidden), #vista-cliente.menu-lateral:not(.hidden))) #cab-acciones { flex-direction: column; flex-wrap: nowrap; align-items: stretch; margin: 0; padding: .75rem; gap: .5rem; border-top: 1px solid #3E7D5B; }
+      body:has(#vista-app:not(.hidden) :is(#vista-admin:not(.hidden), #vista-chofer:not(.hidden), #vista-cliente.menu-lateral:not(.hidden))) #status-badge { text-align: center; }
+      body:has(#vista-app:not(.hidden) :is(#vista-admin:not(.hidden), #vista-chofer:not(.hidden), #vista-cliente.menu-lateral:not(.hidden))) #ayuda-panel { position: fixed; top: auto; right: auto; bottom: .75rem; left: calc(var(--lateral) + .5rem); max-width: calc(100vw - var(--lateral) - 1rem); }
+      body:has(#vista-app:not(.hidden) :is(#vista-admin:not(.hidden), #vista-chofer:not(.hidden), #vista-cliente.menu-lateral:not(.hidden))) main { margin-left: var(--lateral) !important; margin-right: 0 !important; padding: 1.5rem 2rem 3rem !important; max-width: 78rem !important; }
+      body:has(#vista-app:not(.hidden) :is(#vista-admin:not(.hidden), #vista-chofer:not(.hidden), #vista-cliente.menu-lateral:not(.hidden))) #banda-red { margin-left: var(--lateral); top: 0; }
       body:has(#vista-app.hidden) main { margin-left: auto !important; margin-right: auto !important; }
     }
     /* Inicio: las cuentas de la quincena, leídas como una resta */
@@ -249,7 +244,7 @@
     .cuentas-extra { margin-top: .9rem; font-size: .875rem; color: var(--tinta-mute); }
     .cuentas-extra button { color: var(--azul); font-weight: 500; }
     .cuentas-extra button:hover { text-decoration: underline; }
-    .cuentas-cifra { font-family: var(--f-display); font-weight: 600; font-size: 3.25rem; line-height: 1; font-variant-numeric: tabular-nums; margin: .35rem 0 .9rem; }
+    .cuentas-cifra { font-weight: 700; font-size: 2.6rem; line-height: 1.05; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; margin: .35rem 0 .9rem; }
     .cuentas-barra { display: flex; gap: 2px; height: 8px; border-radius: 4px; overflow: hidden; }
     .cuentas-barra i, .cuentas-clave i { background: var(--c); }
     .cuentas-clave { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin-top: .6rem; font-size: .8125rem; color: var(--tinta-3); }
@@ -257,19 +252,71 @@
     .cuentas-filas { border-left: 1px solid var(--linea); display: flex; flex-direction: column; }
     .cuenta { flex: 1 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .1rem 1rem; padding: 1rem 1.5rem; text-align: left; width: 100%; }
     .cuenta + .cuenta { border-top: 1px solid var(--linea); }
-    button.cuenta:hover { background: #F3F8F4; }
+    button.cuenta:hover { background: var(--gris); }
     button.cuenta:hover b { text-decoration: underline; text-underline-offset: 3px; }
     .cuenta b { font-weight: 600; }
-    .cuenta .monto { font-family: var(--f-display); font-weight: 600; font-size: 1.6rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+    .cuenta .monto { font-weight: 700; font-size: 1.35rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
     .cuenta small { display: block; font-size: .8125rem; color: var(--tinta-mute); }
-    .ini-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; align-items: start; }
-    .ruta-hora { width: 5rem; flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
-    .cuenta-num { display: inline-block; min-width: 1.5rem; padding: 0 .45rem; margin-left: .35rem; border-radius: 999px; background: #FBEBB8; color: #6B4700; font-size: .8125rem; font-weight: 600; text-align: center; }
+    /* Inicio por tareas: la lista a la izquierda y el detalle a la derecha; en menos de 1024 px, una cosa a la vez */
+    .tar { --lista: 24rem; display: grid; grid-template-columns: minmax(0, var(--lista)) minmax(0, 1fr); align-items: start; }
+    .tar-cola { display: flex; flex-direction: column; min-width: 0; padding-bottom: 1rem; background: var(--gris); }
+    .tar-det { display: flex; flex-direction: column; gap: 1rem; min-width: 0; scroll-margin-top: calc(var(--alto-cabecera, 6rem) + 1rem); }
+    #tar-fecha { display: none; padding: 1.4rem 1.25rem .25rem; }
+    .tar-cola .tar-grupo { padding: 1.1rem 1.25rem .4rem; font-size: .875rem !important; font-weight: 600; color: var(--tinta-mute); }
+    .tar-cola li.px-4 { padding-inline: 1.25rem; }
+    #rh-resumen { padding: 0 1.25rem .4rem; }
+    #rh-resumen:empty { display: none; }
+    .tar-it { display: block; width: 100%; min-height: 44px; padding: .75rem 1.25rem; text-align: left; border-top: 1px solid var(--linea); }
+    .tar-it:hover { background: var(--superficie-2); }
+    .tar-it:focus-visible { outline-offset: -3px; }
+    .tar-it[aria-current] { background: #fff; box-shadow: inset 0 0 0 2px var(--verde-marca); }
+    .tar-t, .tar-l { display: block; overflow-wrap: anywhere; }
+    .tar-det h3#tar-titulo { font-size: 1.6rem !important; font-weight: 700; line-height: 1.2; }
+    /* un solo título y una sola explicación: los de la sección prestada sobran */
+    #tar-alojo #dn-admin-titulo, #tar-alojo #ext-titulo, #tar-det #ss-titulo, #tar-det .cuentas-queda > h3,
+    #tar-alojo #p-solicitudes > div:first-child h3, #tar-alojo #p-extras-precio > div:first-child > div:first-child { display: none; }
+    #tar-det .cuentas-queda { padding-left: 0; }
+    #tar-det .cuenta { padding-inline: 1.5rem 0; }
+    .tar-t { font-weight: 600; }
+    #pr-lista .tar-l { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    #tar-titulo:empty, #tar-cuerpo:empty, #tar-alojo:empty { display: none; }
+    .tar-volver { align-self: flex-start; min-height: 44px; }
+    .tar-partes { list-style: disc; padding-left: 1.25rem; }
+    .tar-datos > div { display: flex; justify-content: space-between; gap: 1rem; padding: .6rem 0; border-top: 1px solid var(--linea); }
+    .tar-datos dd { text-align: right; font-weight: 600; }
+    .tar-cola .accesos { grid-template-columns: minmax(0, 1fr); padding: 0 1.25rem; }
+    .tar-cola .accesos button { flex-direction: row; min-height: 52px; }
+    .tar-cola [data-como] { padding: 1rem 1.25rem 0; }
+    @media screen and (min-width: 1024px) {
+      .tar-volver { display: none; }
+      /* Hoy: la columna de la lista va pegada al menú, a todo el alto y con su propio desplazamiento */
+      body:has(#vista-app:not(.hidden) > #vista-admin:not(.hidden) > #p-inicio:not(.hidden)) main { padding: 0 !important; max-width: none !important; }
+      body:has(#vista-app:not(.hidden) > #vista-admin:not(.hidden) > #p-inicio:not(.hidden)) #vista-app > :first-child { display: none; }
+      body:has(#vista-app:not(.hidden) > #vista-admin:not(.hidden) > #p-inicio:not(.hidden)) :is(#vista-admin, #vista-admin > *) { margin-top: 0 !important; }
+      #vista-admin > #p-inicio, #vista-app > #vista-admin:has(> #p-inicio:not(.hidden)) { margin-top: 0 !important; }
+      #rutas-aviso:empty + #tar { margin-top: 0 !important; }
+      .tar-cola { position: sticky; top: 0; height: 100vh; overflow-y: auto; border-right: 1px solid var(--linea); }
+      .tar-det { padding: 1.75rem 2.5rem 3rem; max-width: 62rem; scroll-margin-top: 0; }
+      #tar-fecha { display: block; }
+      #rutas-aviso { padding: .75rem 2.5rem !important; }
+    }
+    @media (min-width: 1024px) and (max-width: 1279px) { .tar { --lista: 20rem; } .tar-det { padding-inline: 1.5rem; } }
+    @media (max-width: 640px) { .tar-cola { margin-inline: -.75rem; } }
+    @media (max-width: 1279px) {
+      .tar-det .cuentas { grid-template-columns: minmax(0, 1fr); }
+      .tar-det .cuentas-filas { border-left: 0; border-top: 1px solid var(--linea); }
+      #tar-det .cuenta { padding-inline: 0; }
+    }
+    @media (max-width: 1023px) {
+      .tar { grid-template-columns: minmax(0, 1fr); }
+      .tar-det, .tar.ver .tar-cola { display: none; }
+      .tar.ver .tar-det { display: flex; }
+    }
+    .cuenta-num { display: inline-block; margin-left: .35rem; font-weight: 700; color: var(--tinta); }
     .cuenta-num:empty { display: none; }
-    @media (max-width: 1179px) { .ini-cols { grid-template-columns: minmax(0, 1fr); } }
     @media (max-width: 767px) {
       .cuentas { grid-template-columns: minmax(0, 1fr); }
-      .cuentas-queda { padding: 1rem; } .cuenta { padding: .75rem 1rem; } .cuentas-cifra { font-size: 2.75rem; }
+      .cuentas-queda { padding: 1rem 0; } .cuenta { padding: .75rem 0; } .cuentas-cifra { font-size: 2.2rem; }
       .cuentas-filas { border-left: 0; border-top: 1px solid var(--linea); }
       #dn-form #dn-fecha, #dn-form #dn-desde, #dn-form #dn-hasta, #dn-form #dn-motivo { min-height: 44px; }
       #ext-bloque #ext-cuerpo select { min-height: 44px; }
@@ -297,7 +344,7 @@
     #tarde-cuerpo .rt-t { min-width: 44px; }
     @media (max-width: 767px) {
       .btn-wa { min-height: 44px; }
-      #tarde-cuerpo .rt-barra { position: sticky; bottom: 0; z-index: 10; margin: 1rem -1rem -1rem !important; padding: .75rem 1rem; background: var(--superficie); border-radius: 0 0 var(--radio) var(--radio); }
+      #tarde-cuerpo .rt-barra { position: sticky; bottom: 0; z-index: 10; margin: 1rem 0 0 !important; padding: .75rem 0; background: var(--superficie); }
       #tarde-cuerpo button { scroll-margin-bottom: 10rem; }
     }
     .empresa-ev { min-width: 4.5rem; text-align: left; color: var(--tinta-3); border: 1px solid transparent; background: transparent; cursor: pointer; }
@@ -307,8 +354,8 @@
     .pin-g.inicio::before { background:#34a853; border-color:#137333; }
     .pin-num { background:#ea4335; color:#fff; border:2px solid #fff; border-radius:9999px; width:28px; height:28px;
                display:flex; align-items:center; justify-content:center; font:600 12px sans-serif; box-shadow:0 1px 4px rgba(0,0,0,.6); }
-    .fdoc { overflow-x:auto; background:#fff; color:#1b2420; border:1px solid var(--linea-fuerte); border-radius:12px; padding:24px; }
-    .fdoc h4 { font-family:'Barlow Condensed',sans-serif; font-size:1.5rem; letter-spacing:.03em; text-transform:uppercase; color:var(--verde-osc); margin:0; }
+    .fdoc { overflow-x:auto; background:#fff; color:#1b2420; border:1px solid var(--linea-fuerte); border-radius:var(--radio); padding:24px; font-family:var(--f-texto); font-variant-numeric:tabular-nums; }
+    .fdoc h4 { font-size:1.3rem !important; font-weight:700; color:var(--verde-osc); margin:0; }
     .fdoc table { width:100%; border-collapse:collapse; font-size:.85rem; margin-top:14px; }
     .fdoc th { text-align:left; background:#EAF3EC; color:var(--verde-osc); padding:6px 8px; border-bottom:2px solid var(--verde-marca); }
     .fdoc td { padding:6px 8px; border-bottom:1px solid #DDE3E0; vertical-align:top; }
@@ -335,12 +382,12 @@
       body #p-crud > .overflow-x-auto { background: transparent !important; border: 0 !important; }
       #tabla-cabeza { display:none; }
       #tabla-cuerpo, #tabla-cuerpo tr { display:block; width:100%; }
-      #tabla-cuerpo tr { border:1px solid var(--linea) !important; border-radius:10px; margin:.5rem 0; padding:.35rem .25rem; background:#fff; }
+      #tabla-cuerpo tr { border:0 !important; border-top:1px solid var(--linea) !important; padding:.35rem 0; background:#fff; }
       /* Ficha en dos columnas: el primer dato es el título; el resto, etiqueta arriba y valor abajo */
-      #tabla-cuerpo tr:has(td[data-label]) { display:grid; grid-template-columns:1fr 1fr; gap:.1rem .5rem; padding:.5rem .35rem; }
-      #tabla-cuerpo td { display:flex; flex-direction:column; gap:0; padding:.2rem .6rem !important; white-space:normal !important; text-align:left; overflow-wrap:anywhere; font-size:.92rem; }
-      #tabla-cuerpo td::before { content:attr(data-label); color:var(--tinta-mute); font-size:.72rem; text-align:left; text-transform:uppercase; letter-spacing:.04em; }
-      #tabla-cuerpo td[data-label]:first-child { grid-column:1 / -1; font-family:var(--f-display); font-size:1.3rem; font-weight:600; line-height:1.15; border-bottom:1px solid var(--linea); padding-bottom:.35rem !important; margin-bottom:.15rem; }
+      #tabla-cuerpo tr:has(td[data-label]) { display:grid; grid-template-columns:1fr 1fr; gap:.1rem .5rem; padding:.5rem 0; }
+      #tabla-cuerpo td { display:flex; flex-direction:column; gap:0; padding:.2rem .6rem .2rem 0 !important; white-space:normal !important; text-align:left; overflow-wrap:anywhere; font-size:.92rem; }
+      #tabla-cuerpo td::before { content:attr(data-label); color:var(--tinta-mute); font-size:.75rem; text-align:left; }
+      #tabla-cuerpo td[data-label]:first-child { grid-column:1 / -1; font-size:1.15rem; font-weight:600; line-height:1.15; border-bottom:1px solid var(--linea); padding-bottom:.35rem !important; margin-bottom:.15rem; }
       #tabla-cuerpo td[data-label]:first-child::before { content:none; }
       #tabla-cuerpo td[data-label]:empty { display:none; }
       /* Rutas por empresa: las dos tablas (rutas y pasajeros) pasan a fichas */
@@ -348,10 +395,10 @@
       .fichas-emp, .fichas-emp tbody { display:block; width:100%; }
       .fichas-emp thead { display:none; }
       .fichas-emp tbody { border: 0 !important; }
-      .fichas-emp tr:has(td[data-label]) { display:grid; grid-template-columns:1fr 1fr; gap:.1rem .5rem; padding:.5rem .35rem; border:1px solid var(--linea) !important; border-radius:10px; margin:.5rem 0; background:#fff; }
-      .fichas-emp td { display:flex; flex-direction:column; padding:.2rem .6rem !important; white-space:normal !important; text-align:left; overflow-wrap:anywhere; font-size:.92rem; }
-      .fichas-emp td[data-label]::before { content:attr(data-label); color:var(--tinta-mute); font-size:.72rem; text-transform:uppercase; letter-spacing:.04em; }
-      .fichas-emp td[data-label]:first-child { grid-column:1 / -1; font-family:var(--f-display); font-size:1.3rem; font-weight:600; line-height:1.15; border-bottom:1px solid var(--linea); padding-bottom:.35rem !important; margin-bottom:.15rem; }
+      .fichas-emp tr:has(td[data-label]) { display:grid; grid-template-columns:1fr 1fr; gap:.1rem .5rem; padding:.5rem 0; border-top:1px solid var(--linea) !important; background:#fff; }
+      .fichas-emp td { display:flex; flex-direction:column; padding:.2rem .6rem .2rem 0 !important; white-space:normal !important; text-align:left; overflow-wrap:anywhere; font-size:.92rem; }
+      .fichas-emp td[data-label]::before { content:attr(data-label); color:var(--tinta-mute); font-size:.75rem; }
+      .fichas-emp td[data-label]:first-child { grid-column:1 / -1; font-size:1.15rem; font-weight:600; line-height:1.15; border-bottom:1px solid var(--linea); padding-bottom:.35rem !important; margin-bottom:.15rem; }
       .fichas-emp td[data-label]:first-child::before { content:none; }
       .fichas-emp td > .rounded-full { align-self:flex-start; }
       .fichas-emp td.ancho { grid-column:1 / -1; }
@@ -419,13 +466,13 @@
     .queda-empresas li span:last-child { white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
     .accesos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .6rem; }
     .accesos:empty, #c-accesos-msg:empty { display: none; }
-    .accesos button { display: flex; align-items: center; justify-content: center; gap: .6rem; min-width: 0; min-height: 52px; padding: .6rem .7rem; font-size: 1rem; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; background: #fff; border: 2px solid var(--verde-marca); border-radius: 12px; color: var(--verde-osc); }
-    .accesos button:hover { background: #F3F8F4; }
-    .accesos .ico { width: 28px; height: 28px; opacity: 1; }
-    .como { background: #fff; border: 1px solid var(--linea); border-radius: 12px; }
+    .accesos button { display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 52px; padding: .6rem .7rem; font-size: 1rem; font-weight: 500; line-height: 1.2; overflow-wrap: anywhere; background: #fff; border: 1px solid var(--linea-fuerte); border-radius: var(--radio); color: var(--tinta); }
+    .accesos button:hover { background: var(--superficie-2); }
+    .accesos .ico { display: none; }
+    .como { background: #fff; border: 1px solid var(--linea); border-radius: var(--radio); }
     .como summary { cursor: pointer; padding: .65rem 1rem; font-weight: 600; color: var(--azul); }
     .como ol { list-style: decimal; padding: 0 1rem .75rem 2.5rem; }
-    #ahora-toca > section { border-left: 6px solid var(--verde-marca) !important; }
+    #ahora-toca > section h3 { font-size: 1.35rem !important; font-weight: 700; }
     #ahora-toca .ahora-botones { display: flex; flex-direction: column; gap: .5rem; max-width: 30rem; }
     #ahora-toca .ahora-botones:empty { display: none; }
     #ahora-toca .ahora-botones :is(button, a) { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 56px !important; font-size: 1.125rem !important; font-weight: 600; }
@@ -433,14 +480,14 @@
     #mr-lista button[data-elegir] { min-height: 56px !important; }
     #ahora-toca [data-aviso-inicio] button { min-height: 56px !important; font-size: 1.125rem !important; }
     #c-vivo { scroll-margin-top: 8rem; }
-    @media (min-width: 768px) { #ayuda-panel { position: absolute; top: 100%; right: .75rem; padding: .5rem; background: var(--superficie); border: 1px solid var(--linea-fuerte); border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,.18); } }
+    @media (min-width: 768px) { #ayuda-panel { position: absolute; top: 100%; right: .75rem; padding: .5rem; background: var(--superficie); border: 1px solid var(--linea-fuerte); border-radius: var(--radio); } }
     html.letra-grande { font-size: 120%; --cabecera: 76px; }
     @media print { html.letra-grande { font-size: 100%; } }
     /* Administrador en computadora: un poco más chico, sin que nada baje de 12 px */
     @media screen and (min-width: 1024px) {
       html:not(.letra-grande):has(#vista-app:not(.hidden) > #vista-admin:not(.hidden)) { font-size: 90%; }
       html:not(.letra-grande) body:has(#vista-app:not(.hidden) > #vista-admin:not(.hidden)) main { max-width: 1280px !important; }
-      html:not(.letra-grande) body:has(#vista-app:not(.hidden) > #vista-admin:not(.hidden)) :is(.text-xs, [class~="sm:text-xs"], [class~="text-[11px]"], .grupo-menu, small, thead th, .chip-f, .cuenta-num, .cuentas-clave, [style*="font-size:.8rem"]) { font-size: 12px !important; }
+      html:not(.letra-grande) body:has(#vista-app:not(.hidden) > #vista-admin:not(.hidden)) :is(.text-xs, [class~="sm:text-xs"], [class~="text-[11px]"], small, thead th, .chip-f, .cuenta-num, .cuentas-clave, [style*="font-size:.8rem"]) { font-size: 12px !important; }
     }
     @media (max-width: 767px) {
       .accesos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -452,12 +499,18 @@
       /* Teléfono: texto normal de 16 px y secundario de 14 px como mínimo */
       body .text-sm, body :is(input, select, textarea), #tabla-cuerpo td:not([data-label]:first-child), .fichas-emp td:not([data-label]:first-child), .sol-datos { font-size: 1rem !important; }
       h4 { font-size: 1rem !important; }
-      body .text-xs, body [class~="text-[11px]"], #vista-app :is(p, label, span).text-xs, small, thead th, .grupo-menu, .cuenta small, .cuentas-clave, .cuentas-extra, .cuenta-num, .chip-f, .fdoc table, #status-badge,
+      body .text-xs, body [class~="text-[11px]"], #vista-app :is(p, label, span).text-xs, small, thead th, .cuenta small, .cuentas-clave, .cuentas-extra, .cuenta-num, .chip-f, .fdoc table, #status-badge,
       #pestanas-chofer .insignia, #barra-chofer .insignia, #vista-chofer > #barra-chofer button, #tabla-cuerpo td[data-label]:not(:first-child)::before, .fichas-emp td[data-label]:not(:first-child)::before { font-size: .875rem !important; }
       body :is(button, a.rounded-lg):is(.text-xs, .chip-f), #vista-app button.text-xs { font-size: 1rem !important; }   /* un botón es texto de uso normal */
       body .tab, #vista-admin > #pestanas .tab, #vista-chofer > #pestanas-chofer .tab, #vista-cliente.menu-lateral > #pestanas-cliente .tab { font-size: 1rem !important; }
       header > div:first-child { padding-block: .5rem !important; flex-wrap: wrap !important; row-gap: .4rem; }
-      header > div:first-child > div:last-child { min-width: 0; max-width: 100%; }   /* si no caben junto al nombre, bajan */
+      header > div:first-child { padding-inline: .75rem !important; column-gap: .4rem; }
+      header > div:first-child > div:first-child { gap: .4rem; }
+      header h1 { font-size: 1rem !important; }
+      header .logo-marca { width: 32px; height: 32px; }
+      #cab-acciones { gap: .4rem; }
+      #cab-acciones button { padding-inline: .6rem !important; }
+      #cab-acciones { min-width: 0; max-width: 100%; }   /* si no caben junto al nombre, bajan */
       html.letra-grande .cuenta { grid-template-columns: minmax(0, 1fr); }
       #status-badge.bg-emerald-500\/20 { display: none; }   /* conectado es lo normal: se ve solo si algo pasa */
     }
@@ -465,16 +518,16 @@
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
 
-  <header class="border-b border-slate-800 bg-slate-900/80 sticky top-0 z-[1100] backdrop-blur">
+  <header class="sticky top-0 z-[1100]">
     <div class="max-w-6xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-2">
       <div class="flex items-center gap-3">
         <button id="btn-menu" type="button" onclick="alternarMenu()" aria-label="Menú de secciones" aria-expanded="false" aria-controls="pestanas pestanas-chofer pestanas-cliente" class="items-center justify-center w-10 h-10 rounded-lg bg-slate-700 text-white text-xl leading-none">☰</button>
-        <img src="logo.jpg" alt="Logo de Fino Transportes" class="logo-marca" width="64" height="64" />
+        <img src="app/aviso-96.png" alt="Logo de Fino Transportes" class="logo-marca" width="36" height="36" />
         <div>
-          <h1 class="text-xl font-bold tracking-tight text-white">Fino Transportes</h1>
+          <h1 class="text-xl font-bold tracking-tight">Fino Transportes</h1>
         </div>
       </div>
-      <div class="flex flex-wrap items-center justify-end gap-2 ml-auto">
+      <div id="cab-acciones" class="flex flex-wrap items-center justify-end gap-2 ml-auto">
         <span id="status-badge" class="text-xs px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">Conectando...</span>
         <button id="btn-avisos" type="button" onclick="activarPush()" class="hidden text-xs bg-amber-600 hover:bg-amber-500 text-white px-3 py-1.5 rounded-lg transition" title="Recibir notificaciones aunque la app esté cerrada">Activar avisos</button>
         <button id="btn-ayuda" type="button" onclick="alternarAyuda()" aria-expanded="false" aria-controls="ayuda-panel" class="hidden text-xs bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-lg transition">Ayuda</button>
@@ -542,43 +595,55 @@
       <!-- ===================== ADMINISTRADOR ===================== -->
       <div id="vista-admin" class="hidden space-y-6">
         <nav id="pestanas" class="flex gap-2" aria-label="Secciones"></nav>
+        <nav id="subsecciones" class="subsec hidden" aria-label="Apartados de la sección"></nav>
 
         <!-- Inicio -->
         <div id="p-inicio" class="space-y-6">
-          <div id="a-accesos" class="accesos" role="group" aria-label="Accesos"></div>
-          <div data-como="a-inicio"></div>
-          <section id="kpis" class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden" aria-label="Cuentas de la quincena"><p class="p-4 text-slate-400">Cargando…</p></section>
           <p id="rutas-aviso" role="status" class="empty:hidden text-sm text-emerald-300 bg-slate-900 border border-slate-800 rounded-xl px-4 py-3"></p>
-          <div class="ini-cols">
-          <section class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden" aria-labelledby="pr-titulo">
-            <div class="px-4 py-3 border-b border-slate-800">
-              <h3 id="pr-titulo" tabindex="-1" class="font-semibold text-white">Por resolver <span id="pr-cuenta" class="cuenta-num"></span></h3>
+          <div id="tar" class="tar">
+            <div class="tar-cola">
+              <h2 id="tar-fecha"></h2>
+              <section aria-labelledby="pr-titulo">
+                <h3 id="pr-titulo" tabindex="-1" class="tar-grupo">Falta hacer <span id="pr-cuenta" class="cuenta-num"></span></h3>
+                <ul id="pr-lista"><li class="px-4 py-4 text-slate-400">Cargando…</li></ul>
+              </section>
+              <section aria-labelledby="rh-titulo">
+                <h3 id="rh-titulo" class="tar-grupo">Rutas de hoy</h3>
+                <p id="rh-resumen" class="text-xs text-slate-400"></p>
+                <ul id="rh-lista"><li class="px-4 py-4 text-slate-400">Cargando…</li></ul>
+              </section>
+              <section aria-labelledby="qn-titulo">
+                <h3 id="qn-titulo" class="tar-grupo">La quincena</h3>
+                <ul>
+                  <li><button type="button" class="tar-it" data-clave="quincena" onclick="elegirPunto(this.dataset.clave)"><span class="tar-t">Te queda esta quincena</span><span id="qn-monto" class="tar-l">—</span></button></li>
+                  <li><button type="button" class="tar-it" data-clave="puntualidad" onclick="elegirPunto(this.dataset.clave)"><span class="tar-t">Puntualidad de las rutas</span><span class="tar-l text-xs text-slate-400">Cómo salieron las rutas</span></button></li>
+                </ul>
+              </section>
+              <section aria-labelledby="ha-titulo">
+                <h3 id="ha-titulo" class="tar-grupo">Hacer ahora</h3>
+                <div id="a-accesos" class="accesos" role="group" aria-label="Accesos"></div>
+              </section>
+              <div data-como="a-inicio"></div>
             </div>
-            <ul id="pr-lista" class="divide-y divide-slate-800"><li class="px-4 py-4 text-slate-400">Cargando…</li></ul>
-          </section>
-          <section class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden" aria-labelledby="rh-titulo">
-            <div class="px-4 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
-              <h3 id="rh-titulo" class="font-semibold text-white">Rutas de hoy</h3>
-              <p id="rh-resumen" class="text-xs text-slate-400"></p>
-            </div>
-            <ul id="rh-lista" class="divide-y divide-slate-800"><li class="px-4 py-4 text-slate-400">Cargando…</li></ul>
-          </section>
+            <section id="tar-det" class="tar-det" aria-label="Detalle">
+              <button type="button" class="tar-volver text-sm bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-lg" onclick="volverTareas()">Volver</button>
+              <h3 id="tar-titulo" tabindex="-1" class="text-lg font-semibold text-white"></h3>
+              <div id="tar-cuerpo" class="space-y-3"></div>
+              <section id="kpis" class="hidden bg-slate-900 border border-slate-800 rounded-xl overflow-hidden" aria-label="Cuentas de la quincena"><p class="p-4 text-slate-400">Cargando…</p></section>
+              <section id="tar-pu" class="hidden bg-slate-900 border border-slate-800 rounded-xl overflow-hidden" aria-label="Puntualidad de las rutas">
+                <p class="px-4 py-3 text-xs text-slate-400">Solo lo ves tú. El cliente no ve la puntualidad.</p>
+                <ul id="pu-lista" class="divide-y divide-slate-800 border-t border-slate-800"><li class="px-4 py-4 text-slate-400">Cargando…</li></ul>
+              </section>
+              <section id="ss-bloque" style="scroll-margin-top:6rem" class="hidden bg-slate-900 border border-slate-800 rounded-xl overflow-hidden" aria-labelledby="ss-titulo">
+                <div class="px-4 py-3 border-b border-slate-800">
+                  <h3 id="ss-titulo" tabindex="-1" class="font-semibold text-white">Rutas sin salida registrada <span class="text-xs font-normal text-slate-400">· últimos 7 días</span></h3>
+                  <p class="text-xs text-slate-400 mt-1">Si el chofer sí hizo la ruta, regístrala aquí: se crea el viaje y queda como hecha. No cambia lo que cobra, porque va en su base. Si fue feriado o no hubo servicio, déjala.</p>
+                </div>
+                <ul id="ss-lista" class="divide-y divide-slate-800"></ul>
+              </section>
+              <div id="tar-alojo"></div>
+            </section>
           </div>
-          <details class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
-            <summary class="cursor-pointer px-4 py-3">
-              <h3 id="pu-titulo" class="inline font-semibold text-white">Puntualidad de las rutas</h3>
-              <p class="text-xs text-slate-400">Solo lo ves tú. El cliente no ve la puntualidad.</p>
-            </summary>
-            <ul id="pu-lista" data-mas="Ver detalle" class="divide-y divide-slate-800 border-t border-slate-800"><li class="px-4 py-4 text-slate-400">Cargando…</li></ul>
-          </details>
-          <section id="ss-bloque" style="scroll-margin-top:6rem" class="hidden bg-slate-900 border border-slate-800 rounded-xl overflow-hidden" aria-labelledby="ss-titulo">
-            <div class="px-4 py-3 border-b border-slate-800">
-              <div class="flex items-center justify-between gap-2"><h3 id="ss-titulo" tabindex="-1" class="font-semibold text-white">Rutas sin salida registrada <span class="text-xs font-normal text-slate-400">· últimos 7 días</span></h3>
-              <button type="button" onclick="verSinSalida(false)" class="btn-fila text-sm text-blue-400 hover:text-blue-300 px-2 py-1">Cerrar</button></div>
-              <p class="text-xs text-slate-400 mt-1">Si el chofer sí hizo la ruta, regístrala aquí: se crea el viaje y queda como hecha. No cambia lo que cobra, porque va en su base. Si fue feriado o no hubo servicio, déjala.</p>
-            </div>
-            <ul id="ss-lista" class="divide-y divide-slate-800"></ul>
-          </section>
         </div>
 
         <!-- Viajes -->
@@ -1433,7 +1498,12 @@ anotarFallo = registrarFallo;
 function medirCabecera() {
   const alto = document.querySelector('header')?.offsetHeight;
   if (alto) document.documentElement.style.setProperty?.('--alto-cabecera', alto + 'px');
+  // con menú lateral, el menú termina donde empiezan los botones de abajo
+  const abajo = $('cab-acciones')?.offsetHeight;
+  if (abajo) document.documentElement.style.setProperty?.('--lat-abajo', abajo + 'px');
 }
+// los botones de abajo aparecen y desaparecen solos (avisos, ayuda, conexión)
+if (window.ResizeObserver) new ResizeObserver(medirCabecera).observe($('cab-acciones'));
 function pintarRed(sin) {
   if (sin) medirCabecera();
   $('banda-red').textContent = sin ? 'Sin conexión. Lo que ves puede no estar al día y no se guardarán los cambios.' : '';
@@ -1497,6 +1567,8 @@ async function salir() {
   salirEnVivo();
   salirCliente();
   extraAdminLimpiar();
+  tareasSalir();
+  adminOlvidar();
   vsLimpiar();
   fzLimpiar();
   pgLimpiar();
@@ -1510,7 +1582,7 @@ async function iniciar() {
   try {
     const { data: { session } } = await db.auth.getSession();
     if (!session) {
-      usuarioActual = null; detenerExtras(); vista('login'); estado('Sin sesión', WARN); $('btn-avisos').classList.add('hidden');
+      usuarioActual = null; detenerExtras(); adminOlvidar(); vista('login'); estado('Sin sesión', WARN); $('btn-avisos').classList.add('hidden');
       if (ENLACE.error) errorLogin('El enlace del correo no es válido o ya caducó. Usa "¿Olvidaste tu contraseña?" o pide una invitación nueva al administrador.');
       return;
     }
@@ -1780,22 +1852,68 @@ const ICONOS = {
   vehiculos: '<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2M15 18H9M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>',
 };
 const conIcono = (k, texto) => `<span class="con-ico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICONOS[k]}</svg>${esc(texto)}</span>`;
+// Menú del administrador: cada entrada abre su primera sección (o la última usada) y arriba salen las demás
 const GRUPOS_MENU = [
-  ['Día a día', ['inicio', 'envivo', 'solicitudes', 'viajes', 'rutas', 'tarde']],
-  ['Dinero', ['gastos', 'operativos', 'adelantos']],
-  ['Registros', ['pasajeros', 'empresas', 'conductores', 'vehiculos', 'seguridad']],
+  ['hoy', 'Hoy', ['inicio']],
+  ['mapa', 'Mapa', ['envivo']],
+  ['viajes', 'Rutas y viajes', ['rutas', 'tarde', 'viajes', 'solicitudes']],
+  ['pagos', 'Facturas y pagos', ['adelantos', 'gastos']],
+  ['gastos', 'Gastos', ['operativos']],
+  ['gente', 'Gente y carros', ['pasajeros', 'empresas', 'conductores', 'vehiculos']],
+  ['seguridad', 'Seguridad', ['seguridad']],
 ];
+const grupoDe = (tab) => GRUPOS_MENU.find(g => g[2].includes(tab));
+const ultimaDelGrupo = {};
+let menuMonto = '', sesionAdmin = 0;   // «te queda» del menú: vacío mientras no se sepa; se borra al salir
 let actual = 'inicio';
 
 function pintarPestanas() {
-  $('pestanas').innerHTML = GRUPOS_MENU.map(([g, claves]) => `<p class="grupo-menu">${g}</p>` + claves.map(k =>
-    `<button type="button" data-tab="${k}" onclick="cerrarMenu(true); mostrar('${k}')" class="tab text-sm px-3 py-1.5 rounded-lg transition">${conIcono(k, TABS.find(t => t[0] === k)[1])}</button>`
-  ).join('')).join('');
-  $('pestanas').insertAdjacentHTML?.('beforeend', botonLetraHtml());
+  $('pestanas').innerHTML = GRUPOS_MENU.map(([g, nombre]) =>
+    `<button type="button" data-grupo="${g}" onclick="irAGrupo('${g}')" class="tab text-sm px-3 py-1.5 rounded-lg transition"><span>${nombre}</span>${g === 'hoy' ? `<span id="menu-cuenta" class="menu-num">${prItems.length || ''}</span>` : ''}</button>`
+  ).join('') + botonLetraHtml()
+    + '<button type="button" id="menu-queda" class="menu-queda" onclick="irAQuincena()" hidden><span>Te queda esta quincena</span><b id="menu-monto"></b></button>';
+  pintarQueda();
   $('a-accesos').innerHTML = accesoHtml('tarde', 'Armar la ruta de la tarde', 'armarTarde()')
-    + accesoHtml('solicitudes', 'Responder solicitudes <span id="ac-sol" class="cuenta-num"></span>', "mostrar('solicitudes')")
-    + accesoHtml('envivo', 'Ver los carros', "mostrar('envivo')")
     + accesoHtml('adelantos', 'Hacer una factura', 'irAFactura()');
+}
+function irAGrupo(g) {
+  cerrarMenu(true);
+  return mostrar(ultimaDelGrupo[g] || GRUPOS_MENU.find(x => x[0] === g)[2][0]);
+}
+function marcarMenu(tab) {
+  const grupo = grupoDe(tab);
+  if (grupo) ultimaDelGrupo[grupo[0]] = tab;
+  $('pestanas').querySelectorAll?.('.tab[data-grupo]').forEach(b => {
+    const on = b.dataset.grupo === grupo?.[0];
+    b.classList.toggle('bg-blue-600', on);
+    if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+  const barra = $('subsecciones'), hermanas = grupo && grupo[2].length > 1 ? grupo[2] : [];
+  const conFoco = !!document.activeElement && !!barra.contains?.(document.activeElement);
+  barra.innerHTML = hermanas.map(k => `<button type="button" data-sub="${k}" onclick="mostrar('${k}')"${k === tab ? ' aria-current="page"' : ''}>${esc(TABS.find(t => t[0] === k)[1])}</button>`).join('');
+  barra.classList.toggle('hidden', !hermanas.length);
+  if (conFoco) barra.querySelector(`[data-sub="${tab}"]`)?.focus({ preventScroll: true });
+}
+function pintarQueda() {
+  const boton = $('menu-queda');
+  if (!boton) return;
+  $('menu-monto').textContent = menuMonto;
+  boton.hidden = !menuMonto;
+}
+async function irAQuincena() {
+  const carga = actual === 'inicio' ? null : mostrar('inicio');
+  elegirPunto('quincena');
+  await carga;
+}
+// Al salir no queda ninguna cifra del administrador en la pantalla
+function adminOlvidar() {
+  sesionAdmin++; prTurno++;
+  menuMonto = ''; pintarQueda();
+  $('pestanas').innerHTML = ''; $('subsecciones').innerHTML = '';
+  Object.keys(ultimaDelGrupo).forEach(k => delete ultimaDelGrupo[k]);
+  prItems = []; prCargado = false; $('pr-cuenta').textContent = '';
+  $('qn-monto').textContent = '—';
+  $('kpis').innerHTML = '<p class="p-4 text-slate-400">Cargando…</p>';
 }
 // Con un borrador sin guardar se vuelve a él tal como estaba
 function armarTarde() { if (!rt.cambios) rt.turno = 'Tarde'; return mostrar('tarde'); }
@@ -1815,7 +1933,7 @@ const COMO_USAR = {
   'c-extra': ['Escribe la fecha, de dónde salen y a dónde van.', 'Toca «Enviar solicitud».', 'Aquí mismo verás la respuesta.'],
   'c-avisos': ['Elige qué quieres avisar.', 'Marca a las personas o escribe qué pasó.', 'Toca «Enviar aviso».'],
   'c-avisos-sin': ['Escribe qué pasó.', 'Toca «Enviar aviso».', 'Aquí mismo verás la respuesta.'],
-  'a-inicio': ['Toca un botón grande para hacer esa tarea.', 'Mira «Por resolver» y toca el botón de cada punto.', 'Abajo está la cuenta de la quincena.'],
+  'a-inicio': ['Mira «Falta hacer» y toca un punto para verlo y resolverlo.', 'Toca una de las «Rutas de hoy» para ver cómo va.', 'En «La quincena» ves cuánto te queda. En «Hacer ahora» armas la ruta de la tarde o haces una factura.'],
   'a-tarde': ['Elige el turno y el chofer.', 'Toca los pasajeros que van.', 'Guarda: el chofer recibe un aviso.'],
   'a-pagos': ['Elige la empresa o el chofer y las fechas.', 'Revisa los montos antes de guardar.', 'Cuando llegue el dinero, márcalo como pagado.'],
 };
@@ -1902,18 +2020,18 @@ window.matchMedia('(min-width: 768px)').addEventListener('change', (e) => { if (
 
 async function mostrar(tab) {
   actual = tab;
+  // lo que el Inicio tenga prestado vuelve a su sitio antes de mostrar u ocultar secciones
+  if (tab === 'inicio') soltarBloque(); else tareasSalir();
   // El título de la página es la sección en la que estás; los atajos a mapas solo salen donde sirven
   const nombreTab = (TABS.find(t => t[0] === tab) || [])[1];
   if (nombreTab) $('saludo').textContent = nombreTab;
-  $('subtitulo').classList.toggle('hidden', tab !== 'inicio');
-  if (tab === 'inicio') { const f = new Date(hoy() + 'T12:00:00Z').toLocaleDateString('es-VE', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }); $('subtitulo').textContent = f[0].toUpperCase() + f.slice(1); }
+  $('subtitulo').classList.add('hidden');
+  if (tab === 'inicio') {   // en Hoy el título es la fecha
+    const f = new Date(hoy() + 'T12:00:00Z').toLocaleDateString('es-VE', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).replace(',', '');
+    $('saludo').textContent = $('tar-fecha').textContent = f[0].toUpperCase() + f.slice(1);
+  }
   $('enlaces-admin').classList.toggle('hidden', !['pasajeros', 'rutas', 'envivo'].includes(tab));
-  document.querySelectorAll('.tab').forEach(b => {
-    const on = b.dataset.tab === tab;
-    b.classList.toggle('bg-blue-600', on);
-    b.classList.toggle('border-blue-600', on);
-    if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
-  });
+  marcarMenu(tab);
   const esCrud = !!SECCIONES[tab];
   $('p-inicio').classList.toggle('hidden', tab !== 'inicio');
   $('p-viajes').classList.toggle('hidden', tab !== 'viajes');
@@ -1969,26 +2087,180 @@ function insigniaRutaHoyA(r) {
   }[r.estado];
   return op ? `<span class="text-xs px-2 py-0.5 rounded-full border ${op[0]}">${esc(op[1])}</span>` : '';
 }
-let ssAbierto = false;   // el bloque solo sale al tocar "Ver cuáles" en Por resolver
+/* ---------- Inicio por tareas: qué punto está elegido y qué se ve en el detalle ---------- */
+let prItems = [], prCargado = false, prFallo = false, rhFilas = [], rhFallo = false;
+// clave: punto elegido · auto: falta elegir solo el primero · bloque y marca: sección prestada al detalle y su sitio
+const tar = { clave: '', dentro: false, auto: false, bloque: null, marca: null, pintado: {} };
+// Estos puntos se resuelven ahí mismo, con la misma sección (se mueve, no se copia)
+const ALOJABLES = {
+  solicitudes: ['p-solicitudes', () => cargarSolicitudes()],
+  dias: ['dn-admin', () => cargarDiasAdmin()],
+  'extras-precio': ['p-extras-precio', () => { spFiltro = 'sin'; return cargarPreciosExtra(); }],
+  personas: ['ext-bloque', () => cargarExternosAdmin()],
+};
+const enAncho = () => window.matchMedia('(min-width: 1024px)').matches;
+const estaAlojado = (id) => tar.bloque === id;
+// Una clave por ruta de hoy; si dos filas quedaran iguales (sin id), la segunda lleva #2 para que cada una abra su detalle
+function ponerClaves(filas) {
+  const vistas = {};
+  filas.forEach(r => {
+    const base = 'ruta:' + (r.ruta_id || [r.empresa, r.ruta, r.turno, r.hora_inicio].join('|'));
+    vistas[base] = (vistas[base] || 0) + 1;
+    r.clave = vistas[base] > 1 ? base + '#' + vistas[base] : base;
+  });
+  return filas;
+}
+
+function alojarBloque(id, cargar) {
+  soltarBloque();
+  const el = $(id);
+  tar.marca = document.createComment(id);
+  el.replaceWith(tar.marca);
+  $('tar-alojo').appendChild(el);
+  tar.bloque = id;
+  el.classList.remove('hidden');
+  cargar();
+}
+function soltarBloque() {
+  if (!tar.bloque) return;
+  const el = $(tar.bloque);
+  el.classList.add('hidden');
+  tar.marca.replaceWith(el);
+  tar.bloque = tar.marca = null;
+}
+
+// Solo toca la pantalla si algo cambió: el repintado de cada minuto no mueve el foco ni el desplazamiento
+function pintarSi(id, html) {
+  if (tar.pintado[id] === html) return;
+  const el = $(id), con = document.activeElement, tenia = !!con && !!el.contains(con);
+  const cual = (x) => x.dataset.clave ?? x.dataset.f, antes = tenia ? cual(con) : null;
+  el.innerHTML = html;
+  tar.pintado[id] = html;
+  if (!tenia) return;
+  const igual = [...el.querySelectorAll('[data-clave], [data-f]')].find(x => cual(x) === antes);
+  (igual || (id === 'tar-cuerpo' ? $('tar-titulo') : null))?.focus({ preventScroll: true });
+}
+
+function detalleRuta(r) {
+  const aus = Number(r.ausentes || 0);
+  const dato = (t, v) => `<div><dt class="text-slate-400">${t}</dt><dd>${v}</dd></div>`;
+  const boton = 'min-h-[44px] text-sm px-4 py-2 rounded-lg text-white';
+  const abrir = !esDiaria(r.turno) ? "mostrar('rutas')" : r.turno === 'Tarde' ? "rt.turno='Tarde';mostrar('tarde')" : "rt.turno='Noche';mostrar('tarde')";
+  return `<dl class="tar-datos">${dato('Hora', esc(hora(r.hora_inicio)))}${dato('Empresa', esc(r.empresa || '-'))}
+    ${dato('Chofer', r.conductor ? esc(r.conductor) : '<span class="text-amber-300">Sin chofer asignado</span>')}
+    ${dato('Pasajeros', esc(r.pasajeros))}${dato('No viajan hoy', aus ? '<span class="text-amber-300">' + aus + '</span>' : 'Ninguno')}
+    ${dato('Estado', insigniaRutaHoyA(r))}</dl>
+    <div class="flex flex-wrap gap-2"><button type="button" data-f="mapa" onclick="mostrar('envivo')" class="${boton} bg-blue-600 hover:bg-blue-500">Ver en el mapa</button>
+    <button type="button" data-f="rutas" onclick="${abrir}" class="${boton} bg-slate-700 hover:bg-slate-600">Abrir rutas</button></div>`;
+}
+function detalleItem(x) {
+  // con la sección a la vista no se repite lo que ella ya explica o lista
+  const texto = x.partes ? (ALOJABLES[x.clave] ? '' : `<ul class="tar-partes text-slate-200">${x.partes.map(p => `<li>${esc(p)}</li>`).join('')}</ul>`)
+    : x.ss ? '' : `<p class="text-slate-200">${esc(x.d)}</p>`;
+  const boton = x.b && !x.ss && !ALOJABLES[x.clave]
+    ? `<button type="button" data-f="accion" onclick="${x.acc}" class="min-h-[44px] text-sm bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg">${x.b}</button>` : '';
+  return texto + boton;
+}
+
+let ssAbierto = false, ssHay = false;   // las rutas sin salida se ven en el detalle de su punto
+const mostrarSS = () => $('ss-bloque').classList.toggle('hidden', !ssAbierto || !ssHay);
+
+function pintarDetalle() {
+  const c = tar.clave, x = prItems.find(i => i.clave === c), alojar = ALOJABLES[c];
+  const deRuta = c.startsWith('ruta:'), ruta = deRuta ? rhFilas.find(r => r.clave === c) : null;
+  const fijo = { quincena: 'Te queda esta quincena', puntualidad: 'Puntualidad de las rutas' }[c];
+  // si no se pudo cargar no se sabe si se resolvió: el detalle queda como está
+  const listo = !!c && !fijo && (deRuta ? !ruta && !rhFallo : !x && prCargado && !prFallo);
+  ssAbierto = !listo && (c === 'sin-salida' || !!x?.ss);
+  $('kpis').classList.toggle('hidden', c !== 'quincena');
+  $('tar-pu').classList.toggle('hidden', c !== 'puntualidad');
+  mostrarSS();
+  if (listo) {
+    // con una sección prestada puede haber algo a medio escribir: no se toca
+    if (!tar.bloque) pintarSi('tar-cuerpo', '<p class="text-slate-300">Listo, esto ya está resuelto.</p>');
+    return;
+  }
+  let titulo = '', cuerpo = '';
+  if (fijo) titulo = fijo;
+  else if (ruta) { titulo = hora(ruta.hora_inicio) + ' · ' + nombreTurno({ nombre: ruta.ruta, turno: ruta.turno }); cuerpo = detalleRuta(ruta); }
+  else if (x) { titulo = x.t; cuerpo = detalleItem(x); }
+  else if (c === 'sin-salida') titulo = 'Rutas sin salida registrada';
+  else if (c) return;
+  $('tar-titulo').textContent = titulo;
+  pintarSi('tar-cuerpo', cuerpo);
+  if (x && alojar && !estaAlojado(alojar[0])) alojarBloque(...alojar);
+}
+
+function marcarElegido() {
+  $('tar').querySelectorAll('[data-clave]').forEach(b => {
+    if (b.dataset.clave === tar.clave) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+  });
+}
+function elegirPunto(clave, delUsuario = true) {
+  if (delUsuario) tar.auto = false;
+  if (clave !== tar.clave) {
+    soltarBloque();
+    tar.clave = clave;
+    $('tar-titulo').textContent = '';
+    pintarSi('tar-cuerpo', '');
+  }
+  pintarDetalle();
+  marcarElegido();
+  if (!delUsuario) return;
+  $('tar').classList.add('ver');   // en pantalla angosta: solo el detalle
+  if (!enAncho()) $('tar-titulo').focus({ preventScroll: true });
+  // en computadora la lista queda fija: el detalle nuevo se lee desde arriba
+  if (enAncho()) window.scrollTo?.({ top: 0 }); else $('tar-det').scrollIntoView?.({ block: 'start' });
+  return ssAbierto ? cargarRutasSinSalida() : undefined;
+}
+function volverTareas() {
+  const antes = tar.clave;
+  soltarBloque();
+  tar.clave = ''; tar.auto = false;
+  $('tar').classList.remove('ver');
+  pintarDetalle();
+  marcarElegido();
+  ([...$('tar').querySelectorAll('[data-clave]')].find(b => b.dataset.clave === antes) || $('pr-titulo')).focus();
+}
+function tareasEntrar() {
+  if (tar.dentro) return pintarDetalle();   // se repintó la misma sección: se conserva lo elegido
+  tar.dentro = true; tar.auto = enAncho(); tar.clave = '';
+  $('tar').classList.remove('ver');
+  pintarDetalle();
+  marcarElegido();
+}
+// Si la pantalla se ensancha y no hay punto elegido, se elige el primero
+function alEnsanchar(ancha) {
+  if (!ancha || !tar.dentro || tar.clave) return;
+  if (!prCargado) { tar.auto = true; return; }
+  elegirPunto(prItems[0]?.clave || 'quincena', false);
+}
+window.matchMedia('(min-width: 1024px)').addEventListener('change', (e) => alEnsanchar(e.matches));
+function tareasSalir() {
+  soltarBloque();
+  tar.dentro = tar.auto = false; tar.clave = '';
+  $('tar').classList.remove('ver');
+  pintarDetalle();
+  marcarElegido();
+}
+
 async function verSinSalida(abrir) {
-  ssAbierto = abrir;
-  if (!abrir) { $('ss-bloque').classList.add('hidden'); $('pr-titulo').focus(); return; }
-  bloqueAbierto['ss-lista'] = true;
-  await cargarRutasSinSalida();
-  $('ss-bloque').scrollIntoView({ block: 'start' }); $('ss-titulo').focus({ preventScroll: true });
+  if (!abrir) return volverTareas();
+  await elegirPunto(!prItems.some(x => x.clave === 'sin-salida') && prItems.some(x => x.clave === 'camino') ? 'camino' : 'sin-salida');
+  $('ss-bloque').scrollIntoView({ block: 'start' }); $('tar-titulo').focus({ preventScroll: true });
 }
 async function cargarRutasSinSalida() {
   const { data, error } = await db.rpc('admin_rutas_sin_salida');
   const filas = data || [];
   if (ssAbierto && error) alert('No se pudieron cargar las rutas: ' + textoFallo(error));
-  $('ss-bloque').classList.toggle('hidden', !ssAbierto || !!error || !filas.length);
-  $('ss-lista').innerHTML = filas.map(r => `<li class="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+  ssHay = !error && !!filas.length;
+  mostrarSS();
+  pintarSi('ss-lista', filas.map(r => `<li class="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
       <div><p class="text-slate-100">${esc(fechaC(r.fecha))}${r.fecha === hoy() ? ' <span class="text-xs text-amber-300">(hoy)</span>' : ''} · ${esc(r.empresa)} · ${esc(nombreTurno({ nombre: r.ruta, turno: r.turno }))} <span class="text-xs text-slate-400">${esc(hora(r.hora_inicio))}</span></p>
         <p class="text-xs text-slate-400">${esc(r.conductor)}</p>
         ${r.en_camino_en ? `<p class="text-sm text-amber-300">Avisó a las ${esc(horaLocal(r.en_camino_en))} que ya iba en camino.${r.metros == null ? '' : ' Estaba a ' + distanciaTxt(r.metros) + ' del punto de inicio.'}${r.llegada_en ? ' Llegó a las ' + esc(horaLocal(r.llegada_en)) + '.' : ''}</p>`
           : r.aviso_chofer ? `<p class="text-xs text-emerald-300">El chofer avisó que sí la hizo${r.aviso_mensaje ? ': “' + esc(r.aviso_mensaje) + '”' : ''}</p>` : ''}</div>
-      <button type="button" onclick="${r.en_camino_en ? 'confirmarRuta' : 'registrarSinSalida'}('${esc(r.ruta_id)}', '${esc(r.fecha)}', this)" class="min-h-[44px] sm:min-h-0 text-xs bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white px-3 py-1.5 rounded-lg transition">${r.en_camino_en ? 'Confirmar ruta' : 'Registrar como realizada'}</button></li>`).join('');
-  plegar('ss-lista');
+      <button type="button" data-f="${esc(r.ruta_id + ' ' + r.fecha)}" onclick="${r.en_camino_en ? 'confirmarRuta' : 'registrarSinSalida'}('${esc(r.ruta_id)}', '${esc(r.fecha)}', this)" class="min-h-[44px] sm:min-h-0 text-xs bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white px-3 py-1.5 rounded-lg transition">${r.en_camino_en ? 'Confirmar ruta' : 'Registrar como realizada'}</button></li>`).join(''));
 }
 async function registrarSinSalida(rutaId, fecha, btn) {
   if (!confirm('¿Registrar esta ruta como realizada el ' + fechaC(fecha) + '? Se creará el viaje. El cobro del chofer no cambia: las rutas van incluidas en su base.')) return;
@@ -2016,24 +2288,6 @@ async function confirmarRuta(rutaId, fecha, btn) {
   } catch (e) {
     btn.disabled = false; alert('No se pudo confirmar: ' + textoFallo(e));
   } finally { confirmandoRuta = false; }
-}
-
-/* ---------- Inicio: bloques minimizados (se ve la primera línea; "Ver más" abre el resto) ---------- */
-const bloqueAbierto = {};   // por lista; se conserva cuando el bloque se repinta cada minuto
-function plegar(ulId, abrir) {
-  const ul = $(ulId);
-  if (abrir !== undefined) bloqueAbierto[ulId] = abrir;
-  const abierto = !!bloqueAbierto[ulId];
-  const resto = Math.max(0, ul.querySelectorAll(':scope > li:not([data-fijo])').length - 1);
-  let b = $(ulId + '-mas');
-  if (!b) {
-    ul.insertAdjacentHTML('afterend', `<button type="button" id="${ulId}-mas" aria-controls="${ulId}" onclick="plegar('${ulId}', !bloqueAbierto['${ulId}'])" class="w-full text-left px-4 py-3 text-sm text-blue-400 hover:text-blue-300 border-t border-slate-800"></button>`);
-    b = $(ulId + '-mas');
-  }
-  ul.classList.toggle('plegada', !abierto);
-  b.classList.toggle('hidden', !resto);
-  b.setAttribute('aria-expanded', String(abierto));
-  b.innerHTML = abierto ? 'Ver menos <span aria-hidden="true">▴</span>' : (ul.dataset?.mas || 'Ver ' + resto + ' más') + ' <span aria-hidden="true">▾</span>';
 }
 
 /* ---------- Inicio: lo que necesita que el admin haga algo ---------- */
@@ -2066,73 +2320,86 @@ async function cargarPorResolver() {
   const pl = (n, uno, varios) => n + ' ' + (n === 1 ? uno : varios);
   const km = n => fmtKm(n) + ' km';
   const nomRuta = r => r ? nombreTurno(r) : 'Ruta';
-  const items = [];   // [título, detalle, texto del botón, acción]
+  const items = [];   // cada punto: clave estable, título (t), detalle (d), texto del botón (b), acción (acc) y, si junta varias cosas, partes
+  const punto = (clave, t, d, b, acc, mas) => ({ clave, t, d, b, acc, ...mas });
   // Las de hoy con chofer en camino van aparte, arriba de todo
   const camino = (ss.data || []).filter(r => r.en_camino_en && r.fecha === hoy());
   const sinSalida = (ss.data || []).filter(r => !camino.includes(r));
   const nSS = sinSalida.length, avisadas = sinSalida.filter(r => r.aviso_chofer && !r.en_camino_en).length;
-  if ($('ac-sol')) $('ac-sol').textContent = sol.count || '';
-  if (sol.count) items.push([pl(sol.count, 'solicitud de las empresas sin responder', 'solicitudes de las empresas sin responder'), 'Servicios extra, avisos y reportes.', 'Responder', "mostrar('solicitudes')"]);
-  if (ru.data?.length) items.push([pl(ru.data.length, 'ruta sin chofer', 'rutas sin chofer'), ru.data.map(r => (r.empresas?.nombre ? r.empresas.nombre + ' · ' : '') + nomRuta(r)).join(', '), 'Asignar chofer', ru.data.every(r => esDiaria(r.turno)) ? (ru.data.some(r => r.turno === 'Tarde') ? "rt.turno='Tarde';mostrar('tarde')" : "rt.turno='Noche';mostrar('tarde')") : "gr.abierta=true;mostrar('rutas')"]);
-  if (plv.count) items.push([pl(plv.count, 'viaje planificado sin chofer', 'viajes planificados sin chofer'), 'De hoy a los próximos 7 días.', 'Asignar chofer', "mostrar('tarde')"]);
-  if (sp.count) items.push([pl(sp.count, 'servicio extra terminado sin precio', 'servicios extra terminados sin precio'), 'Sin precio no entran en lo que cobras ni en lo que te queda.', 'Poner precio', "spFiltro='sin'; mostrar('gastos')"]);
+  if (sol.count) items.push(punto('solicitudes', pl(sol.count, 'solicitud de las empresas sin responder', 'solicitudes de las empresas sin responder'), 'Servicios extra, avisos y reportes.', 'Responder', "mostrar('solicitudes')"));
+  if (ru.data?.length) {
+    const partes = ru.data.map(r => (r.empresas?.nombre ? r.empresas.nombre + ' · ' : '') + nomRuta(r));
+    items.push(punto('rutas-sin-chofer', pl(ru.data.length, 'ruta sin chofer', 'rutas sin chofer'), partes.join(', '), 'Asignar chofer', ru.data.every(r => esDiaria(r.turno)) ? (ru.data.some(r => r.turno === 'Tarde') ? "rt.turno='Tarde';mostrar('tarde')" : "rt.turno='Noche';mostrar('tarde')") : "gr.abierta=true;mostrar('rutas')", { partes }));
+  }
+  if (plv.count) items.push(punto('viajes-plan', pl(plv.count, 'viaje planificado sin chofer', 'viajes planificados sin chofer'), 'De hoy a los próximos 7 días.', 'Asignar chofer', "mostrar('tarde')"));
+  if (sp.count) items.push(punto('extras-precio', pl(sp.count, 'servicio extra terminado sin precio', 'servicios extra terminados sin precio'), 'Sin precio no entran en lo que cobras ni en lo que te queda.', 'Poner precio', "spFiltro='sin'; mostrar('gastos')"));
   const nVS = (vps.data || []).length;
-  if (nVS) items.push([pl(nVS, 'viaje por sumar', 'viajes por sumar'), 'Terminados que faltan en el pago del chofer o en la factura de la empresa.', 'Ver viajes', 'verViajesPorSumar()']);
-  if (nSS) items.push([pl(nSS, 'ruta sin salida registrada', 'rutas sin salida registrada'), 'De los últimos 7 días.' + (avisadas ? ' El chofer avisó que sí hizo ' + avisadas + '.' : ' Si se hizo, regístrala.'), 'Ver cuáles', 'verSinSalida(true)']);
-  if (fa.data?.length) items.push([pl(fa.data.length, 'pago a chofer atrasado', 'pagos a choferes atrasados'), 'De quincenas que ya cerraron: ' + usd(fa.data.reduce((s, x) => s + costoPago(x), 0)) + '.', 'Ver pagos', "mostrar('adelantos')"]);
+  if (nVS) items.push(punto('viajes-sumar', pl(nVS, 'viaje por sumar', 'viajes por sumar'), 'Terminados que faltan en el pago del chofer o en la factura de la empresa.', 'Ver viajes', 'verViajesPorSumar()'));
+  if (nSS) items.push(punto('sin-salida', pl(nSS, 'ruta sin salida registrada', 'rutas sin salida registrada'), 'De los últimos 7 días.' + (avisadas ? ' El chofer avisó que sí hizo ' + avisadas + '.' : ' Si se hizo, regístrala.'), '', '', { ss: true }));
+  if (fa.data?.length) items.push(punto('pagos-atrasados', pl(fa.data.length, 'pago a chofer atrasado', 'pagos a choferes atrasados'), 'De quincenas que ya cerraron: ' + usd(fa.data.reduce((s, x) => s + costoPago(x), 0)) + '.', 'Ver pagos', "mostrar('adelantos')"));
   const porDecidir = (dn.data || []).filter(d => d.estado === 'Pendiente').sort((a, b) => a.fecha.localeCompare(b.fecha));
-  if (porDecidir.length) items.push([pl(porDecidir.length, 'día no trabajado por decidir', 'días no trabajados por decidir'),
-    [...new Set(porDecidir.map(d => d.empresa))].map(n => n + ': ' + porDecidir.filter(d => d.empresa === n).map(d => diaCorto(d.fecha)).join(', ')).join(' · '), 'Decidir', 'verDiasNoTrabajados()']);
-  if (ext.count) items.push([pl(ext.count, 'persona por enlazar', 'personas por enlazar'), 'Se anotan en la página de su empresa; sin enlace no salen como pasajeros en las rutas.', 'Enlazar', 'verExternos()']);
+  if (porDecidir.length) {
+    const partes = [...new Set(porDecidir.map(d => d.empresa))].map(n => n + ': ' + porDecidir.filter(d => d.empresa === n).map(d => diaCorto(d.fecha)).join(', '));
+    items.push(punto('dias', pl(porDecidir.length, 'día no trabajado por decidir', 'días no trabajados por decidir'), partes.join(' · '), 'Decidir', '', { partes }));
+  }
+  if (ext.count) items.push(punto('personas', pl(ext.count, 'persona por enlazar', 'personas por enlazar'), 'Se anotan en la página de su empresa; sin enlace no salen como pasajeros en las rutas.', 'Enlazar', 'verExternos()'));
   const sinCopia = cop.error ? null : diasSinCopia(cop.data?.[0]);
-  if (sinCopia !== null && sinCopia > 7) items.push(['Copia de seguridad pendiente', sinCopia === Infinity ? 'Todavía no has descargado ninguna.' : 'Última: hace ' + sinCopia + ' días', 'Descargar', "mostrar('seguridad')"]);
-  if (err.count) items.push([pl(err.count, 'fallo del panel sin revisar', 'fallos del panel sin revisar'), 'Errores que les salieron a quienes usan el panel.', 'Ver', "mostrar('seguridad')"]);
+  if (sinCopia !== null && sinCopia > 7) items.push(punto('copia', 'Copia de seguridad pendiente', sinCopia === Infinity ? 'Todavía no has descargado ninguna.' : 'Última: hace ' + sinCopia + ' días', 'Descargar', "mostrar('seguridad')"));
+  if (err.count) items.push(punto('fallos', pl(err.count, 'fallo del panel sin revisar', 'fallos del panel sin revisar'), 'Errores que les salieron a quienes usan el panel.', 'Ver', "mostrar('seguridad')"));
   const yo = (disp.data || []).find(p => p.usuario === usuarioActual);   // solo la cuenta que está usando el panel
-  if (yo && !Number(yo.dispositivos)) items.push(['No recibes avisos en ningún teléfono', 'Te enteras de las solicitudes solo si abres el panel.', 'Activar', 'activarAvisosAdmin()']);
+  if (yo && !Number(yo.dispositivos)) items.push(punto('avisos', 'No recibes avisos en ningún teléfono', 'Te enteras de las solicitudes solo si abres el panel.', 'Activar', 'activarAvisosAdmin()'));
   const raros = (ve.data || []).filter(kmDudoso);
-  if (raros.length) items.push([pl(raros.length, 'carro con el kilometraje por revisar', 'carros con el kilometraje por revisar'), raros.map(x => x.marca_modelo + ' (' + x.placa + '): tiene ' + km(x.kilometraje_actual) + ', próximo aceite ' + km(x.proximo_cambio_aceite_km)).join(' · '), 'Corregir', "mostrar('vehiculos')"]);
+  if (raros.length) {
+    const partes = raros.map(x => x.marca_modelo + ' (' + x.placa + '): tiene ' + km(x.kilometraje_actual) + ', próximo aceite ' + km(x.proximo_cambio_aceite_km));
+    items.push(punto('km-raro', pl(raros.length, 'carro con el kilometraje por revisar', 'carros con el kilometraje por revisar'), partes.join(' · '), 'Corregir', "mostrar('vehiculos')", { partes }));
+  }
   const aceite = (ve.data || []).filter(x => !kmDudoso(x) && x.proximo_cambio_aceite_km != null && x.kilometraje_actual != null)
     .map(x => ({ ...x, falta: x.proximo_cambio_aceite_km - x.kilometraje_actual })).filter(x => x.falta <= 500).sort((a, b) => a.falta - b.falta);
-  if (aceite.length) items.push([pl(aceite.length, 'carro necesita cambio de aceite', 'carros necesitan cambio de aceite'), aceite.map(x => x.marca_modelo + ' (' + x.placa + '): ' + (x.falta < 0 ? 'vencido por ' + km(-x.falta) : x.falta === 0 ? 'le toca ya' : 'faltan ' + km(x.falta))).join(' · '), 'Ver carros', "mostrar('vehiculos')"]);
+  if (aceite.length) {
+    const partes = aceite.map(x => x.marca_modelo + ' (' + x.placa + '): ' + (x.falta < 0 ? 'vencido por ' + km(-x.falta) : x.falta === 0 ? 'le toca ya' : 'faltan ' + km(x.falta)));
+    items.push(punto('aceite', pl(aceite.length, 'carro necesita cambio de aceite', 'carros necesitan cambio de aceite'), partes.join(' · '), 'Ver carros', "mostrar('vehiculos')", { partes }));
+  }
   // solo informa: no hay nada que tocar en el panel, se habla con el chofer
   (ej.data || []).forEach(e => {
     const s = Math.round((new Date(e.finalizada_en) - new Date(e.iniciada_en)) / 1000);
-    if (s < RUTA_CORTA_MIN * 60) items.push([nomRuta(e.rutas) + ' duró ' + (s < 60 ? pl(s, 'segundo', 'segundos') : pl(Math.floor(s / 60), 'minuto', 'minutos')) + ' el ' + fechaC(e.fecha), (e.conductores?.nombre || 'El chofer') + ' la inició y la finalizó casi seguido. Recuérdale finalizarla al llegar.', '', '']);
+    if (s < RUTA_CORTA_MIN * 60) items.push(punto('corta:' + e.fecha + ':' + e.iniciada_en, nomRuta(e.rutas) + ' duró ' + (s < 60 ? pl(s, 'segundo', 'segundos') : pl(Math.floor(s / 60), 'minuto', 'minutos')) + ' el ' + fechaC(e.fecha), (e.conductores?.nombre || 'El chofer') + ' la inició y la finalizó casi seguido. Recuérdale finalizarla al llegar.', '', ''));
   });
   if (camino.length === 1) {
     const r = camino[0];
-    items.unshift([(r.conductor || 'El chofer') + ' ya va en camino',
+    items.unshift(punto('camino', (r.conductor || 'El chofer') + ' ya va en camino',
       r.empresa + ' · ' + nomRuta({ nombre: r.ruta, turno: r.turno }) + ' · avisó a las ' + horaLocal(r.en_camino_en) + (r.metros == null ? '' : ', a ' + distanciaTxt(r.metros) + ' del punto de inicio') + '.'
         + (r.llegada_en ? ' Llegó a las ' + horaLocal(r.llegada_en) + '.' : ''),
-      'Confirmar', `confirmarRuta('${esc(r.ruta_id)}', '${esc(r.fecha)}', this)`]);
-  } else if (camino.length) items.unshift([camino.length + ' choferes ya van en camino', camino.map(r => r.conductor || 'Sin nombre').join(', '), 'Ver cuáles', 'verSinSalida(true)']);
+      'Confirmar', `confirmarRuta('${esc(r.ruta_id)}', '${esc(r.fecha)}', this)`));
+  } else if (camino.length) {
+    const partes = camino.map(r => r.conductor || 'Sin nombre');
+    items.unshift(punto('camino', camino.length + ' choferes ya van en camino', partes.join(', '), '', '', { ss: true, partes }));
+  }
   const fallo = [sol, sp, ru, ss, fa, ej, ve, dn, ext, cop, err, disp, plv, vps].some(q => q.error);
+  prItems = items; prCargado = true; prFallo = fallo;
   $('pr-cuenta').textContent = items.length || '';
-  $('pr-lista').innerHTML = items.map(([t, d, b, acc]) => `<li class="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-      <div class="min-w-0 flex-1" style="min-width:14rem"><p class="text-slate-100 font-semibold">${esc(t)}</p><p class="text-xs text-slate-400">${esc(d)}</p></div>
-      ${b ? `<button type="button" onclick="${acc}" class="min-h-[44px] sm:min-h-0 text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition">${b}</button>` : ''}</li>`).join('')
-    + (fallo ? '<li data-fijo class="px-4 py-3 text-rose-400">No se pudo revisar todo. Puede faltar algo en esta lista; recarga la página.</li>'
-      : items.length ? '' : '<li class="px-4 py-4 text-slate-400">Nada pendiente.</li>');
-  plegar('pr-lista');
+  if ($('menu-cuenta')) $('menu-cuenta').textContent = items.length || '';
+  pintarSi('pr-lista', items.map(x => `<li><button type="button" class="tar-it" data-clave="${esc(x.clave)}" onclick="elegirPunto(this.dataset.clave)"><span class="tar-t text-slate-100">${esc(x.t)}</span><span class="tar-l text-xs text-slate-400">${esc(x.d)}</span></button></li>`).join('')
+    + (fallo ? '<li class="px-4 py-3 text-rose-400">No se pudo revisar todo. Puede faltar algo en esta lista; recarga la página.</li>'
+      : items.length ? '' : '<li class="px-4 py-4 text-slate-400">Nada pendiente.</li>'));
+  if (tar.auto) { tar.auto = false; elegirPunto(items[0]?.clave || 'quincena', false); }   // una vez por entrada
+  else if (tar.dentro) { pintarDetalle(); marcarElegido(); }
 }
 
 async function cargarRutasHoyAdmin() {
   if (!$('rh-lista')) return;
   const { data, error } = await db.rpc('admin_estado_rutas');
-  if (error) { $('rh-lista').innerHTML = `<li data-fijo class="px-4 py-3 text-rose-400">No se pudieron cargar las rutas de hoy: ${esc(textoFallo(error))}</li>`; plegar('rh-lista'); return; }
-  const filas = data || [];
+  rhFallo = !!error;
+  if (error) { pintarSi('rh-lista', `<li class="px-4 py-3 text-rose-400">No se pudieron cargar las rutas de hoy: ${esc(textoFallo(error))}</li>`); return; }
+  const filas = rhFilas = ponerClaves(data || []);
   const cuenta = (e) => filas.filter(r => r.estado === e).length;
   const partes = [['en_curso', 'en curso'], ['finalizada', 'finalizadas'], ['no_iniciada', 'sin salida'], ['por_iniciar', 'por iniciar'], ['programada', 'por salir']]
     .map(([e, t]) => [cuenta(e), t]).filter(([n]) => n);
   $('rh-resumen').textContent = partes.map(([n, t]) => n + ' ' + (n === 1 ? t.replace('finalizadas', 'finalizada') : t)).join(' · ');
-  $('rh-lista').innerHTML = filas.length ? filas.map(r => {
-    const aus = Number(r.ausentes || 0);
-    return `<li class="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-      <div class="flex gap-3 min-w-0"><p class="ruta-hora">${esc(hora(r.hora_inicio))}</p><div class="min-w-0"><p class="text-slate-100 font-semibold">${esc(nombreTurno({ nombre: r.ruta, turno: r.turno }))} <span class="text-xs font-normal text-slate-400">${esc(r.empresa || '-')}</span></p>
-        <p class="text-xs text-slate-400">${r.conductor ? esc(r.conductor) : '<span class="text-amber-300">Sin chofer asignado</span>'} · ${esc(r.pasajeros)} pasajero${r.pasajeros === 1 ? '' : 's'}${aus ? ' · <span class="text-amber-300">' + aus + ' no viaja' + (aus > 1 ? 'n' : '') + ' hoy</span>' : ''}</p></div></div>
-      ${insigniaRutaHoyA(r)}</li>`;
-  }).join('') : '<li class="px-4 py-4 text-slate-400">No hay rutas activas.</li>';
-  plegar('rh-lista');
+  pintarSi('rh-lista', filas.length ? filas.map(r => `<li><button type="button" class="tar-it" data-clave="${esc(r.clave)}" onclick="elegirPunto(this.dataset.clave)">
+      <span class="tar-t text-slate-100">${esc(hora(r.hora_inicio))} · ${esc(nombreTurno({ nombre: r.ruta, turno: r.turno }))}</span>
+      <span class="tar-l text-xs text-slate-400">${esc(r.empresa || '-')} · ${r.conductor ? esc(r.conductor) : '<span class="text-amber-300">Sin chofer asignado</span>'}</span>
+      ${insigniaRutaHoyA(r)}</button></li>`).join('') : '<li class="px-4 py-4 text-slate-400">No hay rutas activas.</li>');
+  if (tar.dentro) { pintarDetalle(); marcarElegido(); }
 }
 
 /* ---------- Inicio: puntualidad de las rutas (solo admin) ---------- */
@@ -2165,8 +2432,8 @@ async function cargarPuntualidad() {
 function pintarPuntualidad() {
   const ul = $('pu-lista');
   if (puError) {
-    ul.innerHTML = `<li data-fijo class="px-4 py-3 text-rose-400">No se pudo cargar la puntualidad: ${esc(textoFallo(puError))} · Revisa tu conexión y vuelve a entrar.</li>`;
-    plegar('pu-lista'); return;
+    ul.innerHTML = `<li class="px-4 py-3 text-rose-400">No se pudo cargar la puntualidad: ${esc(textoFallo(puError))} · Revisa tu conexión y vuelve a entrar.</li>`;
+    return;
   }
   const empresas = [...new Set(puFilas.map(e => e.rutas?.empresas?.nombre).filter(Boolean))].sort();
   if (!empresas.includes(puVista.empresa)) puVista.empresa = '';
@@ -2182,7 +2449,7 @@ function pintarPuntualidad() {
       ${tardes.length ? `<p class="text-sm text-slate-200">Retraso promedio de las que salieron tarde: ${Math.round(tardes.reduce((s, e) => s + e.m.min, 0) / tardes.length)} min</p>` : ''}
       ${medidas.length && medidas.length < 10 ? '<p class="text-xs text-amber-300">Pocos datos todavía</p>' : ''}
       <p class="text-xs text-slate-400">Las rutas que no salieron no se cuentan aquí: están en «Rutas sin salida registrada».</p></li>`;
-  if (!puFilas.length) { ul.innerHTML = resumen; plegar('pu-lista'); return; }
+  if (!puFilas.length) { ul.innerHTML = resumen; return; }
 
   const choferes = {};
   medidas.forEach(e => {
@@ -2214,7 +2481,6 @@ function pintarPuntualidad() {
         `<li class="flex justify-between gap-2"><span class="min-w-0 break-words">${esc(n)}</span><span class="whitespace-nowrap">${bien} de ${total} a tiempo</span></li>`).join('')}</ul></div>` : ''}
       ${filas.length ? `<ul class="divide-y divide-slate-800 text-sm">${filas.slice(0, puVista.max).map(salida).join('')}</ul>` : '<p class="text-sm text-slate-400">No hay salidas en este período.</p>'}
       ${filas.length > puVista.max ? '<button type="button" id="pu-mas-filas" onclick="filtrarPuntualidad(\'max\', puVista.max + 20)" class="min-h-[44px] sm:min-h-0 text-sm text-blue-400 hover:text-blue-300">Ver más</button>' : ''}</li>`;
-  plegar('pu-lista');
 }
 
 function filtrarPuntualidad(clave, valor) {
@@ -2433,6 +2699,8 @@ function graficaHtml(lista) {
 }
 
 async function cargarInicio() {
+  const sesion = sesionAdmin;
+  tareasEntrar();
   cargarRutasHoyAdmin();   // sin await: no frena las tarjetas
   cargarPuntualidad();     // solo al abrir el Inicio, no cada minuto
   cargarRutasSinSalida();
@@ -2466,6 +2734,7 @@ async function cargarInicio() {
     db.from('facturas_empresas').select('id, empresa_id, desde, hasta, base_usd, monto_usd').lte('desde', qHasta).gte('hasta', qDesde),
     pm.data?.length ? db.from('facturas_conductores_renglones').select('factura_id, tipo, monto_usd, empresa_id').in('factura_id', pm.data.map(p => p.id)) : { data: [] },
   ]);
+  if (sesion !== sesionAdmin) return;   // salió mientras cargaba: no se pinta ninguna cifra
   // Al chofer solo se le paga por viaje lo extra (Evolve o viaje extra); lo demás lo cubre su base. Misma regla que las facturas.
   const esExtra = x => x.es_viaje_extra || /evolve/i.test(x.empresas?.nombre || '');
   const nExtra = q => (q.data || []).filter(x => x.estado !== 'Cancelado' && esExtra(x)).length;
@@ -2488,12 +2757,14 @@ async function cargarInicio() {
   const facturasNota = a.error ? '' : adel ? 'pagos a choferes por pagar ' + usd(adel) : '';
   const queda = (de, n) => `<p class="text-sm ${n < 0 ? 'text-amber-300' : 'text-slate-300'}">De ${de} te queda ${(n < 0 ? '−' : '') + usd(Math.abs(n))}</p>`;
   // A dónde va cada dólar cobrado; solo tiene sentido si alcanza para cubrirlo todo
-  const partes = [['Choferes', pagoQ, '#5B6871'], ['Operativos', gastosQ, '#AEB9BF'], ['Te queda', margenQ, '#23803A']].filter(p => p[1] > 0);
+  const partes = [['Choferes', pagoQ, '#5B6871'], ['Operativos', gastosQ, '#AEB9BF'], ['Te queda', margenQ, 'var(--verde-marca)']].filter(p => p[1] > 0);
   // enteros que siempre suman 100: lo que sobra al redondear va a la parte más grande
   const pcts = partes.map(p => Math.round(p[1] / cobroQ * 100));
   if (pcts.length) pcts[pcts.indexOf(Math.max(...pcts))] += 100 - pcts.reduce((s, x) => s + x, 0);
   const barra = !margenMal && cobroQ > 0 && margenQ >= 0;
   const vsExtra = vs(nExtra(v), nExtra(vAnt), n => String(n));   // sin las rutas diarias
+  $('qn-monto').textContent = margenMal ? '—' : (margenQ < 0 ? '−' : '') + usd(Math.abs(margenQ));
+  menuMonto = margenMal ? '' : $('qn-monto').textContent; pintarQueda();
   const fila = (titulo, signo, monto, detalle, destino) => `<button type="button" class="cuenta" onclick="mostrar('${destino}')">
       <span><b>${titulo}</b>${detalle ? '<small>' + esc(detalle) + '</small>' : ''}</span><span class="monto">${monto === null ? '—' : signo + usd(monto)}</span></button>`;
   $('kpis').innerHTML = `<div class="cuentas">
@@ -4010,7 +4281,7 @@ async function pintarDispositivos() {
       <div class="min-w-0 break-words"><p class="text-slate-100">${esc(p.nombre || 'Sin nombre')}</p><p class="text-xs text-slate-400">${esc([ROL_TEXTO[p.rol] || p.rol, p.empresa].filter(Boolean).join(' · '))}</p></div>
       <span class="text-xs px-2 py-0.5 rounded-full border ${n ? OK : WARN}">${n ? 'Activos en ' + n + (n === 1 ? ' dispositivo' : ' dispositivos') : 'Sin activar'}</span></li>`; }).join('');
 }
-// Desde «Por resolver»: activar en este equipo, o decir cómo si no se puede con un toque
+// Desde «Falta hacer»: activar en este equipo, o decir cómo si no se puede con un toque
 async function activarAvisosAdmin() {
   if (pushSoportado() && Notification.permission === 'denied') {
     alert('Los avisos están bloqueados en este navegador. Abre los ajustes del sitio (el icono junto a la dirección), permite las notificaciones y recarga la página.');
@@ -4436,7 +4707,7 @@ function pintarLeyendaEV() {
   $('leyenda-envivo').innerHTML = botonesTurnoHtml(turno, 'elegirTurnoEV')
     + nombres.map(n => `<div role="group" aria-label="Rutas de ${esc(n)}" class="mt-2 flex flex-wrap items-center gap-2">
       <button type="button" onclick="elegirEmpresaEV(${esc(JSON.stringify(n))})" aria-pressed="${empresaSelEV === n}" title="Ver solo las rutas de ${esc(n)}"
-        class="empresa-ev min-h-[44px] sm:min-h-0 text-xs font-semibold uppercase tracking-wide px-2 py-1 rounded ${empresaSelEV === n ? 'on' : ''}">${esc(n)} <span aria-hidden="true">▸</span></button>
+        class="empresa-ev min-h-[44px] sm:min-h-0 text-xs font-semibold px-2 py-1 rounded ${empresaSelEV === n ? 'on' : ''}">${esc(n)} <span aria-hidden="true">▸</span></button>
       ${sueltas ? grupos[n].filter(r => delTurno.includes(r)).map(r => chipRutaHtml(`elegirRutaEV(${rutaSelEV === r.id ? 'null' : "'" + esc(r.id) + "'"})`, rutaSelEV === r.id,
         nombreConChofer(r, r.conductores?.nombre), r.color)).join('') : ''}</div>`).join('')
     + avisoTurnoHtml(turno, delTurno, r => !r.ruta_paradas_dia?.length, 'Las rutas de la ' + turno.toLowerCase() + ' se cargan cada día. Todavía no hay lista para hoy.');
@@ -5359,11 +5630,6 @@ async function decidirDia(id, aprobar, btn) {
   await cargarDiasAdmin();
   cargarPorResolver();
 }
-async function verDiasNoTrabajados() {
-  await mostrar('adelantos');
-  $('dn-admin').scrollIntoView({ block: 'start' }); $('dn-admin-titulo').focus({ preventScroll: true });
-}
-
 // Quincena en curso del cliente. Desde el 26/12/2026 todas las empresas usan los cortes de quincenaCorte; antes,
 // 1–15 y 16–fin de mes, o los cortes si tiene la opción 'corte_11_25'
 function quincenaC(dia = hoy()) {
@@ -5422,7 +5688,7 @@ function pintarRutasHoyC() {
   $('c-hoy-fecha').textContent = fechaC(hoy());
   const orden = [...rutasC].sort((a, b) => String(a.hora_inicio).localeCompare(String(b.hora_inicio)));
   const grupos = tieneOpcionC('turnos') ? porTurno(orden) : [['', orden]];
-  $('c-rutas-hoy').innerHTML = orden.length ? grupos.map(([turno, del]) => (turno ? `<li class="px-4 py-1.5 bg-slate-950/40"><h4 class="text-xs font-semibold uppercase tracking-wide text-slate-400">${turno}</h4></li>` : '')
+  $('c-rutas-hoy').innerHTML = orden.length ? grupos.map(([turno, del]) => (turno ? `<li class="px-4 py-1.5 bg-slate-950/40"><h4 class="text-xs font-semibold text-slate-400">${turno}</h4></li>` : '')
     + del.map(r => r.esViaje ? filaViajeC(r) : `<li class="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
       <div><p class="text-slate-100">${esc(nombreTurno(r))} <span class="text-xs text-slate-400">sale a las ${esc(hora(r.hora_inicio))}</span></p>
         <p class="text-xs text-slate-400">${r.chofer ? esc(r.chofer) : 'Sin chofer asignado'}${r.placa ? ' · ' + esc(r.placa) : ''} · ${esc(textoPasajerosC(r))}</p></div>
@@ -5642,7 +5908,7 @@ async function cargarViajesC() {
     if (!estadoCt || Date.now() - estadoCt > 30000) await cargarEstadoRutasC();
     const fijas = rutasC.filter(r => !r.esViaje);
     const grupos = tieneOpcionC('turnos') ? porTurno(fijas) : [['', fijas]];
-    $('c-rutas').innerHTML = fijas.length ? grupos.map(([turno, del]) => (turno ? `<h4 class="md:col-span-2 text-xs font-semibold uppercase tracking-wide text-slate-400">${turno}</h4>` : '')
+    $('c-rutas').innerHTML = fijas.length ? grupos.map(([turno, del]) => (turno ? `<h4 class="md:col-span-2 text-xs font-semibold text-slate-400">${turno}</h4>` : '')
       + del.map(r => `<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-1">
         <p class="text-lg font-semibold text-white"><span style="background:${colorRutaC(r.id)}" class="inline-block w-3 h-3 rounded-full mr-2"></span>${esc(nombreTurno(r))} <span class="text-xs text-slate-400">${esc(r.dias || '')}</span></p>
         <p class="text-sm text-slate-300">Chofer: ${r.chofer ? esc(r.chofer) : '<span class="text-amber-300">Sin asignar</span>'}${r.placa ? ' · ' + esc(r.placa) : ''}${r.vehiculo ? ' (' + esc(r.vehiculo) + ')' : ''}</p>
@@ -6125,7 +6391,7 @@ async function cargarExternosAdmin() {
       db.from('empresas').select('id, nombre'),
     ]);
   } catch (e) { per = { error: e }; pas = emp = {}; }
-  if (turno !== extTurno || actual !== 'pasajeros') return;
+  if (turno !== extTurno || (actual !== 'pasajeros' && !estaAlojado('ext-bloque'))) return;
   const falla = per.error || pas.error || emp.error;
   if (falla) {
     $('ext-bloque').classList.remove('hidden');
@@ -6176,6 +6442,7 @@ async function extGuardar(x, pasajeroId, btn) {
   if (error) { $('ext-msg').textContent = 'No se pudo guardar: ' + textoFallo(error); btn.disabled = false; return; }
   delete extEleccion[extClave(x)];
   await cargarExternosAdmin();
+  if (estaAlojado('ext-bloque')) cargarPorResolver();
 }
 function extEnlazar(i, btn) {
   const x = extFilas[i], id = $('ext-sel-' + i).value;   // solo lo que se ve elegido
@@ -6244,6 +6511,7 @@ async function resolverSolicitud(id, estado) {
   const { error } = await db.from('solicitudes').update({ estado, respuesta: r || null }).eq('id', id);
   if (error) { alert('No se pudo guardar: ' + textoFallo(error)); return; }
   if (actual === 'gastos') cargarExtrasEmpresas(); else cargarSolicitudes();
+  if (estaAlojado('p-solicitudes')) cargarPorResolver();
 }
 
 /* ---------- El admin asigna, cambia o quita el chofer de un servicio extra sin iniciar ---------- */
@@ -6442,7 +6710,7 @@ async function cargarPreciosExtra() {
     .order('servicio_finalizado_en', { ascending: false }).limit(200);
   if (spFiltro === 'sin') q = q.is('viaje_id', null);
   const { data, error } = await q;
-  if (actual !== 'gastos') return;
+  if (actual !== 'gastos' && !estaAlojado('p-extras-precio')) return;
   // el precio vive en el viaje cobrado a la empresa (Cobros)
   const filas = (data || []).map(x => ({ ...x, precio_usd: x.viaje_id && x.viajes ? x.viajes.monto_cobro_usd : null }));
   const total = filas.reduce((s, x) => s + Number(x.precio_usd || 0), 0);
@@ -6477,6 +6745,7 @@ async function guardarPrecioExtra(ev, id) {
   if (error) { alert('No se pudo guardar el precio: ' + textoFallo(error)); return; }
   cargarPreciosExtra();
   cargarHistorialExtrasAdmin();   // el precio nuevo se refleja en el historial
+  if (estaAlojado('p-extras-precio')) cargarPorResolver();
 }
 
 // Cambiar el precio de un servicio extra finalizado desde cualquier lista del admin (vacío = ya registrado o sin precio)
@@ -6495,6 +6764,7 @@ async function guardarPrecioInline(ev, id) {
   btn.disabled = false;
   if (error) { alert('No se pudo guardar el precio: ' + textoFallo(error)); return; }
   cargarPreciosExtra(); cargarHistorialExtrasAdmin(); cargarExtrasSemana();
+  if (tar.bloque) cargarPorResolver();
 }
 
 /* ---------- Pestaña Extras: historial de servicios extra por empresa y mes ---------- */
