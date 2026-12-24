@@ -212,7 +212,11 @@
     const cambios = [{ id: 'ace-1', vehiculo_id: 'veh-1', fecha: habil(hoy, -30), km: 45000, tipo_aceite: '15W-40 semisintético', filtro_aceite: true, intervalo_km: 5000, taller: 'Taller Demo', notas: null, creado_en: iso(habil(hoy, -30), '10:00') }];
 
     return D = { choferes, vehiculos, pasajeros, rutas, ejecuciones, empresa, dias, hechos, solicitudes, mensajes, viajes, facturas, renglones,
-      actual, pasado, adelantos, misPagos, cambios, avisosRuta: [], ubicaciones: [] };
+      actual, pasado, adelantos, misPagos, cambios, avisosRuta: [], ubicaciones: [],
+      metodos: [
+        { id: 'mp-1', tipo: 'Transferencia', nombre: 'Banco de Ejemplo', titular: 'Transporte Demo', documento: 'J-00000000-0', banco: 'Banco de Ejemplo', cuenta: '0000-0000-00-0000000000', empresa_ids: null, activo: true, orden: 1 },
+        { id: 'mp-2', tipo: 'Pago móvil', nombre: 'Pago móvil de ejemplo', titular: 'Transporte Demo', documento: 'J-00000000-0', banco: 'Banco de Ejemplo', telefono: TEL, empresa_ids: null, activo: true, orden: 2 },
+      ], pagosEmpresa: [] };
   }
 
   /* ---------- Vistas que comparten las consultas y las funciones ---------- */
@@ -259,6 +263,8 @@
     solicitudes: () => esChofer ? [] : datos().solicitudes,
     facturas_empresas: () => esChofer ? [] : datos().facturas,
     facturas_empresas_renglones: () => esChofer ? [] : datos().renglones,
+    metodos_pago: () => esChofer ? [] : datos().metodos,
+    pagos_empresa: () => esChofer ? [] : datos().pagosEmpresa,
     mensajes_servicio: () => datos().mensajes,
     conductores: () => esChofer ? [chofer(CARLOS)] : [],
     vehiculos: () => esChofer ? datos().vehiculos.slice(0, 1) : [],
@@ -429,6 +435,18 @@
     },
     cliente_cancelar_aviso: ({ p_id }) => { const l = datos().solicitudes, i = l.findIndex(s => s.id === p_id); if (i >= 0) l.splice(i, 1); return null; },
     cliente_sin_traslado_hoy: () => ({ viajes: [], ya: false }),
+
+    cliente_reportar_pago: (a) => {
+      const l = datos().pagosEmpresa, id = nuevoId('pago');
+      l.filter(p => p.factura_id === a.p_factura && p.estado === 'Por revisar').forEach(p => { p.estado = 'Reemplazado'; });
+      l.push({ id, factura_id: a.p_factura, empresa_id: EMPRESA, archivo: a.p_archivo, metodo: datos().metodos.find(m => m.id === a.p_metodo)?.nombre || null, referencia: a.p_referencia, nota: a.p_nota, estado: 'Por revisar', motivo: null, creado_en: ahoraIso() });
+      return id;
+    },
+    admin_revisar_pago: ({ p_pago, p_confirmar, p_motivo }) => {
+      const p = datos().pagosEmpresa.find(x => x.id === p_pago);
+      if (p) Object.assign(p, { estado: p_confirmar ? 'Confirmado' : 'Rechazado', motivo: p_motivo });
+      return null;
+    },
 
     /* Chofer */
     chofer_ruta_siguiente: () => { const f = habil(hoyF(), 1); return filasRuta(f).map(x => ({ ...x, fecha: f, cambio_lista: false })); },

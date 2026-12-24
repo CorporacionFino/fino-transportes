@@ -819,6 +819,13 @@
         <!-- Secciones con formulario sencillo -->
         <!-- Solicitudes de las empresas -->
         <!-- Seguridad: copia de los datos e historial de cambios -->
+        <div id="p-metodos" class="hidden">
+          <section class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4" aria-label="Métodos de pago">
+            <p class="text-base sm:text-sm text-slate-300">Tus clientes ven estos datos al tocar «Pagar» en su factura.</p>
+            <div id="mp-cuerpo" class="space-y-4"></div>
+          </section>
+        </div>
+
         <div id="p-seguridad" class="hidden space-y-4">
           <section class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3" aria-labelledby="copia-titulo">
             <h3 id="copia-titulo" class="font-semibold text-white">Copia de seguridad</h3>
@@ -830,7 +837,7 @@
           <section class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3" aria-labelledby="hist-titulo">
             <h3 id="hist-titulo" class="font-semibold text-white">Historial de cambios</h3>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <label class="text-xs text-slate-400">Tipo<select id="hist-tipo" onchange="cargarHistorial()" class="mt-1 block w-full min-h-[44px] sm:min-h-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm"><option value="">Todos</option><option value="viajes">Viajes</option><option value="facturas_conductores">Pagos a choferes</option><option value="facturas_empresas">Facturas de empresas</option><option value="facturas_empresas_renglones">Viajes de las facturas</option><option value="facturas_conductores_renglones">Viajes de pagos a choferes</option><option value="empresas">Empresas</option><option value="conductores">Choferes</option><option value="adelantos_conductores">Adelantos y descuentos</option><option value="gastos_operativos">Gastos operativos</option><option value="vehiculos">Vehículos</option><option value="cambios_aceite">Cambios de aceite</option><option value="dias_no_trabajados">Días no trabajados</option><option value="tarifas_extra_cliente">Tarifas de clientes</option><option value="pasajeros">Pasajeros</option><option value="rutas">Rutas</option><option value="perfiles">Usuarios</option><option value="copia">Copias</option></select></label>
+              <label class="text-xs text-slate-400">Tipo<select id="hist-tipo" onchange="cargarHistorial()" class="mt-1 block w-full min-h-[44px] sm:min-h-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm"><option value="">Todos</option><option value="viajes">Viajes</option><option value="facturas_conductores">Pagos a choferes</option><option value="facturas_empresas">Facturas de empresas</option><option value="facturas_empresas_renglones">Viajes de las facturas</option><option value="pagos_empresa">Comprobantes de empresas</option><option value="metodos_pago">Métodos de pago</option><option value="facturas_conductores_renglones">Viajes de pagos a choferes</option><option value="empresas">Empresas</option><option value="conductores">Choferes</option><option value="adelantos_conductores">Adelantos y descuentos</option><option value="gastos_operativos">Gastos operativos</option><option value="vehiculos">Vehículos</option><option value="cambios_aceite">Cambios de aceite</option><option value="dias_no_trabajados">Días no trabajados</option><option value="tarifas_extra_cliente">Tarifas de clientes</option><option value="pasajeros">Pasajeros</option><option value="rutas">Rutas</option><option value="perfiles">Usuarios</option><option value="copia">Copias</option></select></label>
               <label class="text-xs text-slate-400">Desde<input id="hist-desde" type="date" onchange="cargarHistorial()" class="mt-1 block w-full min-h-[44px] sm:min-h-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm" /></label>
               <label class="text-xs text-slate-400">Hasta<input id="hist-hasta" type="date" onchange="cargarHistorial()" class="mt-1 block w-full min-h-[44px] sm:min-h-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm" /></label>
             </div>
@@ -1221,6 +1228,7 @@
           <div id="cf-bloque" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
             <h3 class="font-semibold text-white">Tus facturas</h3>
             <div id="cf-cuerpo" class="space-y-3"></div>
+            <input type="file" id="cf-archivo" accept="application/pdf,image/jpeg,image/png" class="hidden" aria-label="Comprobante de pago" onchange="cfElegido(this)" />
           </div>
           <div class="grid grid-cols-1 md:grid-cols-3 gap-3" id="c-cobros-kpis"></div>
           <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
@@ -1848,7 +1856,7 @@ const SECCIONES = {
 const TABS = [
   ['inicio', 'Inicio'], ['viajes', 'Viajes'], ['rutas', 'Rutas por empresa'], ['tarde', 'Tarde y noche'], ['envivo', 'En vivo'], ['solicitudes', 'Solicitudes'],
   ['pasajeros', 'Pasajeros'], ['empresas', 'Empresas'], ['conductores', 'Choferes'],
-  ['vehiculos', 'Vehículos'], ['gastos', 'Extras'], ['operativos', 'Gastos operativos'], ['adelantos', 'Facturas y pagos'], ['seguridad', 'Seguridad'],
+  ['vehiculos', 'Vehículos'], ['gastos', 'Extras'], ['operativos', 'Gastos operativos'], ['adelantos', 'Facturas y pagos'], ['metodos', 'Métodos de pago'], ['seguridad', 'Seguridad'],
 ];
 const ICONOS = {
   inicio: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',
@@ -1873,7 +1881,7 @@ const GRUPOS_MENU = [
   ['hoy', 'Hoy', ['inicio']],
   ['mapa', 'Mapa', ['envivo']],
   ['viajes', 'Rutas y viajes', ['rutas', 'tarde', 'viajes', 'solicitudes']],
-  ['pagos', 'Facturas y pagos', ['adelantos', 'gastos']],
+  ['pagos', 'Facturas y pagos', ['adelantos', 'gastos', 'metodos']],
   ['gastos', 'Gastos', ['operativos']],
   ['pasajeros', 'Pasajeros', ['pasajeros', 'empresas']],
   ['carros', 'Choferes y carros', ['conductores', 'vehiculos']],
@@ -1932,6 +1940,7 @@ function adminOlvidar() {
   $('qn-monto').textContent = '—';
   $('kpis').innerHTML = '<p class="p-4 text-slate-400">Cargando…</p>';
   cerrarEnlaceEmpresa();
+  mpLimpiar();
 }
 // Con un borrador sin guardar se vuelve a él tal como estaba
 function armarTarde() { if (!rt.cambios) rt.turno = 'Tarde'; return mostrar('tarde'); }
@@ -2060,6 +2069,7 @@ async function mostrar(tab) {
   $('p-solicitudes').classList.toggle('hidden', tab !== 'solicitudes');
   $('p-crud').classList.toggle('hidden', !esCrud);
   $('p-seguridad').classList.toggle('hidden', tab !== 'seguridad');
+  $('p-metodos').classList.toggle('hidden', tab !== 'metodos');
   $('ext-bloque').classList.add('hidden');   // solo en Pasajeros, y cuando hay filas
   $('p-extras-empresas').classList.toggle('hidden', tab !== 'gastos');
   $('p-extras-precio').classList.toggle('hidden', tab !== 'gastos');
@@ -2081,6 +2091,7 @@ async function mostrar(tab) {
   if (tab === 'tarde') { rtApartar(); rt.cambios = false; planAdminAbrir(); return cargarTarde(); }
   if (tab === 'solicitudes') return cargarSolicitudes();
   if (tab === 'seguridad') return cargarSeguridad();
+  if (tab === 'metodos') return mpEntrar();
   if (tab === 'gastos') { cargarExtrasEmpresas(); cargarPreciosExtra(); cargarHistorialExtrasAdmin(); return; }   // sin await: los tres bloques cargan a la vez
   limpiarForm();
   if (tab === 'pasajeros') cargarExternosAdmin();
@@ -2323,7 +2334,7 @@ async function cargarPorResolver() {
   if (!$('pr-lista')) return;
   const turno = ++prTurno;
   const hace6 = new Date(hoy() + 'T00:00:00Z'); hace6.setUTCDate(hace6.getUTCDate() - 6);
-  const [sol, sp, ru, ss, fa, ej, ve, dn, ext, cop, err, disp, plv, vps] = await Promise.all([
+  const [sol, sp, ru, ss, fa, ej, ve, dn, ext, cop, err, disp, plv, vps, comp] = await Promise.all([
     // los servicios ya terminados se cuentan en "sin precio", no dos veces
     db.from('solicitudes').select('id', { count: 'exact', head: true }).eq('estado', 'Pendiente').is('servicio_finalizado_en', null),
     db.from('solicitudes').select('id', { count: 'exact', head: true }).eq('tipo', 'servicio_extra').not('servicio_finalizado_en', 'is', null).is('viaje_id', null),
@@ -2339,8 +2350,11 @@ async function cargarPorResolver() {
     db.rpc('admin_dispositivos_avisos'),
     db.from('solicitudes').select('id', { count: 'exact', head: true }).not('sentido', 'is', null).is('aceptada_chofer', null).eq('estado', 'Aprobada').gte('fecha', hoy()).lte('fecha', planSumar(hoy(), 7)),
     db.rpc('viajes_por_sumar'),
+    db.from('pagos_empresa').select('id, factura_id, empresa_id, creado_en').eq('estado', 'Por revisar').order('creado_en'),
   ]);
   if (turno !== prTurno) return;   // ya hay una carga más nueva
+  const emp = comp.data?.length ? await db.from('empresas').select('id, nombre') : { data: [] };
+  if (turno !== prTurno) return;
   const pl = (n, uno, varios) => n + ' ' + (n === 1 ? uno : varios);
   const km = n => fmtKm(n) + ' km';
   const nomRuta = r => r ? nombreTurno(r) : 'Ruta';
@@ -2357,6 +2371,8 @@ async function cargarPorResolver() {
   }
   if (plv.count) items.push(punto('viajes-plan', pl(plv.count, 'viaje planificado sin chofer', 'viajes planificados sin chofer'), 'De hoy a los próximos 7 días.', 'Asignar chofer', "mostrar('tarde')"));
   if (sp.count) items.push(punto('extras-precio', pl(sp.count, 'servicio extra terminado sin precio', 'servicios extra terminados sin precio'), 'Sin precio no entran en lo que cobras ni en lo que te queda.', 'Poner precio', "spFiltro='sin'; mostrar('gastos')"));
+  (comp.data || []).forEach(p => items.push(punto('comprobante:' + p.id, 'Comprobante de pago por revisar: ' + ((emp.data || []).find(e => e.id === p.empresa_id)?.nombre || 'una empresa'),
+    'Enviado el ' + cpFecha(p.creado_en) + '.', 'Revisar', `verComprobante('${esc(p.factura_id)}')`)));
   const nVS = (vps.data || []).length;
   if (nVS) items.push(punto('viajes-sumar', pl(nVS, 'viaje por sumar', 'viajes por sumar'), 'Terminados que faltan en el pago del chofer o en la factura de la empresa.', 'Ver viajes', 'verViajesPorSumar()'));
   if (nSS) items.push(punto('sin-salida', pl(nSS, 'ruta sin salida registrada', 'rutas sin salida registrada'), 'De los últimos 7 días.' + (avisadas ? ' El chofer avisó que sí hizo ' + avisadas + '.' : ' Si se hizo, regístrala.'), '', '', { ss: true }));
@@ -2398,7 +2414,7 @@ async function cargarPorResolver() {
     const partes = camino.map(r => r.conductor || 'Sin nombre');
     items.unshift(punto('camino', camino.length + ' choferes ya van en camino', partes.join(', '), '', '', { ss: true, partes }));
   }
-  const fallo = [sol, sp, ru, ss, fa, ej, ve, dn, ext, cop, err, disp, plv, vps].some(q => q.error);
+  const fallo = [sol, sp, ru, ss, fa, ej, ve, dn, ext, cop, err, disp, plv, vps, comp, emp].some(q => q.error);
   prItems = items; prCargado = true; prFallo = fallo;
   $('pr-cuenta').textContent = items.length || '';
   if ($('menu-cuenta')) $('menu-cuenta').textContent = items.length || '';
@@ -4475,6 +4491,7 @@ const CAMPOS_HIST = {
   forma_pago: 'Forma de pago', real_usd: 'Recibido de verdad', tasa_cobro: 'Tasa de cobro', manual: 'Cargado a mano', total_bs: 'Total en Bs', tasa_bcv: 'Tasa BCV', tasa_binance: 'Tasa Binance', costo_real_usd: 'Costo real', tipo: 'Tipo', extras_usd: 'Extras', descuentos_usd: 'Descuentos',
   base_usd: 'Base', vence: 'Vence', visible_cliente: 'La empresa la ve', archivo: 'Archivo', comprobante: 'Comprobante', orden: 'Orden',
   fecha_pago: 'Se paga en la quincena del', pago_resuelto: 'Pago resuelto aparte', cobro_resuelto: 'Cobro resuelto aparte',
+  titular: 'Titular', documento: 'Cédula o RIF', banco: 'Banco', cuenta: 'Cuenta', correo: 'Correo', nota: 'Nota', empresa_ids: 'Empresas que lo ven', metodo: 'Método', referencia: 'Referencia',
   zona: 'Zona', direccion: 'Dirección', lat: 'Latitud', lng: 'Longitud', turno: 'Turno', conductor_habitual_id: 'Chofer habitual', hora_inicio: 'Hora de salida', dias: 'Días', rol: 'Tipo de usuario', notas: 'Notas',
 };
 const UUID_HIST = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
@@ -5940,16 +5957,18 @@ function pagoQuincenaC(viajes, dias = []) {
   const desc = descuentoDias(dias, q.desde, q.hasta, base);
   return { n: ext.length, extras, base, desc, total: dias === null ? null : base - desc + extras, periodo: q.desde.slice(0, 7) === q.hasta.slice(0, 7) ? 'del ' + Number(q.desde.slice(8)) + ' al ' + Number(q.hasta.slice(8)) : 'del ' + diaCorto(q.desde) + ' al ' + diaCorto(q.hasta) };
 }
-const tarjetasQuincenaC = (p, destino = '', conFactura = false) =>
-  tarjeta('Servicios extra (quincena)', p ? usd(p.extras) : '-', p ? p.n + ' servicio' + (p.n === 1 ? '' : 's') + ' ' + p.periodo : '', 'text-emerald-300', destino) +
-  (conFactura ? '' : tarjeta('Pago quincenal', p && p.total !== null ? usd(p.total) : '-',
-    !p ? '' : p.total === null ? SIN_DIAS : 'Base fija ' + usd(p.base) + (p.desc ? ' − días no trabajados ' + usd(p.desc) : '') + ' + extras ' + usd(p.extras), 'text-emerald-300', destino));
-// Si la factura que ve la empresa ya cubre hoy, el estimado mostraría otro monto para lo mismo
-const facturaCubreHoy = (lista, dia) => (lista || []).some(f => cubre(f, dia));
+// Si la factura que ve la empresa ya cubre hoy, vale su total: el estimado mostraría otro monto para lo mismo
+const facturaDeHoy = (lista, dia) => (lista || []).find(f => cubre(f, dia));
+const tarjetasQuincenaC = (p, destino = '', factura = null) => factura
+  ? tarjeta('Tu factura', usd(factura.monto_usd), fzPeriodoTxt(factura) + ' · ' + (factura.pagada ? 'Pagada' : 'Por pagar'), factura.pagada ? 'text-emerald-300' : 'text-amber-300', destino)
+  : tarjeta('Servicios extra (quincena)', p ? usd(p.extras) : '-', p ? p.n + ' servicio' + (p.n === 1 ? '' : 's') + ' ' + p.periodo : '', 'text-emerald-300', destino) +
+    tarjeta('Pago quincenal', p && p.total !== null ? usd(p.total) : '-',
+      !p ? '' : p.total === null ? SIN_DIAS : 'Base fija ' + usd(p.base) + (p.desc ? ' − días no trabajados ' + usd(p.desc) : '') + ' + extras ' + usd(p.extras), 'text-emerald-300', destino);
 var kpisCobrosC = null;   // { pago, mes } de la última carga; se repinta también al llegar las facturas
 function pintarKpisCobrosC() {
   if (!kpisCobrosC) return;
-  $('c-cobros-kpis').innerHTML = tarjetasQuincenaC(kpisCobrosC.pago, '', !cf.falla && facturaCubreHoy(cf.lista, hoy())) + kpisCobrosC.mes;
+  // Con la factura de estos días a la vista, los estimados sobran
+  $('c-cobros-kpis').innerHTML = !cf.falla && facturaDeHoy(cf.lista, hoy()) ? '' : tarjetasQuincenaC(kpisCobrosC.pago) + kpisCobrosC.mes;
 }
 
 // Estado de cada ruta HOY (lo calcula el servidor con la hora de Caracas)
@@ -6008,7 +6027,7 @@ function pintarKpisC(nVivo) {
   $('c-kpis').innerHTML =
     tarjeta('Carros en vivo', String(nVivo), tieneOpcionC('viajes_en_vivo') ? 'viajes en curso' : 'rutas y servicios extra en curso', nVivo ? 'text-emerald-300' : 'text-white') +
     tarjeta('Viajes extra esta semana', kpiC.viajes ?? '-', 'sin contar las rutas diarias', 'text-white', 'c-viajes') +
-    tarjetasQuincenaC(kpiC.pago, 'c-cobros', kpiC.conFactura) +
+    tarjetasQuincenaC(kpiC.pago, 'c-cobros', kpiC.factura) +
     tarjeta('Solicitudes pendientes', kpiC.pend ?? '-', 'esperan respuesta de Fino', (kpiC.pend ? 'text-amber-300' : 'text-white'), 'c-extra');
 }
 
@@ -6030,7 +6049,7 @@ async function cargarInicioC() {
     }
     const viajes = (vj.data || []).filter(x => x.estado !== 'Cancelado');
     const semana = viajes.filter(x => esExtraC(x) && x.fecha >= inicioSemana() && x.fecha <= hoy());
-    kpiC = { viajes: vj.error ? null : semana.length, pago: vj.error ? null : pagoQuincenaC(viajes, dias), pend: pend.count ?? 0, conFactura: facturaCubreHoy(fac.data, hoy()) };
+    kpiC = { viajes: vj.error ? null : semana.length, pago: vj.error ? null : pagoQuincenaC(viajes, dias), pend: pend.count ?? 0, factura: facturaDeHoy(fac.data, hoy()) };
     pintarKpisC(0);
     pintarRutasMapaC();
     pintarRutasHoyC();
@@ -7421,6 +7440,32 @@ const FZ_REAL = 'factura_id, forma_pago, total_bs, tasa_cobro, tasa_binance, rea
 const FZ_CATEGORIAS = ['Extra transporte', 'Delivery'];   // solo si la empresa todavía no tiene ninguna
 const FZ_TIPOS = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png' };
 
+/* Métodos de pago y comprobantes que envían las empresas */
+const CP_DEPOSITO = 'comprobantes-empresas';
+const CP_COLUMNAS = 'id, factura_id, empresa_id, metodo, referencia, nota, archivo, estado, motivo, creado_en';
+const MP_COLUMNAS = 'id, tipo, nombre, titular, documento, banco, cuenta, telefono, correo, nota, empresa_ids, activo, orden';
+const MP_ETIQUETAS = { titular: 'Titular', documento: 'Cédula o RIF', banco: 'Banco', cuenta: 'Cuenta', telefono: 'Teléfono', correo: 'Correo' };
+// Qué datos tiene cada tipo (la nota la tienen todos) y el nombre que se sugiere
+const MP_CAMPOS = { Transferencia: ['titular', 'documento', 'banco', 'cuenta'], 'Pago móvil': ['titular', 'documento', 'banco', 'telefono'], Zelle: ['titular', 'correo', 'telefono'], Binance: ['titular', 'correo', 'cuenta'], Efectivo: [], Otro: [] };
+const MP_SUGERIDO = { Transferencia: 'Transferencia en bolívares', 'Pago móvil': 'Pago móvil de la oficina', Zelle: 'Zelle de la oficina', Binance: 'Binance de la oficina', Efectivo: 'Efectivo en la oficina', Otro: 'Otra forma de pago' };
+const MP_LARGO = { titular: 120, documento: 40, banco: 80, cuenta: 60, telefono: 30, correo: 120 };   // los mismos topes de la base
+const mpEtiqueta = (tipo, k) => tipo === 'Binance' && k === 'cuenta' ? 'ID de Binance' : MP_ETIQUETAS[k];
+// El que vale de una factura: el más nuevo que no fue reemplazado
+const cpUltimo = (pagos, facturaId) => pagos.filter(p => p.factura_id === facturaId && p.estado !== 'Reemplazado').sort((a, b) => String(b.creado_en).localeCompare(String(a.creado_en)))[0];
+const cpFecha = (iso) => { const d = new Date(iso || ''); return isNaN(d) ? '' : fechaC(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Caracas' }).format(d)); };
+// Repinta sin perder el foco (ni el cursor). El destino pedido manda sobre el foco actual;
+// si el elemento está apagado, devuelve su id para enfocarlo después
+function pintarConFoco(caja, html, pendiente = '') {
+  const con = document.activeElement, actual = con?.id && caja.contains(con) ? con.id : '', a = con?.selectionStart, b = con?.selectionEnd;
+  caja.innerHTML = html;
+  const id = pendiente && $(pendiente) ? pendiente : actual, el = id && $(id);
+  if (!el) return '';
+  if (el.disabled) return id;
+  el.focus({ preventScroll: true });
+  if (a != null && con?.id === id) { try { el.setSelectionRange(a, b); } catch (e) {} }
+  return '';
+}
+
 const fzOrdenados = (rs) => [...rs].sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)) || Number(a.orden || 0) - Number(b.orden || 0));
 function fzGrupos(rs) {
   const g = new Map();
@@ -7535,7 +7580,7 @@ function abrirArchivo(est, pagadas, id) {
 
 /* ---------- Facturas de empresas: administrador ---------- */
 const fzFormVacio = () => ({ fecha: '', categoria: '', otra: false, texto: '', descripcion: '', monto: '' });
-const FZ_NADA = () => ({ lista: null, reales: [], empresas: [], falla: '', abierta: null, renglones: null, fallaDetalle: '', categorias: [], form: fzFormVacio(), editando: null, nueva: null, datos: null, msgDatos: '', enlace: '', msg: '', msgForm: '', msgAccion: '', enfocar: '', aviso: null, arch: archNada() });
+const FZ_NADA = () => ({ lista: null, reales: [], pagos: [], fallaPagos: '', rechazo: null, msgPago: '', enlacePago: '', empresas: [], falla: '', abierta: null, renglones: null, fallaDetalle: '', categorias: [], form: fzFormVacio(), editando: null, nueva: null, datos: null, msgDatos: '', enlace: '', msg: '', msgForm: '', msgAccion: '', enfocar: '', aviso: null, arch: archNada() });
 const fz = { turno: 0, turnoDetalle: 0, ocupado: false, ...FZ_NADA() };
 const fzActual = () => fz.lista?.find(f => f.id === fz.abierta) || null;
 const fzEmpresa = (id) => fz.empresas.find(e => e.id === id);
@@ -7555,6 +7600,7 @@ async function fzCargar() {
       db.from('empresas').select('id, nombre, rif, persona_contacto, telefono, tarifa_base_mensual_usd, activa, forma_pago').order('nombre'),
       db.from('facturas_empresas').select(FZ_COLUMNAS).order('desde', { ascending: false }),
       db.from('facturas_empresas_real').select(FZ_REAL),
+      fzLeerPagos(turno),
     ]);
   } catch (e) { fa = { error: e }; }
   if (turno !== fz.turno) return;
@@ -7593,7 +7639,8 @@ function fzFechaPropuesta(f, ultima = '') {
 }
 async function fzAbrir(id) {
   if (fz.ocupado) return;
-  if (fz.abierta !== id) { fz.renglones = null; fz.form = fzFormVacio(); fz.editando = null; fz.datos = null; }
+  if (fz.abierta !== id) { fz.renglones = null; fz.form = fzFormVacio(); fz.editando = null; fz.datos = null; fz.rechazo = null; }
+  fz.msgPago = ''; fz.enlacePago = '';
   fz.abierta = id; fz.nueva = null; fz.aviso = null; fz.msg = ''; fz.msgForm = ''; fz.msgDatos = ''; fz.msgAccion = ''; fz.enlace = ''; fz.fallaDetalle = '';
   fzPintar();
   await fzDetalle();
@@ -7601,13 +7648,13 @@ async function fzAbrir(id) {
 function fzVolver() {
   if (fz.ocupado) return;
   if ((fz.form.descripcion || fz.form.monto) && !confirm('Hay un viaje sin guardar. ¿Salir sin guardarlo?')) return;
-  fz.turnoDetalle++; fz.abierta = null; fz.renglones = null; fz.form = fzFormVacio(); fz.editando = null; fz.datos = null; fz.msg = ''; fz.msgForm = ''; fz.msgDatos = ''; fz.msgAccion = ''; fz.enlace = '';
+  fz.turnoDetalle++; fz.abierta = null; fz.renglones = null; fz.form = fzFormVacio(); fz.editando = null; fz.datos = null; fz.rechazo = null; fz.msgPago = ''; fz.enlacePago = ''; fz.msg = ''; fz.msgForm = ''; fz.msgDatos = ''; fz.msgAccion = ''; fz.enlace = '';
   fzPintar();
 }
 // Una sola operación a la vez: botones apagados mientras tanto
 async function fzHacer(tarea, donde = 'msg') {
   if (fz.ocupado) return;
-  fz.ocupado = true; fz.aviso = null; fz.msg = ''; fz.msgForm = ''; fz.msgDatos = ''; fz.msgAccion = ''; fz.enlace = ''; fzPintar();
+  fz.ocupado = true; fz.aviso = null; fz.msg = ''; fz.msgForm = ''; fz.msgDatos = ''; fz.msgAccion = ''; fz.enlace = ''; fz.msgPago = ''; fz.enlacePago = ''; fzPintar();
   try { await tarea(); }
   catch (e) { fz[donde] = 'No se pudo: ' + (textoFallo(e) || 'revisa tu conexión.'); }
   finally {
@@ -7630,8 +7677,66 @@ async function fzRefrescar(id) {
   if (error) { fz.msg = 'Se guardó, pero no se pudo actualizar la pantalla. Recarga la página.'; return; }
   if (data && fz.lista) fz.lista = fz.lista.map(f => f.id === id ? data : f);
   await fzLeerReal(id);
+  await fzLeerPagos();
   ganRefrescar();
   if (fz.abierta === id) await fzDetalle();
+}
+// Comprobantes de las empresas: si no cargan, las facturas se siguen viendo
+async function fzLeerPagos(turno = fz.turno) {
+  let r;
+  try { r = await db.from('pagos_empresa').select(CP_COLUMNAS).order('creado_en', { ascending: false }); }
+  catch (e) { r = { error: e }; }
+  if (turno !== fz.turno) return;
+  fz.fallaPagos = r.error ? textoFallo(r.error) || 'Revisa tu conexión.' : '';
+  if (!r.error) fz.pagos = r.data || [];
+}
+function fzPagoHtml(f) {
+  if (fz.fallaPagos) return `<p role="alert" class="text-base sm:text-sm text-rose-400 break-words">No se pudieron cargar los comprobantes. ${esc(fz.fallaPagos)}</p><div>${fzBoton(FZ_GRIS, 'fzCargar()', 'Reintentar')}</div>`;
+  const p = cpUltimo(fz.pagos, f.id);
+  if (!p) return '';
+  const linea = (t, v) => v ? `<p class="text-base sm:text-sm text-slate-300 break-words">${t}: ${esc(v)}</p>` : '';
+  const porRevisar = p.estado === 'Por revisar' && !f.pagada, r = fz.rechazo?.id === p.id ? fz.rechazo : null;
+  return `<section class="border-t border-slate-800 pt-3 space-y-2"><h3 class="font-semibold text-white">Comprobante de la empresa</h3>
+    ${linea('Enviado el', cpFecha(p.creado_en))}${linea('Método', p.metodo)}${linea('Referencia', p.referencia)}${linea('Nota', p.nota)}
+    <p class="text-base sm:text-sm ${p.estado === 'Confirmado' ? 'text-emerald-300' : 'text-amber-300'}">${esc(p.estado)}</p>${p.estado === 'Rechazado' ? linea('Motivo', p.motivo) : ''}
+    <p role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(fz.msgPago)}</p>${fzEnlaceHtml(fz.enlacePago)}
+    <div class="flex flex-wrap gap-2">${fzBoton(FZ_GRIS, `fzVerPago('${esc(p.id)}')`, 'Ver comprobante')}${porRevisar && !r ? fzBoton(FZ_VERDE, `fzConfirmarPago('${esc(p.id)}')`, 'Confirmar pago') + `<button type="button" id="cp-rechazar" class="${FZ_ROJO}" onclick="fzPedirMotivo('${esc(p.id)}')" ${fz.ocupado ? 'disabled' : ''}>Rechazar</button>` : ''}</div>
+    ${porRevisar && r ? `<form onsubmit="fzRechazar(event)" novalidate class="space-y-2">
+      <label class="block text-base sm:text-sm text-slate-300">¿Por qué no lo aceptas? La empresa lo verá.<input id="cp-motivo" value="${esc(r.motivo)}" oninput="fz.rechazo.motivo=this.value" maxlength="200" autocomplete="off" class="${FZ_CAMPO}"></label>
+      <div class="flex flex-wrap gap-2"><button type="submit" class="${FZ_ROJO}" ${fz.ocupado ? 'disabled' : ''}>Rechazar comprobante</button>${fzBoton(FZ_GRIS, 'fzPedirMotivo(null)', 'Cancelar')}</div></form>` : ''}</section>`;
+}
+function fzPedirMotivo(id) {
+  if (fz.ocupado) return;
+  fz.rechazo = id ? { id, motivo: '' } : null; fz.msgPago = '';
+  fz.enfocar = id ? 'cp-motivo' : 'cp-rechazar'; fzPintar();
+}
+function fzVerPago(id) {
+  const p = fz.pagos.find(x => x.id === id), abierta = fz.abierta;
+  if (p) fzVerArchivo(p.archivo, (t, url = '') => { if (fz.abierta !== abierta) return; fz.msgPago = t; fz.enlacePago = url; fzPintar(); }, CP_DEPOSITO);
+}
+async function fzConfirmarPago(id) {
+  const f = fzActual(), p = fz.pagos.find(x => x.id === id);
+  if (!f || !p || fz.ocupado || !confirm('¿Confirmar el pago de ' + fzNombre(f.empresa_id) + ' ' + fzPeriodoTxt(f) + ' por ' + usd(f.monto_usd) + '? La factura quedará pagada.')) return;
+  await fzRevisar(f, p, true, null);
+}
+async function fzRechazar(ev) {
+  ev?.preventDefault();
+  const f = fzActual(), r = fz.rechazo, p = fz.pagos.find(x => x.id === r?.id);
+  if (!f || !p || fz.ocupado) return;
+  if (!r.motivo.trim()) { fz.msgPago = 'Escribe el motivo.'; fz.enfocar = 'cp-motivo'; return fzPintar(); }
+  await fzRevisar(f, p, false, r.motivo.trim());
+}
+async function fzRevisar(f, p, confirmar, motivo) {
+  await fzHacer(async () => {
+    const { error } = await db.rpc('admin_revisar_pago', { p_pago: p.id, p_confirmar: confirmar, p_motivo: motivo });
+    if (error) { await fzLeerPagos(); throw error; }
+    fz.rechazo = null;
+    if (confirmar) { fz.editando = null; fz.form = fzFormVacio(); fz.datos = null; }
+    vsCargar();
+    await fzRefrescar(f.id);
+    if (confirmar && fz.lista?.some(x => x.id === f.id && x.pagada)) fz.aviso = { texto: 'Pagada y archivada.', ver: true, id: f.id };
+    fz.msgPago = confirmar ? 'Pago confirmado.' : 'Comprobante rechazado. La empresa verá el motivo.';
+  }, 'msgPago');
 }
 
 function fzNueva(empresaId) {
@@ -7838,6 +7943,7 @@ async function fzBorrar() {
   if (!confirm('¿Borrar la factura de ' + fzNombre(f.empresa_id) + ' ' + fzPeriodoTxt(f) + ' por ' + usd(f.monto_usd) + ' con todos sus viajes? No se puede deshacer.')) return;
   await fzHacer(async () => {
     const { data, error } = await db.from('facturas_empresas').delete().eq('id', f.id).eq('pagada', false).select('archivo');
+    if (error?.code === '23503') { fz.msgAccion = 'Esta factura tiene comprobantes de pago guardados y no se puede borrar. Puedes ocultársela a la empresa.'; return; }
     if (error) throw error;
     if (!data?.length) { fz.msgAccion = 'No se borró: la factura está pagada o ya no existe.'; return; }
     if (data[0].archivo) await db.storage.from(FZ_DEPOSITO).remove([data[0].archivo]);
@@ -7888,7 +7994,7 @@ function fzAbiertaHtml(f) {
     <div class="space-y-1"><p class="text-white font-semibold break-words">${esc(fzNombre(f.empresa_id))}</p>
       <p class="text-base sm:text-sm text-slate-300">${esc(fzPeriodoTxt(f))}${f.numero ? ' · N.º ' + esc(f.numero) : ''}</p>${fzEstadoHtml(f)}${f.pagada ? `<span class="ml-2 text-base sm:text-sm text-slate-400">${f.visible_cliente ? 'La empresa la ve' : 'La empresa no la ve'}</span>` : ''}
       <p class="text-4xl font-bold text-white break-words">${usd(f.monto_usd)}</p>${fzRealHtml(f, 'text-base sm:text-sm')}</div>
-    <p role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(fz.msg)}</p>`;
+    <p role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(fz.msg)}</p>${fzPagoHtml(f)}`;
   if (fz.fallaDetalle) return cabeza + `<p class="text-base sm:text-sm text-rose-400">No se pudieron cargar los viajes. ${esc(fz.fallaDetalle)}</p>${fzBoton(FZ_AZUL, 'fzDetalle()', 'Reintentar')}`;
   if (!rs) return cabeza + '<p class="text-base sm:text-sm text-slate-400">Cargando…</p>';
   const acciones = f.pagada ? null : (r) => `<div class="flex flex-wrap justify-end gap-3">${fzBoton(FZ_GRIS, `fzEditar('${esc(r.id)}')`, 'Editar')}${fzBoton(FZ_ROJO, `fzBorrarRenglon('${esc(r.id)}')`, 'Borrar')}</div>`;
@@ -7919,7 +8025,7 @@ function fzNuevaHtml() {
   </form>`;
 }
 const fzFilaHtml = (f) => `<div id="fz-f-${esc(f.id)}" class="py-3 flex flex-wrap items-center justify-between gap-3">
-      <div class="min-w-0"><p class="text-slate-100 break-words">${esc(fzNombre(f.empresa_id))}</p><p class="text-base sm:text-sm text-slate-400">${esc(fzPeriodoTxt(f))}</p>${fzEstadoHtml(f)}</div>
+      <div class="min-w-0"><p class="text-slate-100 break-words">${esc(fzNombre(f.empresa_id))}</p><p class="text-base sm:text-sm text-slate-400">${esc(fzPeriodoTxt(f))}</p>${fzEstadoHtml(f)}${!f.pagada && cpUltimo(fz.pagos, f.id)?.estado === 'Por revisar' ? '<p class="text-base sm:text-sm text-amber-300">Comprobante por revisar</p>' : ''}</div>
       <div class="flex flex-wrap items-center gap-3"><div><span class="text-lg font-semibold text-white whitespace-nowrap">${usd(f.monto_usd)}</span><p class="text-base sm:text-sm text-slate-400">${fzPartesTxt(f)}</p>${fzRealHtml(f, 'text-base sm:text-xs')}</div>${fzBoton(FZ_GRIS, `fzAbrir('${esc(f.id)}')`, 'Abrir')}</div></div>`;
 function fzListadoHtml() {
   if (fz.nueva) return fzNuevaHtml();
@@ -8092,25 +8198,43 @@ async function vsCrearFactura(id) {
   fzPintar();
   $('fz-bloque').style.scrollMarginTop = '6rem'; $('fz-bloque').scrollIntoView({ block: 'start' });
 }
+// Desde «Falta hacer»: abre la factura con su comprobante
+async function verComprobante(id) {
+  if (fz.ocupado) return;
+  if (fz.abierta !== id) {
+    if (fzAMedias() && !confirm('Hay una factura a medio llenar. ¿Descartar lo escrito?')) return;
+    fz.turnoDetalle++; Object.assign(fz, { abierta: id, renglones: null, fallaDetalle: '', form: fzFormVacio(), editando: null, datos: null, nueva: null, rechazo: null, aviso: null, msg: '', msgPago: '', enlacePago: '', msgAccion: '', enlace: '' });
+  }
+  await irAFactura();
+}
 // Desde el Inicio: abre la pestaña y baja al bloque cuando aparezca
 async function verViajesPorSumar() { vsum.ir = true; await mostrar('adelantos'); if (actual === 'adelantos') $('vs-bloque').scrollIntoView({ block: 'start' }); }
 
 /* ---------- Facturas de empresas: cliente (solo lectura) ---------- */
-const cf = { turno: 0, lista: [], falla: false, abierta: null, renglones: {}, msg: '', enlace: '', ocupado: false };
+// sesion solo sube al salir: una recarga a mitad de un envío no descarta su resultado
+const CF_NADA = () => ({ lista: [], falla: false, abierta: null, renglones: {}, msg: '', enlace: '', ocupado: false, abrioSola: false, pagos: [], metodos: [], fallaPago: false, pagar: null, forms: {}, eligiendo: null, enviando: null, aviso: null, enfocar: '' });
+const cf = { turno: 0, sesion: 0, ...CF_NADA() };
 function cfLimpiar() {
   kpisCobrosC = null;
-  cf.turno++; Object.assign(cf, { lista: [], falla: false, abierta: null, renglones: {}, msg: '', enlace: '', ocupado: false });
-  $('cf-bloque').classList.add('hidden'); $('cf-cuerpo').innerHTML = ''; $('factura-doc-g').innerHTML = '';
+  cf.turno++; cf.sesion++; Object.assign(cf, CF_NADA());
+  $('cf-bloque').classList.add('hidden'); $('cf-cuerpo').innerHTML = ''; $('factura-doc-g').innerHTML = ''; $('cf-archivo').value = '';
 }
 async function cargarFacturasC() {
   if (!clienteCtx) return;
-  const turno = ++cf.turno;
-  let r;
-  try {
-    r = await db.from('facturas_empresas').select(FZ_COLUMNAS).eq('empresa_id', clienteCtx.empresaId).eq('visible_cliente', true).order('desde', { ascending: false });
-  } catch (e) { r = { error: e }; }
+  const turno = ++cf.turno, empresa = clienteCtx.empresaId;
+  const leer = async (consulta) => { try { return await consulta(); } catch (e) { return { error: e }; } };
+  const [r, p, m] = await Promise.all([
+    leer(() => db.from('facturas_empresas').select(FZ_COLUMNAS).eq('empresa_id', empresa).eq('visible_cliente', true).order('desde', { ascending: false })),
+    leer(() => db.from('pagos_empresa').select(CP_COLUMNAS).eq('empresa_id', empresa).order('creado_en', { ascending: false })),
+    leer(() => db.from('metodos_pago').select(MP_COLUMNAS).eq('activo', true).order('orden')),
+  ]);
   if (turno !== cf.turno) return;
   cf.falla = !!r.error; cf.lista = r.data || []; cf.renglones = {}; cf.msg = ''; cf.enlace = ''; cf.ocupado = false;
+  cf.fallaPago = !!(p.error || m.error);
+  if (!p.error) cf.pagos = p.data || [];
+  if (!m.error) cf.metodos = (m.data || []).filter(x => !x.empresa_ids || x.empresa_ids.includes(empresa));
+  const pendiente = !cf.abrioSola && cf.lista.find(f => !f.pagada);   // la lista viene de la más reciente a la más antigua
+  if (pendiente) { cf.abrioSola = true; cf.abierta ||= pendiente.id; }
   cfPintar();
   pintarKpisCobrosC();
   if (cf.abierta) await cfLeer(cf.abierta);
@@ -8141,17 +8265,243 @@ function cfArchivo(id) {
   const f = cf.lista.find(x => x.id === id);
   if (f?.archivo) fzVerArchivo(f.archivo, (t, url = '') => { cf.msg = t; cf.enlace = url; cfPintar(); });
 }
+/* Pagar una factura: datos de la oficina y comprobante. Enviarlo no la marca pagada: eso lo confirma la oficina */
+const cfForm = (id) => cf.forms[id] ||= { metodo: '', archivo: null, referencia: '', nota: '', msg: '', copiado: '' };
+const cfMetodo = (d) => cf.metodos.length === 1 ? cf.metodos[0] : cf.metodos.find(x => x.id === d.metodo);
+function cfPagar(id) {
+  cf.pagar = cf.pagar === id ? null : id; cfPintar();
+  if (cf.pagar) $('cf-pago-' + id)?.scrollIntoView({ block: 'nearest' });
+}
+function cfElegirMetodo(id, metodo) { const d = cfForm(id); d.metodo = metodo; d.copiado = ''; d.msg = ''; cfPintar(); }
+async function cfCopiar(id, campo) {
+  const d = cfForm(id), m = cfMetodo(d), sesion = cf.sesion;
+  if (!m?.[campo]) return;
+  let texto = 'Copiado: ' + mpEtiqueta(m.tipo, campo) + '.';
+  try { await navigator.clipboard.writeText(m[campo]); }
+  catch (e) { texto = 'No se pudo copiar. Mantén el dedo sobre el dato para copiarlo.'; }
+  if (sesion !== cf.sesion) return;
+  d.copiado = texto; cfPintar();
+}
+function cfElegir(id) { if (cf.enviando) return; cf.eligiendo = id; $('cf-archivo').click(); }
+function cfElegido(input) {
+  const archivo = input.files?.[0], id = cf.eligiendo;
+  input.value = '';
+  if (!archivo || !id || cf.enviando) return;
+  const d = cfForm(id);
+  if (!FZ_TIPOS[archivo.type]) d.msg = 'Ese archivo no sirve. Tiene que ser un PDF o una foto (JPG o PNG).';
+  else if (archivo.size > 10 * 1024 * 1024) d.msg = 'El archivo pesa más de 10 MB. Elige uno más pequeño.';
+  else { d.archivo = archivo; d.msg = ''; }
+  cf.enfocar = 'cf-elegir-' + id; cfPintar();
+}
+// Orden seguro: subir y avisar; lo subido solo se borra si se comprueba que el comprobante no quedó guardado
+async function cfEnviar(ev, id) {
+  ev?.preventDefault();
+  const f = cf.lista.find(x => x.id === id), d = cfForm(id);
+  if (!f || f.pagada || cf.enviando) return;
+  const m = cfMetodo(d), decir = (t) => { d.msg = t; cfPintar(); };
+  if (!m) return decir('Toca la cuenta a la que pagaste.');
+  if (!d.archivo) return decir('Falta el comprobante. Toca «Elegir archivo».');
+  const sesion = cf.sesion;
+  cf.enviando = id; d.msg = ''; cfPintar();
+  let ruta, pagoId;
+  try {
+    const deposito = db.storage.from(CP_DEPOSITO);
+    ruta = f.empresa_id + '/' + crypto.randomUUID() + '.' + FZ_TIPOS[d.archivo.type];
+    const subida = await deposito.upload(ruta, d.archivo, { contentType: d.archivo.type });
+    if (subida.error) throw subida.error;
+    let r;
+    try { r = await db.rpc('cliente_reportar_pago', { p_factura: f.id, p_archivo: ruta, p_metodo: m.id, p_referencia: d.referencia.trim() || null, p_nota: d.nota.trim() || null }); }
+    catch (e) { r = { error: e }; }
+    pagoId = r.data;
+    if (r.error) {
+      // Si solo se perdió la respuesta y sí se guardó, el archivo no se borra
+      let ya;
+      try { ya = await db.from('pagos_empresa').select('id').eq('archivo', ruta).maybeSingle(); }
+      catch (e) { ya = { error: e }; }
+      if (ya.error) throw new Error('no se sabe si el comprobante llegó. Vuelve a entrar en Cobros y revisa antes de enviarlo otra vez.');
+      if (!ya.data) { await deposito.remove([ruta]); throw r.error; }
+      pagoId = ya.data.id;
+    }
+  } catch (e) {
+    if (sesion !== cf.sesion) return;
+    cf.enviando = null;
+    return decir('No se pudo enviar: ' + (textoFallo(e) || 'revisa tu conexión.'));
+  }
+  if (sesion !== cf.sesion) return;
+  cf.enviando = null; delete cf.forms[id]; cf.pagar = null;
+  cf.pagos = [{ id: pagoId, factura_id: f.id, archivo: ruta, estado: 'Por revisar', creado_en: new Date().toISOString() }, ...cf.pagos];
+  cf.enfocar = 'cf-pagar-' + id; cfPintar();
+  await cargarFacturasC();
+}
+function cfVerPago(pagoId) {
+  const p = cf.pagos.find(x => x.id === pagoId), sesion = cf.sesion;
+  if (p) fzVerArchivo(p.archivo, (t, url = '') => { if (sesion !== cf.sesion) return; cf.aviso = { id: p.factura_id, t, url }; cfPintar(); }, CP_DEPOSITO);
+}
+function cfPagoHtml(f) {
+  const id = esc(f.id), d = cfForm(f.id), m = cfMetodo(d), off = cf.enviando ? 'disabled' : '';
+  const titulo = (t) => `<p class="font-semibold text-white text-base sm:text-sm">${t}</p>`;
+  const caja = (dentro) => `<div id="cf-pago-${id}" class="border-t border-slate-800 pt-3 space-y-3 min-w-0">${titulo('Total: ' + usd(f.monto_usd))}${dentro}</div>`;
+  if (cf.fallaPago) return caja(`<p role="alert" class="text-base sm:text-sm text-rose-400">No se pudieron cargar los datos de pago.</p><button type="button" id="cf-reintentar-${id}" class="${FZ_AZUL}" onclick="cargarFacturasC()">Reintentar</button>`);
+  if (!cf.metodos.length) return caja('<p class="text-base sm:text-sm text-amber-300">La oficina todavía no ha puesto sus datos de pago. Llámanos.</p>');
+  const filas = !m ? '' : Object.keys(MP_ETIQUETAS).filter(k => m[k]).map(k => `<div class="flex items-center justify-between gap-2 py-1">
+      <div class="min-w-0"><dt class="text-slate-400">${mpEtiqueta(m.tipo, k)}</dt><dd class="text-slate-100 break-all">${esc(m[k])}</dd></div>
+      <button type="button" id="cf-copiar-${id}-${k}" class="${FZ_GRIS} shrink-0" onclick="cfCopiar('${id}', '${k}')" aria-label="Copiar ${mpEtiqueta(m.tipo, k)}">Copiar</button></div>`).join('');
+  const campo = (k, texto, max) => `<label class="block text-base sm:text-sm text-slate-300">${texto}<input id="cf-${k}-${id}" value="${esc(d[k])}" oninput="cfForm('${id}').${k}=this.value" maxlength="${max}" autocomplete="off" class="${FZ_CAMPO}" ${off}></label>`;
+  return caja(`<fieldset class="space-y-1 min-w-0"><legend class="font-semibold text-white text-base sm:text-sm">1. Paga a una de estas cuentas</legend>${cf.metodos.map(x => `<label class="flex items-center gap-3 min-h-[44px] text-base sm:text-sm text-slate-100"><input type="radio" id="cf-m-${id}-${esc(x.id)}" name="cf-m-${id}" ${m?.id === x.id ? 'checked' : ''} onchange="cfElegirMetodo('${id}', '${esc(x.id)}')" ${off}><span class="min-w-0 break-words">${esc(x.nombre)}${x.nombre === x.tipo ? '' : ` <span class="text-slate-400">(${esc(x.tipo)})</span>`}</span></label>`).join('')}</fieldset>
+    ${m ? `${filas ? `<dl class="text-base sm:text-sm divide-y divide-slate-800">${filas}</dl>` : ''}
+    ${m.nota ? `<p class="text-base sm:text-sm text-slate-300 break-words whitespace-pre-line">${esc(m.nota)}</p>` : ''}
+    ${m.tipo === 'Transferencia' || m.tipo === 'Pago móvil' ? '<p class="text-base sm:text-sm text-amber-300">Si pagas en bolívares, confirma la tasa con la oficina.</p>' : ''}
+    <p role="status" class="text-base sm:text-sm text-emerald-300 empty:hidden">${esc(d.copiado)}</p>` : ''}
+    <form onsubmit="cfEnviar(event, '${id}')" novalidate class="space-y-3 border-t border-slate-800 pt-3">${titulo('2. Carga el comprobante')}
+      <p class="text-base sm:text-sm text-slate-400">PDF, JPG o PNG, hasta 10 MB.</p>
+      ${d.archivo ? `<p class="text-base sm:text-sm text-slate-100 break-all">${esc(d.archivo.name)}</p>` : ''}
+      <button type="button" id="cf-elegir-${id}" class="${FZ_GRIS}" onclick="cfElegir('${id}')" ${off}>${d.archivo ? 'Cambiar archivo' : 'Elegir archivo'}</button>
+      ${campo('referencia', 'Referencia (opcional)', 60)}${campo('nota', 'Nota (opcional)', 200)}
+      <p role="alert" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(d.msg)}</p>
+      <button type="submit" id="cf-enviar-${id}" class="${FZ_AZUL}" ${off}>${cf.enviando === f.id ? 'Enviando…' : 'Enviar comprobante'}</button></form>`);
+}
 function cfPintar() {
   $('cf-bloque').classList.toggle('hidden', !cf.falla && !cf.lista.length);
-  const boton = (clase, accion, texto) => `<button type="button" class="${clase}" onclick="${accion}" ${cf.ocupado ? 'disabled' : ''}>${texto}</button>`;
-  $('cf-cuerpo').innerHTML = cf.falla ? `<p class="text-base sm:text-sm text-rose-400">No se pudieron cargar tus facturas.</p>${boton(FZ_AZUL, 'cargarFacturasC()', 'Reintentar')}`
+  const boton = (clase, accion, texto, id = '', extra = '') => `<button type="button"${id ? ` id="${id}"` : ''} class="${clase}" onclick="${accion}" ${extra} ${cf.ocupado ? 'disabled' : ''}>${texto}</button>`;
+  cf.enfocar = pintarConFoco($('cf-cuerpo'), cf.falla ? `<p class="text-base sm:text-sm text-rose-400">No se pudieron cargar tus facturas.</p>${boton(FZ_AZUL, 'cargarFacturasC()', 'Reintentar')}`
     : `<p role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(cf.msg)}</p>${fzEnlaceHtml(cf.enlace)}
-    <ul class="divide-y divide-slate-800">${cf.lista.map(f => { const abierta = cf.abierta === f.id, rs = cf.renglones[f.id]; return `<li class="py-3 space-y-3">
+    <ul class="divide-y divide-slate-800">${cf.lista.map(f => {
+      const id = esc(f.id), abierta = cf.abierta === f.id, rs = cf.renglones[f.id], p = cpUltimo(cf.pagos, f.id);
+      const revisando = !f.pagada && p?.estado === 'Por revisar', ver = p && (revisando || (f.pagada && p.estado === 'Confirmado'));
+      const verBoton = ver ? boton(FZ_GRIS, `cfVerPago('${esc(p.id)}')`, 'Ver comprobante', 'cf-ver-' + id) : '';
+      const pagar = f.pagada ? '' : boton(revisando ? FZ_GRIS : FZ_AZUL, `cfPagar('${id}')`, cf.pagar === f.id ? 'Ocultar datos de pago' : revisando ? 'Cambiar comprobante' : 'Pagar', 'cf-pagar-' + id, `aria-expanded="${cf.pagar === f.id}"`);
+      return `<li class="py-3 space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2"><div><p class="text-slate-100">Factura ${esc(fzPeriodoTxt(f))}</p>
         <span class="inline-block text-base sm:text-sm px-2 py-0.5 rounded-full border ${f.pagada ? OK : WARN}">${f.pagada ? 'Pagada' : 'Por pagar'}</span></div>
         <div><span class="text-2xl font-bold text-white whitespace-nowrap">${usd(f.monto_usd)}</span><p class="text-base sm:text-sm text-slate-400">${fzPartesTxt(f)}</p></div></div>
-      <div class="flex flex-wrap gap-2">${boton(FZ_AZUL, `cfDetalle('${esc(f.id)}')`, abierta ? 'Ocultar detalle' : 'Ver detalle')}${boton(FZ_GRIS, `cfPdf('${esc(f.id)}')`, 'Descargar PDF')}${f.archivo ? boton(FZ_GRIS, `cfArchivo('${esc(f.id)}')`, 'Ver archivo') : ''}</div>
-      ${abierta ? (rs ? `<div class="space-y-3">${fzCuerpoHtml(f, rs)}</div>` : cf.msg ? '' : '<p class="text-base sm:text-sm text-slate-400">Cargando…</p>') : ''}</li>`; }).join('')}</ul>`;
+      ${revisando ? `<p role="status" class="text-base sm:text-sm text-amber-300">Comprobante enviado el ${esc(cpFecha(p.creado_en))}. La oficina lo está revisando.</p>`
+        : !f.pagada && p?.estado === 'Rechazado' ? `<p role="alert" class="text-base sm:text-sm text-rose-400 break-words">La oficina no aceptó el comprobante: ${esc(p.motivo)}</p>` : ''}
+      <div class="flex flex-wrap gap-2">${pagar}${verBoton}${boton(f.pagada ? FZ_AZUL : FZ_GRIS, `cfDetalle('${id}')`, abierta ? 'Ocultar detalle' : 'Ver detalle', 'cf-det-' + id)}${boton(FZ_GRIS, `cfPdf('${id}')`, 'Descargar PDF', 'cf-pdf-' + id)}${f.archivo ? boton(FZ_GRIS, `cfArchivo('${id}')`, 'Ver archivo', 'cf-arch-' + id) : ''}</div>
+      ${cf.aviso?.id === f.id ? `<p role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(cf.aviso.t)}</p>${fzEnlaceHtml(cf.aviso.url)}` : ''}
+      ${!f.pagada && cf.pagar === f.id ? cfPagoHtml(f) : ''}
+      ${abierta ? (rs ? `<div class="space-y-3">${fzCuerpoHtml(f, rs)}</div>` : cf.msg ? '' : '<p class="text-base sm:text-sm text-slate-400">Cargando…</p>') : ''}</li>`; }).join('')}</ul>`, cf.enfocar);
+}
+
+/* ---------- Métodos de pago (solo administrador): las cuentas que ven las empresas ---------- */
+const MP_NADA = () => ({ lista: null, empresas: [], falla: '', msg: '', form: null, ocupado: false, enfocar: '' });
+const mp = { turno: 0, sesion: 0, ...MP_NADA() };
+function mpLimpiar() { mp.turno++; mp.sesion++; Object.assign(mp, MP_NADA()); $('mp-cuerpo').innerHTML = ''; }
+function mpEntrar() { if (!mp.ocupado) mp.msg = ''; return mpCargar(); }
+async function mpCargar() {
+  const turno = ++mp.turno;
+  mp.falla = ''; mpPintar();
+  let m, e;
+  try { [m, e] = await Promise.all([db.from('metodos_pago').select(MP_COLUMNAS).order('orden'), db.from('empresas').select('id, nombre, activa').order('nombre')]); }
+  catch (err) { m = { error: err }; }
+  if (turno !== mp.turno) return;
+  const error = m.error || e.error;
+  if (error) mp.falla = textoFallo(error) || 'Revisa tu conexión.';
+  else { mp.lista = m.data || []; mp.empresas = e.data || []; }
+  mpPintar();
+}
+// Una sola operación a la vez; al terminar se vuelve a leer lo que quedó
+async function mpHacer(tarea, decir = (t) => { mp.msg = t; }) {
+  if (mp.ocupado) return;
+  const sesion = mp.sesion;
+  mp.ocupado = true; mp.msg = ''; mpPintar();
+  let falla = '';
+  try { const r = await tarea(); if (r?.error) throw r.error; }
+  catch (e) { falla = 'No se pudo: ' + (textoFallo(e) || 'revisa tu conexión.'); }
+  if (sesion !== mp.sesion) return;
+  if (falla) decir(falla);
+  await mpCargar();
+  if (sesion !== mp.sesion) return;
+  mp.ocupado = false; mpPintar();
+  return !falla;
+}
+function mpNuevo(id) {
+  if (mp.ocupado) return;
+  const x = mp.lista?.find(y => y.id === id) || {};
+  mp.form = { id: x.id || null, tipo: x.tipo || 'Transferencia', nombre: x.nombre || '', nota: x.nota || '', quien: x.empresa_ids ? 'algunas' : 'todas', empresas: [...(x.empresa_ids || [])], msg: '' };
+  Object.keys(MP_ETIQUETAS).forEach(k => { mp.form[k] = x[k] || ''; });
+  mp.msg = ''; mp.enfocar = 'mp-tipo'; mpPintar();
+}
+function mpCancelar() { if (mp.ocupado) return; mp.enfocar = mp.form?.id ? 'mp-editar-' + mp.form.id : 'mp-nuevo'; mp.form = null; mpPintar(); }
+function mpTipo(tipo) { mp.form.tipo = tipo; mp.form.msg = ''; mpPintar(); }
+function mpQuien(quien) { mp.form.quien = quien; mpPintar(); }
+function mpEmpresa(id, si) { mp.form.empresas = mp.form.empresas.filter(x => x !== id).concat(si ? [id] : []); }
+async function mpGuardar(ev) {
+  ev?.preventDefault();
+  const v = mp.form;
+  if (!v || mp.ocupado) return;
+  const decir = (t) => { v.msg = t; mpPintar(); };
+  const campos = MP_CAMPOS[v.tipo], limpio = (k) => String(v[k] || '').trim();
+  if (!limpio('nombre')) return decir('Escribe el nombre.');
+  if (![...campos, 'nota'].some(limpio)) return decir(campos.length ? 'Escribe al menos un dato para pagar, por ejemplo la cuenta o el teléfono.' : 'Escribe en la nota cómo se paga.');
+  if (v.quien === 'algunas' && !v.empresas.length) return decir('Marca al menos una empresa.');
+  const datos = { tipo: v.tipo, nombre: limpio('nombre'), nota: limpio('nota') || null, empresa_ids: v.quien === 'algunas' ? v.empresas : null };
+  Object.keys(MP_ETIQUETAS).forEach(k => { datos[k] = campos.includes(k) ? limpio(k) || null : null; });
+  v.msg = '';
+  await mpHacer(async () => {
+    const t = db.from('metodos_pago');
+    const r = v.id ? await t.update(datos).eq('id', v.id) : await t.insert({ ...datos, activo: true, orden: Math.max(0, ...(mp.lista || []).map(x => Number(x.orden) || 0)) + 1 });
+    if (!r.error) { mp.form = null; mp.msg = 'Guardado.'; mp.enfocar = 'mp-nuevo'; }
+    return r;
+  }, (t) => { v.msg = t; });
+}
+async function mpMostrar(id) {
+  const x = mp.lista?.find(y => y.id === id);
+  if (!x || mp.ocupado) return;
+  mp.enfocar = 'mp-ver-' + id;
+  await mpHacer(() => db.from('metodos_pago').update({ activo: !x.activo }).eq('id', id));
+}
+async function mpMover(id, paso) {
+  const l = [...(mp.lista || [])], i = l.findIndex(x => x.id === id), j = i + paso;
+  if (i < 0 || j < 0 || j >= l.length || mp.ocupado) return;
+  [l[i], l[j]] = [l[j], l[i]];
+  mp.enfocar = (j === 0 ? 'mp-bajar-' : j === l.length - 1 ? 'mp-subir-' : paso < 0 ? 'mp-subir-' : 'mp-bajar-') + id;
+  await mpHacer(async () => {
+    for (const [n, x] of l.entries()) {
+      if (x.orden === n + 1) continue;
+      const r = await db.from('metodos_pago').update({ orden: n + 1 }).eq('id', x.id);
+      if (r.error) return r;
+    }
+  });
+}
+async function mpBorrar(id) {
+  const x = mp.lista?.find(y => y.id === id);
+  if (!x || mp.ocupado || !confirm('¿Borrar «' + x.nombre + '»? Tus clientes dejarán de verlo. No se puede deshacer.')) return;
+  await mpHacer(async () => {
+    const r = await db.from('metodos_pago').delete().eq('id', id);
+    if (!r.error) { if (mp.form?.id === id) mp.form = null; mp.msg = 'Borrado.'; mp.enfocar = 'mp-nuevo'; }
+    return r;
+  });
+}
+function mpFormHtml() {
+  const v = mp.form, off = mp.ocupado ? 'disabled' : '';
+  const campo = (k, texto, mas = '') => `<label class="block text-base sm:text-sm text-slate-300">${texto}<input id="mp-${k}" value="${esc(v[k])}" oninput="mp.form.${k}=this.value" autocomplete="off" class="${FZ_CAMPO}" ${mas}></label>`;
+  const opcion = (k, texto) => `<label class="flex items-center gap-3 min-h-[44px] text-base sm:text-sm text-slate-100"><input type="radio" id="mp-quien-${k}" name="mp-quien" ${v.quien === k ? 'checked' : ''} onchange="mpQuien('${k}')">${texto}</label>`;
+  return `<form onsubmit="mpGuardar(event)" novalidate class="border-t border-slate-800 pt-3 space-y-3">
+    <h4 class="font-semibold text-white">${v.id ? 'Editar método de pago' : 'Agregar método de pago'}</h4>
+    <label class="block text-base sm:text-sm text-slate-300">Tipo<select id="mp-tipo" onchange="mpTipo(this.value)" class="${FZ_CAMPO}">${Object.keys(MP_CAMPOS).map(t => `<option ${t === v.tipo ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+    ${campo('nombre', 'Nombre', `maxlength="60" placeholder="Por ejemplo: ${MP_SUGERIDO[v.tipo]}"`)}
+    ${MP_CAMPOS[v.tipo].map(k => campo(k, mpEtiqueta(v.tipo, k), `maxlength="${MP_LARGO[k]}"`)).join('')}
+    <label class="block text-base sm:text-sm text-slate-300">Nota${MP_CAMPOS[v.tipo].length ? ' (opcional)' : ''}<textarea id="mp-nota" oninput="mp.form.nota=this.value" maxlength="300" rows="2" autocomplete="off" class="${FZ_CAMPO}">${esc(v.nota)}</textarea></label>
+    <fieldset><legend class="text-base sm:text-sm text-slate-300">¿Quién lo ve?</legend>${opcion('todas', 'Todas las empresas')}${opcion('algunas', 'Solo estas empresas')}
+      ${v.quien !== 'algunas' ? '' : `<div class="pl-6">${mp.empresas.filter(e => e.activa !== false || v.empresas.includes(e.id)).map(e => `<label class="flex items-center gap-3 min-h-[44px] text-base sm:text-sm text-slate-100"><input type="checkbox" id="mp-e-${esc(e.id)}" ${v.empresas.includes(e.id) ? 'checked' : ''} onchange="mpEmpresa('${esc(e.id)}', this.checked)"><span class="min-w-0 break-words">${esc(e.nombre)}</span></label>`).join('')}</div>`}</fieldset>
+    <p role="alert" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(v.msg)}</p>
+    <div class="flex flex-wrap gap-2"><button type="submit" class="${FZ_AZUL}" ${off}>${mp.ocupado ? 'Guardando…' : 'Guardar'}</button><button type="button" class="${FZ_GRIS}" onclick="mpCancelar()" ${off}>Cancelar</button></div>
+  </form>`;
+}
+function mpFilaHtml(x, i) {
+  const id = esc(x.id), l = mp.lista;
+  const boton = (clase, k, accion, texto, fijo = false) => `<button type="button" id="mp-${k}-${id}" class="${clase}" onclick="${accion}" aria-label="${texto} ${esc(x.nombre)}" ${mp.ocupado || fijo ? 'disabled' : ''}>${texto}</button>`;
+  const quien = !x.empresa_ids ? 'Todas las empresas' : x.empresa_ids.map(e => mp.empresas.find(y => y.id === e)?.nombre || 'Empresa').join(', ');
+  return `<li class="py-3 space-y-2"><div><p class="text-slate-100 font-semibold break-words">${esc(x.nombre)}</p>
+      <p class="text-base sm:text-sm text-slate-400 break-words">${esc(x.tipo)} · ${esc(quien)}</p>${x.activo ? '' : '<p class="text-base sm:text-sm text-amber-300">Oculto: tus clientes no lo ven.</p>'}</div>
+    <div class="flex flex-wrap gap-2">${boton(FZ_GRIS, 'editar', `mpNuevo('${id}')`, 'Editar')}${boton(FZ_GRIS, 'ver', `mpMostrar('${id}')`, x.activo ? 'Ocultar' : 'Mostrar')}${boton(FZ_GRIS, 'subir', `mpMover('${id}', -1)`, 'Subir', i === 0)}${boton(FZ_GRIS, 'bajar', `mpMover('${id}', 1)`, 'Bajar', i === l.length - 1)}${boton(FZ_ROJO, 'borrar', `mpBorrar('${id}')`, 'Borrar')}</div></li>`;
+}
+function mpPintar() {
+  const reintentar = `<p role="alert" class="text-base sm:text-sm text-rose-400 break-words">No se pudieron cargar los métodos de pago. ${esc(mp.falla)}</p><button type="button" class="${FZ_AZUL}" onclick="mpCargar()">Reintentar</button>`;
+  mp.enfocar = pintarConFoco($('mp-cuerpo'), (mp.falla ? reintentar : '') + (!mp.lista ? (mp.falla ? '' : '<p class="text-base sm:text-sm text-slate-400">Cargando…</p>')
+    : `<p role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(mp.msg)}</p>
+    ${mp.form ? mpFormHtml() : `<button type="button" id="mp-nuevo" class="${FZ_AZUL}" onclick="mpNuevo()" ${mp.ocupado ? 'disabled' : ''}>Agregar método de pago</button>`}
+    ${mp.lista.length ? `<ul class="divide-y divide-slate-800">${mp.lista.map(mpFilaHtml).join('')}</ul>` : '<p class="text-base sm:text-sm text-slate-400">Todavía no hay métodos de pago. Agrega el primero.</p>'}`), mp.enfocar);
 }
 
 /* ---------- Cuánto deja cada empresa (solo administrador) ---------- */
