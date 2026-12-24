@@ -535,9 +535,11 @@
     #demo-barra { position: fixed; top: 0; left: 0; right: 0; z-index: 1500; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .25rem 1.25rem;
       padding: .35rem .75rem; background: #fff; color: #0F5A33; border-bottom: 2px solid #0F5A33; font-family: 'Hanken Grotesk', system-ui, sans-serif; font-size: .875rem; font-weight: 600; text-align: center; }
     #demo-barra div { display: flex; gap: .5rem; }
-    #demo-barra button { min-height: 32px; padding: .2rem .9rem; border: 1px solid #0F5A33; border-radius: 6px; background: #fff; color: #0F5A33; font: inherit; cursor: pointer; }
-    #demo-barra button[aria-pressed="true"] { background: #0F5A33; color: #fff; }
-    @media (max-width: 767px) { #demo-barra button { min-height: 44px; } }
+    #demo-barra :is(button, a) { display: inline-flex; align-items: center; min-height: 32px; padding: .2rem .9rem; border: 1px solid #0F5A33; border-radius: 6px; background: #fff; color: #0F5A33; font: inherit; text-decoration: none; white-space: pre; cursor: pointer; }
+    #demo-barra button[aria-pressed="true"] { background: #E3EFE8; }
+    #demo-barra a { background: #0F5A33; color: #fff; }
+    #demo-barra :is(button, a):focus-visible { outline: 3px solid #0F5A33; outline-offset: 2px; }
+    @media (max-width: 767px) { #demo-barra :is(button, a) { min-height: 44px; } #demo-barra .largo { display: none; } #demo-barra .corto { text-transform: capitalize; } }
     header { top: var(--demo-alto) !important; }
     #banda-red { top: calc(var(--alto-cabecera, 3.5rem) + var(--demo-alto)) !important; }
     body .mapa-completa { top: var(--demo-alto) !important;height: calc(100vh - var(--demo-alto)) !important; }
@@ -559,14 +561,16 @@
     const barra = document.createElement('div');
     barra.id = 'demo-barra';
     barra.innerHTML = '<span>Demostración · todos los datos son inventados</span><div>'
-      + ['empresa', 'chofer'].map(v => `<button type="button" data-ver="${v}" aria-pressed="${v === VER}">Ver como ${v}</button>`).join('') + '</div>';
+      + ['empresa', 'chofer'].map(v => `<button type="button" data-ver="${v}" aria-pressed="${v === VER}" aria-label="Ver como ${v}"><span class="largo">Ver como </span><span class="corto">${v}</span></button>`).join('')
+      + `<a id="demo-contacto" href="https://wa.me/584128809811?text=${encodeURIComponent('Hola, vi la demostración del panel de Fino Transportes y lo quiero para mi empresa. ¿Me pueden cotizar?')}" target="_blank" rel="noopener" aria-label="Quiero esto para mi empresa, abre WhatsApp">Quiero esto<span class="largo"> para mi empresa</span></a></div>`;
     barra.addEventListener('click', (ev) => { const v = ev.target.closest('[data-ver]')?.dataset.ver; if (v && v !== VER) recargar(v); });
     document.body.appendChild(barra);
     const medir = () => document.documentElement.style.setProperty('--demo-alto', barra.offsetHeight + 'px');
     new ResizeObserver(medir).observe(barra);
     medir();
-    // ni llamadas ni WhatsApp desde la demostración
+    // ni llamadas ni WhatsApp desde la demostración, salvo el botón de contacto de la barra
     document.addEventListener('click', (ev) => {
+      if (ev.target.closest?.('#demo-contacto')) return;
       if (!ev.target.closest?.('a[href^="tel:"], a[href*="wa.me"], a[href*="whatsapp.com"]')) return;
       ev.preventDefault();
       alert('En la demostración no se hacen llamadas ni se envían mensajes.');
