@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <!-- Bloquea la base real: la página solo puede hablar con este sitio y con los servidores del mapa -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://cdn.tailwindcss.com https://unpkg.com; worker-src 'self' blob:; child-src blob:; style-src 'self' 'unsafe-inline' https://unpkg.com https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://server.arcgisonline.com https://tiles.openfreemap.org https://unpkg.com; connect-src 'self' blob: data: https://tiles.openfreemap.org https://unpkg.com https://server.arcgisonline.com https://router.project-osrm.org; object-src 'none'; base-uri 'self'; form-action 'self'" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex" />
+  <title>Fino Transportes — Demostración</title>
+</head>
+<body style="font-family: system-ui, sans-serif; color: #1A1F1C; padding: 2rem; text-align: center">
+  <p id="estado" role="status">Cargando la demostración…</p>
+  <script>
+  /* Cargador: toma el panel publicado y le cambia la base real por demo.js. Así la demo va al día con el panel. */
+  (() => {
+    // Antes de escribir la página: nada de lo que corra después toca el almacenamiento real
+    const memoria = () => { const m = new Map(); return { getItem: (k) => m.get(String(k)) ?? null, setItem: (k, v) => { m.set(String(k), String(v)); }, removeItem: (k) => { m.delete(String(k)); } }; };
+    const politica = document.querySelector('meta[http-equiv="Content-Security-Policy"]').content;
+
+    function preparar(html) {
+      // Obligatorias: si alguna no aparece exactamente una vez, no hay demostración
+      const cambios = [
+        [/<head>/g, '<head>\n  <meta http-equiv="Content-Security-Policy" content="' + politica + '" />\n  <meta name="robots" content="noindex" />'],
+        [/<script\s+src="[^"]*supabase-js[^"]*"[^>]*><\/script>/g, '<script src="demo.js"><\/script>'],
+        [/const SUPABASE_URL\s*=\s*'[^']*';/g, "const SUPABASE_URL = 'https://demo.invalid';"],
+        [/const SUPABASE_KEY\s*=\s*'[^']*';/g, "const SUPABASE_KEY = 'demo';"],
+        [/<link\s+rel="manifest"[^>]*>/g, ''],
+        [/<title>[^<]*<\/title>/g, '<title>Fino Transportes — Demostración</title>'],
+      ];
+      for (const [buscar, poner] of cambios) {
+        if ((html.match(buscar) || []).length !== 1) return null;
+        html = html.replace(buscar, () => poner);
+      }
+      if (/supabase\.co|sb_publishable_/.test(html)) return null;
+      // De presentación: nombres, teléfonos y RIF reales que trae el panel escritos
+      return html
+        .replace(/\/hesperia\/i\.test\(destino\)/g, '/edificio demo/i.test(destino)')
+        .replace(/(?<![A-Za-z_$])Hesperia(?![A-Za-z_$])/g, 'Edificio Demo')
+        .replace(/Av\. Salvador Feo La Cruz, Mañongo/g, 'Urbanización Demo')
+        .replace(/\+?58412\d{7}/g, '584000000001')
+        .replace(/0412-\d{7}/g, '0400-0000001')
+        .replace('Tu ruta y lo que ganas por cada servicio.', 'Tu ruta y tus servicios.')
+        .replace(/RIF: \d{9}/g, 'RIF: J-00000000-0');
+    }
+
+    const noDisponible = () => { document.getElementById('estado').textContent = 'La demostración no está disponible ahora mismo'; };
+    fetch('index.html', { cache: 'no-cache' })
+      .then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); })
+      .then((texto) => {
+        const pagina = preparar(texto);
+        if (!pagina) return noDisponible();
+        Object.defineProperty(window, 'localStorage', { configurable: true, value: memoria() });
+        Object.defineProperty(window, 'sessionStorage', { configurable: true, value: memoria() });
+        document.open();
+        document.write(pagina);
+        document.close();
+      })
+      .catch(noDisponible);
+  })();
+  </script>
+</body>
+</html>
