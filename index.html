@@ -2801,7 +2801,7 @@ async function cargarRutas() {
   $('empresa-contenido').innerHTML = '<p class="text-sm text-slate-400">Cargando…</p>';
   const fecha = hoy();
   const [rt, ej, em, pa, dia, ausentes] = await Promise.all([
-    db.from('rutas').select('id, empresa_id, nombre, turno, hora_inicio, destino, dias, conductor_id, conductores(nombre, telefono), ruta_paradas(orden, pasajero_id, pasajeros(nombre))')
+    db.from('rutas').select('id, empresa_id, nombre, turno, hora_inicio, destino, dias, conductor_id, enlace_pasajero, conductores(nombre, telefono), ruta_paradas(orden, pasajero_id, pasajeros(nombre))')
       .eq('activa', true).order('nombre'),
     db.from('ruta_ejecuciones').select('ruta_id, iniciada_en, finalizada_en').eq('fecha', hoy()),
     db.from('empresas').select('id, nombre, tarifa_base_mensual_usd, periodo_facturacion, rutas_incluidas_manana, rutas_incluidas_tarde, rutas_incluidas_noche, tarifa_por_pasajero_usd, origen_predeterminado, hora_salida_predeterminada, origen_lat, origen_lng, opciones_panel')
@@ -3524,7 +3524,7 @@ function renderEmpresa() {
             <td data-label="Salida" class="px-4 py-3 text-slate-200">${hora(r.hora_inicio)}</td>
             <td data-label="Destino" class="px-4 py-3 text-slate-200">${escd(r.destino)}</td>
             <td data-label="Recorrido" class="ancho px-4 py-3 text-slate-300">${recorridoFinal || '-'}
-              <div class="${armada ? 'flex' : 'hidden'} flex-wrap gap-2 mt-2">${telWhatsApp(r.conductores?.telefono) ? `<button type="button" onclick="compartirRuta('${esc(r.id)}', true)" class="btn-wa text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition">Enviar al chofer</button>` : ''}<button type="button" onclick="compartirRuta('${esc(r.id)}', false)" class="btn-wa text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition">Compartir</button></div></td>
+              <div class="${armada ? 'flex' : 'hidden'} flex-wrap gap-2 mt-2">${telWhatsApp(r.conductores?.telefono) ? `<button type="button" onclick="compartirRuta('${esc(r.id)}', true)" class="btn-wa text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition">Enviar al chofer</button>` : ''}<button type="button" onclick="compartirRuta('${esc(r.id)}', false)" class="btn-wa text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition">Compartir</button>${r.enlace_pasajero && r.turno === 'Mañana' ? `<button type="button" aria-expanded="false" aria-controls="ep-${esc(r.id)}" onclick="verEnlacesPasajeros('${esc(r.id)}', this)" class="btn-wa text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition">Enlaces para pasajeros</button>` : ''}</div><div id="ep-${esc(r.id)}" class="hidden mt-2 space-y-2"></div></td>
             <td data-label="Hoy" class="px-4 py-3">${hoyTxt}${r.conductores?.nombre ? `
               <details class="mt-1"><summary class="btn-fila text-xs text-sky-300 cursor-pointer">Registrar una ruta que no se inició</summary>
                 <div class="mt-1 flex flex-wrap items-center gap-1">
@@ -9300,6 +9300,34 @@ function compartirRutasEmpresa() {
   const rutas = adminEmp.rutas.filter(r => r.empresa_id === empSel && armadaEmp(r));
   if (!rutas.length || !rutasHoyAlDia()) return;
   enviarRutaWA(textoRutasWA(adminEmp.empresas.find(e => e.id === empSel)?.nombre, adminEmp.fecha, rutas.map(datosRutaHoy)));
+}
+
+// Enlace del pasajero: cada persona recibe el suyo, que vale solo por hoy
+const enlacesPas = {};   // por ruta: la última lista pedida (el código no se pone en el HTML)
+async function verEnlacesPasajeros(rutaId, boton) {
+  const caja = $('ep-' + rutaId);
+  const abrir = boton.getAttribute('aria-expanded') !== 'true';
+  if (abrir && !rutasHoyAlDia()) return;
+  boton.setAttribute('aria-expanded', abrir);
+  caja.classList.toggle('hidden', !abrir);
+  if (!abrir) return;
+  caja.innerHTML = '<p class="text-xs text-slate-400">Cargando…</p>';
+  const { data, error } = await db.rpc('admin_enlaces_pasajero', { p_ruta_id: rutaId });
+  if (error) { caja.innerHTML = `<p class="text-xs text-rose-400">No se pudieron cargar los enlaces: ${esc(textoFallo(error))}</p>`; return; }
+  enlacesPas[rutaId] = (data || []).sort((a, b) => a.orden - b.orden);
+  caja.innerHTML = !enlacesPas[rutaId].length ? '<p class="text-xs text-slate-400">Hoy no viaja nadie en esta ruta.</p>'
+    : '<p class="text-xs text-slate-400">Cada enlace es de una sola persona y vale solo por hoy.</p>'
+      + enlacesPas[rutaId].map(p => `<div class="flex flex-wrap items-center justify-between gap-2"><span class="text-slate-200">${esc(p.nombre)}</span>${p.token
+        ? `<button type="button" aria-label="Enviar por WhatsApp a ${esc(p.nombre)}" onclick="enviarEnlacePasajero('${esc(rutaId)}', '${esc(p.pasajero_id)}')" class="btn-wa text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition">Enviar por WhatsApp</button>`
+        : '<span class="text-xs text-amber-300">Sin punto en el mapa</span>'}</div>`).join('');
+}
+function enviarEnlacePasajero(rutaId, pasajeroId) {
+  const p = enlacesPas[rutaId]?.find(x => String(x.pasajero_id) === pasajeroId);
+  if (!p?.token || !rutasHoyAlDia()) return;
+  const enlace = new URL('pasajero.html', location.href);
+  enlace.search = '';
+  enlace.hash = p.token;
+  enviarRutaWA(`🚐 *FINO TRANSPORTES*\n\nHola, ${limpioWA(p.nombre).split(' ')[0]}. Aquí puedes ver cuándo llega tu transporte de hoy:\n${enlace.href}\n\nEs solo para ti y vale por hoy. 💚`, '');
 }
 
 // Tarde y noche: lo que está GUARDADO para hoy
