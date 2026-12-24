@@ -417,6 +417,21 @@
       body .cuentas-extra .btn-fila:not(.hidden) { padding-inline: 0; }
     }
     body .gr-mv { flex-shrink: 0; min-width: 28px; min-height: 28px; }
+    /* Inicio: columnas de crecimiento, una por quincena */
+    .crec { display: grid; gap: 1.25rem; padding-top: .5rem; font-variant-numeric: tabular-nums; }
+    .crec-cols { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .5rem; max-width: 40rem; }
+    .crec-col { display: flex; flex-direction: column; align-items: center; min-width: 0; font-size: .8125rem; line-height: 1.25; text-align: center; color: #46535B; }
+    .crec-n { font-weight: 700; color: #14201A; margin-bottom: .25rem; }
+    .crec-area { position: relative; width: 100%; max-width: 3.5rem; height: 7.5rem; border-bottom: 1px solid #7F8A92; }
+    .crec-area i { position: absolute; left: 0; right: 0; bottom: 0; min-height: 2px; border-radius: 4px 4px 0 0; background: #CFE3D6; }
+    .crec-area i + i { background: var(--verde-marca); }
+    .crec-area.falta::after { content: ''; position: absolute; inset: 55% 0 0; border: 1px dashed #AEB9BF; border-bottom: 0; border-radius: 4px 4px 0 0; }
+    .crec-q { margin-top: .35rem; }
+    .crec-clave { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin-top: .75rem; font-size: .8125rem; color: #46535B; }
+    .crec-clave i { display: inline-block; width: .75rem; height: .75rem; margin-right: .35rem; border-radius: 2px; vertical-align: -1px; }
+    @media (min-width: 768px) { .crec { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); align-items: center; gap: 2rem; } }
+    @media (max-width: 1023.98px) { #p-inicio:has(#tar.ver) #crec { display: none; } }
+    @media (min-width: 1024px) { #crec { padding: 1.25rem 2rem 0 1.25rem; } }
     /* Sin conexión: en el flujo, pegada bajo la cabecera y sin meterse sobre el menú lateral */
     #banda-red, #banda-version { position: sticky; top: var(--alto-cabecera, 3.5rem); z-index: 1050; background: #FBEBB8; color: #5C3D00; border-bottom: 1px solid #E3C25A; padding: .4rem 1rem; font-size: .875rem; font-weight: 600; text-align: center; }
     #banda-red:empty { display: none; }
@@ -602,6 +617,10 @@
         <!-- Inicio -->
         <div id="p-inicio" class="space-y-6">
           <p id="rutas-aviso" role="status" class="empty:hidden text-sm text-emerald-300 bg-slate-900 border border-slate-800 rounded-xl px-4 py-3"></p>
+          <section id="crec" aria-labelledby="crec-titulo">
+            <h3 id="crec-titulo" class="tar-grupo">Crecimiento del negocio</h3>
+            <div id="crec-cuerpo"></div>
+          </section>
           <div id="tar" class="tar">
             <div class="tar-cola">
               <h2 id="tar-fecha"></h2>
@@ -2828,12 +2847,9 @@ function quincenasGrafica({ hoy: dia, facturas, reales, pagos, viajes, empresas,
     return { ...rango, actual, titulo: c.titulo, cobro: c.cobro, margen: c.margen, empresas: c.quedaEmpresas, otrasFechas: c.otrasFechas };
   });
 }
-// Una frase con las dos últimas quincenas cerradas y una barra por quincena: en verde claro lo cobrado y encima lo que queda
-function graficaHtml(lista, ahora) {
-  if (!lista.length) return '';
-  const dinero = (n) => (n < 0 ? '−' : '') + usd(Math.abs(n));
-  const quedo = (n) => (n < 0 ? 'Perdiste ' : 'Te quedaron ') + usd(Math.abs(n));
-  const cuantos = (n, uno) => n + ' ' + uno + (n === 1 ? '' : 's');
+const quedo = (n) => (n < 0 ? 'Perdiste ' : 'Te quedaron ') + usd(Math.abs(n));
+// Compara las dos últimas quincenas cerradas
+function fraseCrecimiento(lista) {
   const [a, b] = lista.filter(q => !q.actual);   // la actual nunca se compara: todavía no cierra
   let frase, nota = '';
   if (!a) {
@@ -2848,6 +2864,39 @@ function graficaHtml(lista, ahora) {
     const mas = Math.round((a.margen - b.margen) * 100) / 100;
     frase = quedo(a.margen) + (mas ? ', ' + usd(Math.abs(mas)) + (mas > 0 ? ' más' : ' menos') : ', lo mismo') + ' que la quincena anterior.';
   }
+  return { frase, nota };
+}
+// Inicio: seis columnas, de la quincena más vieja a la más nueva; las que faltan salen vacías con su fecha
+function crecHtml(lista) {
+  if (!lista.length) return '';
+  const { frase, nota } = fraseCrecimiento(lista), ver = lista.slice(0, 6).reverse();
+  while (ver.length < 6) {
+    const d = new Date(ver[ver.length - 1].hasta + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 10);   // 10 días después cae siempre en el corte siguiente
+    ver.push({ ...quincenaCorte(d.toISOString().slice(0, 10)), futura: true });
+  }
+  const tope = Math.max(0, ...ver.flatMap(q => [q.cobro || 0, q.margen || 0])) || 1;
+  const alto = (n) => n > 0 ? `<i style="height:${(n / tope * 100).toFixed(2)}%"></i>` : '<i style="height:0;min-height:0"></i>';
+  const entero = (n) => (n < 0 ? '−' : '') + '$' + String(Math.round(Math.abs(n))).replace(/\B(?=(\d{3})+$)/g, '.');
+  const mes = (f) => new Date(f + 'T12:00:00Z').toLocaleDateString('es-VE', { month: 'short', timeZone: 'UTC' }).replace('.', '');
+  const dias = (q) => Number(q.desde.slice(8)) + '–' + Number(q.hasta.slice(8)), meses = (q) => [...new Set([mes(q.desde), mes(q.hasta)])].join('–');
+  const col = (q) => `<div class="crec-col"><span class="crec-n"${q.margen < 0 ? ' style="color:var(--ambar)"' : ''}>${q.futura ? '&nbsp;' : q.margen === null ? '—' : entero(q.margen)}</span>
+    <span class="crec-area${q.futura ? ' falta' : ''}">${q.futura ? '' : alto(q.cobro) + alto(q.margen)}</span><span class="crec-q">${dias(q)}<br>${meses(q)}</span></div>`;
+  const leido = ver.filter(q => !q.futura).map(q => 'Del ' + dias(q).replace('–', ' al ') + ' de ' + meses(q) + ': ' + (q.margen === null ? 'falta un dato' : 'facturaste ' + usd(q.cobro) + ', ' + quedo(q.margen).toLowerCase())).join('. ');
+  return `<div class="crec"><div class="space-y-2"><p class="text-2xl font-bold text-white">${frase}</p>${nota ? `<p class="text-base sm:text-sm text-slate-400">${nota}</p>` : ''}
+      <button type="button" class="min-h-[44px] text-base sm:text-sm text-slate-300 underline" onclick="irACrecimiento()">Ver por empresa</button></div>
+    <div><div class="crec-cols" role="img" aria-label="${esc(leido)}">${ver.map(col).join('')}</div>
+      <p class="crec-clave"><span><i style="background:var(--verde-marca)"></i>Lo que te queda</span><span><i style="background:#CFE3D6"></i>Lo que facturaste</span></p></div></div>`;
+}
+async function irACrecimiento() {
+  await mostrar('adelantos');
+  const el = $('gan-bloque'); el.open = true; el.style.scrollMarginTop = '6rem'; el.scrollIntoView({ block: 'start' });
+}
+// Una barra por quincena: en verde claro lo facturado y encima lo que queda. Al tocarla, lo de cada empresa
+function graficaHtml(lista, ahora) {
+  if (!lista.length) return '';
+  const dinero = (n) => (n < 0 ? '−' : '') + usd(Math.abs(n));
+  const cuantos = (n, uno) => n + ' ' + uno + (n === 1 ? '' : 's');
+  const { frase, nota } = fraseCrecimiento(lista);
   const ver = lista.slice(0, 6).reverse();   // de la más vieja a la más nueva
   const tope = Math.max(0, ...ver.flatMap(q => [q.cobro || 0, q.margen || 0])) || 1;
   const tira = (n, color) => n > 0 ? `<span style="position:absolute;top:0;bottom:0;left:0;min-width:2px;width:${(n / tope * 100).toFixed(2)}%;border-radius:0 4px 4px 0;background:${color}"></span>` : '';
@@ -2877,6 +2926,7 @@ async function cargarInicio() {
   relojRutasHoy = setInterval(() => { if (actual === 'inicio' && !document.hidden && !$('vista-admin').classList.contains('hidden')) { cargarRutasHoyAdmin(); cargarRutasSinSalida(); cargarPorResolver(); cargarJornada(); } }, 60000);
   cargarPorResolver();
   cargarJornada();
+  graficaCargar('crec');   // sin await
   const desde = inicioSemana();
   // Semana anterior, hasta el mismo día de la semana, para comparar lo mismo con lo mismo
   const diasT = ((new Date(hoy() + 'T00:00:00Z').getUTCDay() + 6) % 7);
@@ -8718,9 +8768,9 @@ function ganHtml(c) {
     <p class="text-base sm:text-xs text-slate-400">Sale de las facturas y pagos que están guardados y de los gastos operativos.</p>`;
 }
 
-const gan = { turno: 0, grafica: 0 };
+const gan = { turno: 0, grafica: 0, crec: 0 };
 function ganLimpiar() {
-  gan.turno++; gan.grafica++; $('gan-desde').value = ''; $('gan-hasta').value = ''; $('gan-cuerpo').innerHTML = ''; $('gan-grafica-cuerpo').innerHTML = ''; $('gan-bloque').open = false;
+  gan.turno++; gan.grafica++; gan.crec++; $('crec-cuerpo').innerHTML = ''; $('gan-desde').value = ''; $('gan-hasta').value = ''; $('gan-cuerpo').innerHTML = ''; $('gan-grafica-cuerpo').innerHTML = ''; $('gan-bloque').open = false;
 }
 function ganRefrescar() { if ($('gan-bloque').open) { ganCargar(); graficaCargar(); } }
 // La base entrega un tope de filas por consulta: se pide por tramos hasta que uno llegue vacío
@@ -8733,9 +8783,10 @@ async function todasLasFilas(consulta) {
     data.push(...r.data);
   }
 }
-async function graficaCargar() {
-  const turno = ++gan.grafica, dia = hoy(), caja = $('gan-grafica-cuerpo');
-  caja.innerHTML = '<p class="text-base sm:text-sm text-slate-400">Cargando…</p>';
+// 'grafica': la de Facturas y pagos. 'crec': la del Inicio
+async function graficaCargar(cual = 'grafica') {
+  const turno = ++gan[cual], dia = hoy(), caja = $(cual === 'crec' ? 'crec-cuerpo' : 'gan-grafica-cuerpo');
+  if (cual !== 'crec' || !caja.innerHTML) caja.innerHTML = '<p class="text-base sm:text-sm text-slate-400">Cargando…</p>';
   let d, personas;
   try {
     const [facturas, reales, pagos] = await Promise.all([
@@ -8743,7 +8794,7 @@ async function graficaCargar() {
       db.from('facturas_empresas_real').select('factura_id, forma_pago, real_usd'),
       db.from('facturas_conductores').select('id, conductor_id, desde, hasta, base_usd, extras_usd, descuentos_usd, neto_usd, costo_real_usd, tasa_bcv, tasa_binance, manual').eq('manual', true),
     ]);
-    if (turno !== gan.grafica) return;
+    if (turno !== gan[cual]) return;
     const lista = quincenasDe(dia, facturas.data), vieja = lista[lista.length - 1], desde = inicioCorte(vieja.desde, vieja.hasta), hasta = lista[0].hasta;
     const ids = (pagos.data || []).filter(p => p.hasta >= desde).map(p => p.id);
     const [viajes, gastos, empresas, choferes, dias, renglonesPago, activos] = await Promise.all([
@@ -8760,11 +8811,12 @@ async function graficaCargar() {
     personas = activos;
     d = { facturas, reales, pagos, viajes, gastos, empresas, choferes, dias, renglonesPago };
   } catch (e) { d = { facturas: { error: e } }; }
-  if (turno !== gan.grafica) return;
+  if (turno !== gan[cual]) return;
   if (Object.values(d).some(x => x.error)) {
-    caja.innerHTML = `<p role="alert" class="text-base sm:text-sm text-rose-400">No se pudo cargar la cuenta por quincena.</p><div><button type="button" class="${FZ_GRIS}" onclick="graficaCargar()">Reintentar</button></div>`;
+    caja.innerHTML = `<p role="alert" class="text-base sm:text-sm text-rose-400">No se pudo cargar la cuenta por quincena.</p><div><button type="button" class="${FZ_GRIS}" onclick="graficaCargar('${cual}')">Reintentar</button></div>`;
     return;
   }
+  if (cual === 'crec') { caja.innerHTML = crecHtml(quincenasGrafica({ hoy: dia, ...d })); return; }
   const inicio = quincenaCorte(dia).desde, diaCaracas = (t) => new Date(t).toLocaleDateString('en-CA', { timeZone: 'America/Caracas' });
   const ahora = personas.error ? null : { empresas: d.empresas.data.filter(e => e.activa !== false).length, pasajeros: personas.data.length,
     nuevos: personas.data.filter(x => x.creado_en && diaCaracas(x.creado_en) >= inicio).length };
