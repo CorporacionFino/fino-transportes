@@ -32,6 +32,14 @@
     .boton { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; margin-top: 1rem; padding: .5rem 1rem; border: 2px solid #0F5A33; border-radius: 4px; font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
     button.boton { background: #0F5A33; color: #fff; }
     a.boton { background: #fff; color: #0F5A33; }
+    button.boton.otro { background: #fff; color: #0F5A33; }
+    .boton:disabled { opacity: .6; cursor: default; }
+    label { display: block; font-weight: 600; margin-bottom: .35rem; }
+    input { width: 100%; min-width: 0; min-height: 48px; padding: .5rem .75rem; border: 2px solid #4a534d; border-radius: 4px; font: inherit; color: inherit; }
+    input[aria-invalid="true"] { border-color: #a3231b; }
+    .boton:focus-visible, input:focus-visible { outline: 3px solid #1A1F1C; outline-offset: 2px; }
+    #falla { color: #a3231b; font-weight: 600; margin: .5rem 0 0; }
+    #falla:empty { margin: 0; }
     .carro { background: #0F5A33; border: 3px solid #fff; border-radius: 50%; outline: 2px solid #0F5A33; }
     .parada { background: #fff; border: 5px solid #1A1F1C; border-radius: 50%; }
     .leaflet-tooltip.rotulo { box-shadow: none; border: 1px solid #1A1F1C; color: #1A1F1C; font: 700 .95rem 'Hanken Grotesk', system-ui, sans-serif; }
@@ -44,12 +52,22 @@
     <p id="detalle"></p>
     <p id="aviso" hidden></p>
     <button type="button" id="reintentar" class="boton" hidden>Reintentar</button>
+    <form id="preguntar" novalidate hidden>
+      <label for="nombre">Tu nombre</label>
+      <input type="text" id="nombre" autocomplete="given-name" autocapitalize="words" maxlength="60" enterkeyhint="go" aria-describedby="falla" />
+      <p id="falla" role="alert"></p>
+      <button type="submit" id="ver" class="boton">Ver mi transporte</button>
+    </form>
     <div id="mapa" hidden></div>
     <dl>
+      <div id="fila-nombre" hidden><dt>Nombre</dt><dd id="v-nombre"></dd></div>
+      <div id="fila-ruta" hidden><dt>Ruta</dt><dd id="ruta"></dd></div>
+      <div id="fila-hora" hidden><dt>Hora de salida</dt><dd id="hora"></dd></div>
       <div id="fila-chofer" hidden><dt>Chofer</dt><dd id="chofer"></dd></div>
       <div id="fila-placa" hidden><dt>Placa</dt><dd id="placa"></dd></div>
     </dl>
     <p id="actualizado" hidden></p>
+    <button type="button" id="cambiar" class="boton otro" hidden>No soy yo, cambiar nombre</button>
     <a class="boton" href="tel:+584128809811">Llamar a la oficina</a>
   </main>
   <script>
@@ -63,6 +81,8 @@
     let token = '', gen = 0, reloj = null, ocupado = false, detenido = false;
     let hayDatos = false, llego = false, actualizado = null;
     let mapa = null, carro = null, parada = null;
+    // Enlace de empresa: código, nombre escrito, cada cuánto preguntar y la ruta en la que ya estuvo «llegando»
+    let codigo = '', nombre = '', espera = CADA, llegoEn = '', corte = null;
 
     const poner = (id, texto) => { if ($(id).textContent !== texto) $(id).textContent = texto; };
 
@@ -137,8 +157,8 @@
     function pintar(titulo, detalle, d) {
       poner('titular', titulo);
       poner('detalle', detalle);
-      for (const k of ['chofer', 'placa']) {
-        poner(k, d?.[k] ? String(d[k]) : '');
+      for (const k of ['nombre', 'ruta', 'hora', 'chofer', 'placa']) {
+        poner(k === 'nombre' ? 'v-nombre' : k, d?.[k] ? String(d[k]) : '');   // «nombre» es el campo del formulario
         $('fila-' + k).hidden = !d?.[k];
       }
       const t = d?.actualizado_en ? Date.parse(d.actualizado_en) : NaN;
@@ -149,8 +169,80 @@
     function sinEnlace() {
       detenido = true;
       quitarMapa();
-      $('aviso').hidden = $('reintentar').hidden = true;
-      pintar('Este enlace ya no sirve', 'Vale solo por un día. Pide uno nuevo a la oficina.');
+      $('aviso').hidden = $('reintentar').hidden = $('cambiar').hidden = $('preguntar').hidden = true;
+      pintar('Este enlace ya no sirve', codigo ? 'Pide el nuevo a la oficina.' : 'Vale solo por un día. Pide uno nuevo a la oficina.');
+    }
+
+    /* ---------- Enlace de empresa: el pasajero escribe su nombre ---------- */
+    const clave = () => 'fino-nombre-' + codigo;
+    function recordar(valor) {
+      try { if (valor) localStorage.setItem(clave(), valor); else localStorage.removeItem(clave()); } catch (e) { /* sin memoria: se vuelve a pedir */ }
+    }
+    function botonVer(buscando) {
+      $('ver').disabled = buscando;
+      $('ver').textContent = buscando ? 'Buscando…' : 'Ver mi transporte';
+    }
+    function falla(texto, delCampo) {
+      $('falla').textContent = texto;
+      if (delCampo && texto) $('nombre').setAttribute('aria-invalid', 'true'); else $('nombre').removeAttribute('aria-invalid');
+    }
+
+    // Muestra el formulario y deja de preguntar hasta que lo envíen
+    function formulario(mensaje, delCampo = true) {
+      detenido = true;
+      hayDatos = false;
+      llegoEn = '';
+      clearTimeout(reloj);
+      $('aviso').hidden = $('reintentar').hidden = $('cambiar').hidden = true;
+      pintar('¿Cómo te llamas?', '');
+      $('preguntar').hidden = false;
+      botonVer(false);
+      falla(mensaje, delCampo);
+      if (mensaje) $('nombre').focus();
+    }
+
+    function vistaEmpresa(d) {
+      if (d.estado === 'por_salir') return vista(d);
+      if (d.estado === 'terminada') return { titulo: 'Tu ruta de hoy ya terminó', detalle: 'Mañana puedes usar este mismo enlace.' };
+      const esta = d.ruta + '|' + d.turno;
+      if (d.distancia === 'llegando') {
+        llegoEn = esta;
+        return { titulo: 'Tu transporte está llegando', detalle: 'Sal a tu parada.' };
+      }
+      if (d.distancia === 'lejos') {
+        if (llegoEn === esta) return { titulo: 'Tu transporte ya pasó por tu parada', detalle: 'Si no te subiste, llama a la oficina.' };
+        return { titulo: 'Tu transporte va en camino', detalle: num(d.km) ? `Está a unos ${distancia(d.km * 1000)} de tu parada.` : '' };
+      }
+      if (d.distancia === 'cerca') return { titulo: 'Tu transporte está cerca', detalle: 'Prepárate para salir.' };
+      return { titulo: 'Tu transporte va en camino', detalle: d.distancia === 'sin_senal' ? 'No tenemos señal del chofer en este momento.' : '' };
+    }
+
+    function recibirEmpresa(d) {
+      if (d.resultado === 'no_encontrado' || d.resultado === 'varios') {
+        recordar('');
+        $('nombre').value = nombre;
+        return formulario(d.resultado === 'varios'
+          ? 'Hay más de una persona con ese nombre. Escribe también tu apellido.'
+          : 'No encontramos ese nombre. Escríbelo como te anotó tu empresa o llama a la oficina.');
+      }
+      const ok = d.resultado === 'ok' && ['por_salir', 'en_camino', 'terminada'].includes(d.estado);
+      if (!ok && d.resultado !== 'sin_ruta') throw new Error();
+      recordar(nombre);
+      hayDatos = true;
+      espera = ok && d.estado !== 'terminada' ? 15000 : 60000;   // en la tarde puede haber otra ruta
+      $('aviso').hidden = $('reintentar').hidden = $('preguntar').hidden = true;
+      $('cambiar').hidden = false;
+      botonVer(false);
+      falla('');
+      if (!ok) return pintar('Hoy no tienes transporte anotado', 'Si hoy te toca viajar, llama a la oficina.');
+      const v = vistaEmpresa(d);
+      pintar(v.titulo, v.detalle, {
+        nombre,
+        ruta: d.turno === 'Mañana' ? `${d.ruta} mañana` : `Ruta de ${String(d.turno).toLowerCase()}`,
+        hora: hora12(d.hora),
+        chofer: d.chofer || 'Por confirmar',
+        placa: d.placa,
+      });
     }
 
     async function consultar() {
@@ -158,30 +250,33 @@
       if (ocupado || detenido || document.hidden) return;
       ocupado = true;
       const g = gen;
-      const corte = new AbortController(), limite = setTimeout(() => corte.abort(), 10000);   // AbortSignal.timeout no existe en iPhone con iOS 15
+      const control = corte = new AbortController(), limite = setTimeout(() => control.abort(), 10000);   // AbortSignal.timeout no existe en iPhone con iOS 15
       try {
-        const res = await fetch(SUPABASE_URL + '/rest/v1/rpc/pasajero_seguir', {
+        const res = await fetch(SUPABASE_URL + '/rest/v1/rpc/' + (codigo ? 'pasajero_buscar' : 'pasajero_seguir'), {
           method: 'POST',
           headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ p_token: token }),
+          body: JSON.stringify(codigo ? { p_codigo: codigo, p_nombre: nombre } : { p_token: token }),
           credentials: 'omit',
           cache: 'no-store',
-          signal: corte.signal,
+          signal: control.signal,
         });
         if (!res.ok) throw new Error();
         const d = await res.json();
         if (g !== gen) return;
-        if (d === null) return sinEnlace();
+        if (d === null) { if (codigo) recordar(''); return sinEnlace(); }
+        if (codigo) return recibirEmpresa(d);
         if (!['por_salir', 'en_camino', 'terminada'].includes(d.estado)) throw new Error();
         const v = vista(d);
         hayDatos = true;
         detenido = d.estado === 'terminada';
         $('aviso').hidden = $('reintentar').hidden = true;
-        pintar(v.titulo, v.detalle, d);
+        pintar(v.titulo, v.detalle, { chofer: d.chofer, placa: d.placa, actualizado_en: d.actualizado_en });
         if (v.mapa) pintarMapa(d); else quitarMapa();
       } catch (e) {
         if (g !== gen) return;
-        if (hayDatos) {
+        if (codigo && !$('preguntar').hidden) {
+          formulario('Sin conexión. Revisa tu internet y prueba de nuevo.', false);
+        } else if (hayDatos) {
           poner('aviso', 'Sin conexión. Reintentando…');
           $('aviso').hidden = false;
         } else {
@@ -192,24 +287,58 @@
         clearTimeout(limite);
         ocupado = false;
         if (g !== gen) consultar();
-        else if (!detenido && !document.hidden) reloj = setTimeout(consultar, CADA);
+        else if (!detenido && !document.hidden) reloj = setTimeout(consultar, espera);
       }
+    }
+
+    // Lo que esté en camino ya no vale
+    function descartar() {
+      gen++;
+      clearTimeout(reloj);
+      corte?.abort();
     }
 
     // Empieza de cero con el código que venga en el enlace
     function empezar() {
-      gen++;
-      clearTimeout(reloj);
+      descartar();
       const c = location.hash.slice(1);
       token = /^[0-9a-f]{32}$/i.test(c) ? c : '';
+      codigo = /^[0-9a-f]{20}$/i.test(c) ? c : '';
+      nombre = llegoEn = '';
+      espera = codigo ? 15000 : CADA;
       detenido = hayDatos = llego = false;
       quitarMapa();
-      $('aviso').hidden = $('reintentar').hidden = true;
-      if (!token) return sinEnlace();
+      $('aviso').hidden = $('reintentar').hidden = $('cambiar').hidden = $('preguntar').hidden = true;
+      $('nombre').value = '';
+      botonVer(false);
+      falla('');
+      if (codigo) {
+        try { nombre = localStorage.getItem(clave()) || ''; } catch (e) { /* sin memoria */ }
+        if (!nombre) return formulario('');
+      } else if (!token) return sinEnlace();
       pintar('Cargando tu transporte…', '');
       consultar();
     }
 
+    $('preguntar').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!codigo || $('ver').disabled) return;
+      const escrito = $('nombre').value.trim().replace(/\s+/g, ' ');
+      if (!escrito) return formulario('Escribe tu nombre.');
+      descartar();
+      nombre = escrito;
+      detenido = false;
+      falla('');
+      botonVer(true);
+      consultar();
+    });
+    $('cambiar').addEventListener('click', () => {
+      descartar();
+      recordar('');
+      nombre = $('nombre').value = '';
+      formulario('');
+      $('nombre').focus();
+    });
     $('reintentar').addEventListener('click', consultar);
     window.addEventListener('hashchange', empezar);
     document.addEventListener('visibilitychange', () => {
