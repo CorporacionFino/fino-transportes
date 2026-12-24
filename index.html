@@ -1049,18 +1049,18 @@
             <input type="file" id="pg-archivo" accept="application/pdf,image/jpeg,image/png" class="hidden" aria-label="Archivo del comprobante" onchange="pgElegirComprobante(this)" />
           </div>
           <details id="gan-bloque" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4" ontoggle="if (this.open) { ganCargar(); graficaCargar(); }">
-            <summary class="cursor-pointer font-semibold text-white py-3">Cuánto te deja cada empresa</summary>
-            <div id="gan-grafica" class="mt-2 mb-6 max-w-[40rem]">
-              <h4 class="font-semibold text-white">Por quincena</h4>
-              <p class="text-base sm:text-sm text-slate-400">Lo que te queda de cada empresa, con su base fija, sus extras y sus gastos.</p>
-              <div id="gan-grafica-cuerpo" class="mt-3 space-y-4"></div>
+            <summary class="cursor-pointer font-semibold text-white py-3">Cómo va creciendo el negocio</summary>
+            <div id="gan-grafica" class="mt-2 mb-4 max-w-[40rem]">
+              <div id="gan-grafica-cuerpo" class="space-y-4"></div>
             </div>
-            <h4 class="font-semibold text-white">Detalle de los extras entre dos fechas</h4>
+            <details>
+            <summary class="cursor-pointer text-white py-3">Detalle de los extras entre dos fechas</summary>
             <div class="grid grid-cols-2 gap-3 mt-2">
               <label class="block min-w-0 text-base sm:text-sm text-slate-300">Desde<input id="gan-desde" type="date" onchange="ganCargar()" class="mt-1 w-full min-w-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white" /></label>
               <label class="block min-w-0 text-base sm:text-sm text-slate-300">Hasta<input id="gan-hasta" type="date" onchange="ganCargar()" class="mt-1 w-full min-w-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white" /></label>
             </div>
             <div id="gan-cuerpo" class="mt-3 space-y-3"></div>
+            </details>
           </details>
           <div id="crud-barra" class="bg-slate-900 border border-slate-800 rounded-xl p-3 space-y-3">
             <div class="barra-lista">
@@ -2360,7 +2360,7 @@ async function cargarPorResolver() {
   if (!$('pr-lista')) return;
   const turno = ++prTurno;
   const hace6 = new Date(hoy() + 'T00:00:00Z'); hace6.setUTCDate(hace6.getUTCDate() - 6);
-  const [sol, sp, ru, ss, fa, ej, ve, dn, ext, cop, err, disp, plv, vps, comp] = await Promise.all([
+  const [sol, sp, ru, ss, fa, ej, ve, dn, ext, cop, err, disp, plv, vps, comp, deb] = await Promise.all([
     // los servicios ya terminados se cuentan en "sin precio", no dos veces
     db.from('solicitudes').select('id', { count: 'exact', head: true }).eq('estado', 'Pendiente').is('servicio_finalizado_en', null),
     db.from('solicitudes').select('id', { count: 'exact', head: true }).eq('tipo', 'servicio_extra').not('servicio_finalizado_en', 'is', null).is('viaje_id', null),
@@ -2377,9 +2377,10 @@ async function cargarPorResolver() {
     db.from('solicitudes').select('id', { count: 'exact', head: true }).not('sentido', 'is', null).is('aceptada_chofer', null).eq('estado', 'Aprobada').gte('fecha', hoy()).lte('fecha', planSumar(hoy(), 7)),
     db.rpc('viajes_por_sumar'),
     db.from('pagos_empresa').select('id, factura_id, empresa_id, creado_en').eq('estado', 'Por revisar').order('creado_en'),
+    db.from('facturas_empresas').select('id, empresa_id, monto_usd').eq('pagada', false).eq('visible_cliente', true),   // los borradores no cuentan
   ]);
   if (turno !== prTurno) return;   // ya hay una carga más nueva
-  const emp = comp.data?.length ? await db.from('empresas').select('id, nombre') : { data: [] };
+  const emp = comp.data?.length || deb.data?.length ? await db.from('empresas').select('id, nombre') : { data: [] };
   if (turno !== prTurno) return;
   const pl = (n, uno, varios) => n + ' ' + (n === 1 ? uno : varios);
   const km = n => fmtKm(n) + ' km';
@@ -2396,6 +2397,15 @@ async function cargarPorResolver() {
     items.push(punto('rutas-sin-chofer', pl(ru.data.length, 'ruta sin chofer', 'rutas sin chofer'), partes.join(', '), 'Asignar chofer', ru.data.every(r => esDiaria(r.turno)) ? (ru.data.some(r => r.turno === 'Tarde') ? "rt.turno='Tarde';mostrar('tarde')" : "rt.turno='Noche';mostrar('tarde')") : "gr.abierta=true;mostrar('rutas')", { partes }));
   }
   if (plv.count) items.push(punto('viajes-plan', pl(plv.count, 'viaje planificado sin chofer', 'viajes planificados sin chofer'), 'De hoy a los próximos 7 días.', 'Asignar chofer', "mostrar('tarde')"));
+  const debidas = (deb.data || []).filter(f => Number(f.monto_usd) > 0);
+  if (debidas.length) {
+    const sumas = new Map();
+    debidas.forEach(f => sumas.set(f.empresa_id, (sumas.get(f.empresa_id) || 0) + Number(f.monto_usd)));
+    const partes = [...sumas].sort((a, b) => b[1] - a[1]).map(([id, n]) => ((emp.data || []).find(e => e.id === id)?.nombre || 'Una empresa') + ' ' + usd(n));
+    const texto = partes.length > 3 ? partes.slice(0, 2).join(', ') + ' y ' + (partes.length - 2) + ' más' : partes.length > 1 ? partes.slice(0, -1).join(', ') + ' y ' + partes.at(-1) : partes[0];
+    items.push(punto('te-deben', 'Te deben ' + usd(debidas.reduce((s, f) => s + Number(f.monto_usd), 0)), texto, debidas.length === 1 ? 'Ver factura' : 'Ver facturas',
+      debidas.length === 1 ? `verComprobante('${esc(debidas[0].id)}')` : 'fzVolver();irAFactura()'));
+  }
   if (sp.count) items.push(punto('extras-precio', pl(sp.count, 'servicio extra terminado sin precio', 'servicios extra terminados sin precio'), 'Sin precio no entran en lo que cobras ni en lo que te queda.', 'Poner precio', "spFiltro='sin'; mostrar('gastos')"));
   (comp.data || []).forEach(p => items.push(punto('comprobante:' + p.id, 'Comprobante de pago por revisar: ' + ((emp.data || []).find(e => e.id === p.empresa_id)?.nombre || 'una empresa'),
     'Enviado el ' + cpFecha(p.creado_en) + '.', 'Revisar', `verComprobante('${esc(p.factura_id)}')`)));
@@ -2440,7 +2450,7 @@ async function cargarPorResolver() {
     const partes = camino.map(r => r.conductor || 'Sin nombre');
     items.unshift(punto('camino', camino.length + ' choferes ya van en camino', partes.join(', '), '', '', { ss: true, partes }));
   }
-  const fallo = [sol, sp, ru, ss, fa, ej, ve, dn, ext, cop, err, disp, plv, vps, comp, emp].some(q => q.error);
+  const fallo = [sol, sp, ru, ss, fa, ej, ve, dn, ext, cop, err, disp, plv, vps, comp, deb, emp].some(q => q.error);
   prItems = items; prCargado = true; prFallo = fallo;
   $('pr-cuenta').textContent = items.length || '';
   if ($('menu-cuenta')) $('menu-cuenta').textContent = items.length || '';
@@ -2815,28 +2825,46 @@ function quincenasGrafica({ hoy: dia, facturas, reales, pagos, viajes, empresas,
     // Los gastos son lo único que cuentaQuincena no filtra por fecha
     const delRango = { data: (gastos.data || []).filter(x => x.fecha >= inicioCorte(rango.desde, rango.hasta) && x.fecha <= rango.hasta), error: gastos.error };
     const c = cuentaQuincena({ dia: actual ? dia : rango.hasta, rango, facturas, reales, pagos, viajes, empresas, choferes, dias, gastos: delRango, renglonesPago });
-    return { ...rango, actual, titulo: c.titulo, margen: c.margen, empresas: c.quedaEmpresas, otrasFechas: c.otrasFechas };
+    return { ...rango, actual, titulo: c.titulo, cobro: c.cobro, margen: c.margen, empresas: c.quedaEmpresas, otrasFechas: c.otrasFechas };
   });
 }
-// Una barra por renglón, todas en la misma escala. Los renglones sin `id` (no son empresa) van en gris
-function graficaHtml(lista) {
+// Una frase con las dos últimas quincenas cerradas y una barra por quincena: en verde claro lo cobrado y encima lo que queda
+function graficaHtml(lista, ahora) {
+  if (!lista.length) return '';
   const dinero = (n) => (n < 0 ? '−' : '') + usd(Math.abs(n));
-  const listo = (q) => q.margen !== null && !!q.empresas;
-  const montos = lista.filter(listo).flatMap(q => q.empresas.map(x => x.monto));
-  const arriba = Math.max(0, ...montos), abajo = Math.max(0, ...montos.map(n => -n)), total = arriba + abajo || 1;
-  const cero = abajo / total * 100;
-  const barra = (x) => {
-    const lado = x.monto < 0 ? `right:${(100 - cero).toFixed(2)}%;border-radius:4px 0 0 4px` : `left:${cero.toFixed(2)}%;border-radius:0 4px 4px 0`;
-    const color = !x.id ? '#7F8A92' : x.monto < 0 ? 'var(--ambar)' : 'var(--verde-marca)';
-    return `<div aria-hidden="true" style="position:relative;height:10px">${abajo ? `<i style="position:absolute;top:-2px;bottom:-2px;left:${cero.toFixed(2)}%;width:1px;background:#7F8A92"></i>` : ''}${x.monto ? `<span style="position:absolute;top:0;height:10px;min-width:2px;width:${(Math.abs(x.monto) / total * 100).toFixed(2)}%;${lado};background:${color}"></span>` : ''}</div>`;
-  };
-  const renglon = (x) => `<li><p class="flex justify-between gap-3 text-base sm:text-sm"><span class="min-w-0 break-words text-slate-300">${esc(x.nombre)}</span><span class="whitespace-nowrap tabular-nums ${x.monto < 0 ? 'text-amber-300' : 'text-slate-100'}">${dinero(x.monto)}</span></p>${barra(x)}</li>`;
-  return lista.map(q => `<div class="border-t border-slate-800 pt-3 space-y-2">
-      <div class="flex flex-wrap items-baseline justify-between gap-x-3"><h5 class="font-semibold text-white">${esc(q.titulo)}</h5>${listo(q) ? `<p class="ml-auto whitespace-nowrap tabular-nums text-white"><strong class="${q.margen < 0 ? 'text-amber-300' : ''}">Te queda ${dinero(q.margen)}</strong></p>` : ''}</div>
-      ${q.actual ? '<p class="text-base sm:text-xs text-slate-400">Todavía no cierra: puede cambiar.</p>' : ''}
-      ${listo(q) ? `<ul class="space-y-2">${q.empresas.map(renglon).join('')}</ul>` : '<p class="text-base sm:text-sm text-amber-300">Falta un dato para calcular esta quincena.</p>'}
-      ${listo(q) ? (q.otrasFechas || []).map(n => `<p class="text-base sm:text-sm text-amber-300">Hay una factura de ${esc(n)} con otras fechas que no está en esta cuenta.</p>`).join('') : ''}</div>`).join('')
-    + (lista.length === 1 ? '<p class="text-base sm:text-sm text-slate-400">Con cada quincena nueva se agrega aquí su barra para comparar.</p>' : '');
+  const quedo = (n) => (n < 0 ? 'Perdiste ' : 'Te quedaron ') + usd(Math.abs(n));
+  const cuantos = (n, uno) => n + ' ' + uno + (n === 1 ? '' : 's');
+  const [a, b] = lista.filter(q => !q.actual);   // la actual nunca se compara: todavía no cierra
+  let frase, nota = '';
+  if (!a) {
+    const n = lista[0].margen;
+    frase = n === null ? 'Falta un dato para saber cuánto te va quedando.' : (n < 0 ? 'Esta quincena vas perdiendo ' : 'Esta quincena te van quedando ') + usd(Math.abs(n)) + '.';
+    nota = 'Desde la segunda quincena verás aquí si vas creciendo.';
+  } else if (a.margen === null) frase = 'Falta un dato para saber cuánto te quedó en la última quincena.';
+  else if (!b) frase = quedo(a.margen) + ' en la última quincena.';
+  else if (b.margen === null) frase = quedo(a.margen) + '; falta un dato para comparar con la anterior.';
+  else if (a.margen < 0 || b.margen < 0) frase = quedo(a.margen) + '; en la anterior ' + quedo(b.margen).toLowerCase() + '.';
+  else {
+    const mas = Math.round((a.margen - b.margen) * 100) / 100;
+    frase = quedo(a.margen) + (mas ? ', ' + usd(Math.abs(mas)) + (mas > 0 ? ' más' : ' menos') : ', lo mismo') + ' que la quincena anterior.';
+  }
+  const ver = lista.slice(0, 6).reverse();   // de la más vieja a la más nueva
+  const tope = Math.max(0, ...ver.flatMap(q => [q.cobro || 0, q.margen || 0])) || 1;
+  const tira = (n, color) => n > 0 ? `<span style="position:absolute;top:0;bottom:0;left:0;min-width:2px;width:${(n / tope * 100).toFixed(2)}%;border-radius:0 4px 4px 0;background:${color}"></span>` : '';
+  const renglon = (x) => `<li class="flex justify-between gap-3"><span class="min-w-0 break-words text-slate-300">${esc(x.nombre)}</span><span class="whitespace-nowrap ${x.monto < 0 ? 'text-amber-300' : 'text-slate-100'}">${dinero(x.monto)}</span></li>`;
+  const una = (q) => `<details class="border-t border-slate-800" ontoggle="if (this.open) this.parentNode.querySelectorAll('details').forEach(d => { if (d !== this) d.open = false; })">
+    <summary class="cursor-pointer py-3 space-y-1" style="display:block;min-height:44px">
+      <span class="flex items-baseline justify-between gap-3"><span class="font-semibold text-white">${esc(q.titulo)}</span><span class="flecha text-sm text-slate-400"></span></span>
+      ${q.actual ? '<span class="block text-base sm:text-xs text-slate-400">Todavía no cierra</span>' : ''}
+      <span aria-hidden="true" style="display:block;position:relative;height:12px${q.actual ? ';opacity:.55' : ''}">${tira(q.cobro, '#CFE3D6')}${tira(q.margen, 'var(--verde-marca)')}</span>
+      <span class="block text-base sm:text-sm text-slate-300">${q.margen === null ? 'Falta un dato para calcular esta quincena.' : `Facturaste ${usd(q.cobro)} · <span class="${q.margen < 0 ? 'text-amber-300' : ''}">${quedo(q.margen)}</span>`}</span>
+    </summary>
+    <div class="pb-3 space-y-2 text-base sm:text-sm">${q.margen !== null && q.empresas
+      ? `<ul class="space-y-1">${q.empresas.map(renglon).join('')}</ul>` + (q.otrasFechas || []).map(n => `<p class="text-amber-300">Hay una factura de ${esc(n)} con otras fechas que no está en esta cuenta.</p>`).join('')
+      : '<p class="text-amber-300">Falta un dato para saber lo de cada empresa.</p>'}</div></details>`;
+  return `<div class="space-y-4 tabular-nums"><p class="text-2xl font-bold text-white">${frase}</p>${nota ? `<p class="text-base sm:text-sm text-slate-400">${nota}</p>` : ''}
+    <div>${ver.map(una).join('')}</div>`
+    + (ahora ? `<p class="text-base sm:text-sm text-slate-400">Hoy: ${cuantos(ahora.empresas, 'empresa')} y ${cuantos(ahora.pasajeros, 'pasajero')} activos${ahora.nuevos ? ' · ' + cuantos(ahora.nuevos, 'nuevo') + ' esta quincena' : ''}</p>` : '') + '</div>';
 }
 
 async function cargarInicio() {
@@ -8708,7 +8736,7 @@ async function todasLasFilas(consulta) {
 async function graficaCargar() {
   const turno = ++gan.grafica, dia = hoy(), caja = $('gan-grafica-cuerpo');
   caja.innerHTML = '<p class="text-base sm:text-sm text-slate-400">Cargando…</p>';
-  let d;
+  let d, personas;
   try {
     const [facturas, reales, pagos] = await Promise.all([
       db.from('facturas_empresas').select('id, empresa_id, desde, hasta, base_usd, monto_usd'),
@@ -8718,7 +8746,7 @@ async function graficaCargar() {
     if (turno !== gan.grafica) return;
     const lista = quincenasDe(dia, facturas.data), vieja = lista[lista.length - 1], desde = inicioCorte(vieja.desde, vieja.hasta), hasta = lista[0].hasta;
     const ids = (pagos.data || []).filter(p => p.hasta >= desde).map(p => p.id);
-    const [viajes, gastos, empresas, choferes, dias, renglonesPago] = await Promise.all([
+    const [viajes, gastos, empresas, choferes, dias, renglonesPago, activos] = await Promise.all([
       todasLasFilas(() => db.from('viajes').select('fecha, fecha_pago, pago_resuelto, empresa_id, conductor_id, monto_cobro_usd, monto_pago_conductor_usd, es_viaje_extra, empresas(nombre)').eq('estado', 'Completado')
         .or(`and(fecha.gte.${desde},fecha.lte.${hasta}),and(fecha_pago.gte.${desde},fecha_pago.lte.${hasta})`)),
       todasLasFilas(() => db.from('gastos_operativos').select('fecha, monto_usd, empresa_id').gte('fecha', desde).lte('fecha', hasta)),
@@ -8726,7 +8754,10 @@ async function graficaCargar() {
       db.from('conductores').select('id, base_botinfy_usd').eq('activo', true),
       db.rpc('admin_dias_no_trabajados'),
       ids.length ? todasLasFilas(() => db.from('facturas_conductores_renglones').select('factura_id, tipo, monto_usd, empresa_id').in('factura_id', ids)) : { data: [] },
+      // solo para la línea de abajo: si falla, la gráfica sale igual
+      todasLasFilas(() => db.from('pasajeros').select('creado_en').eq('activo', true)).catch(e => ({ error: e })),
     ]);
+    personas = activos;
     d = { facturas, reales, pagos, viajes, gastos, empresas, choferes, dias, renglonesPago };
   } catch (e) { d = { facturas: { error: e } }; }
   if (turno !== gan.grafica) return;
@@ -8734,7 +8765,10 @@ async function graficaCargar() {
     caja.innerHTML = `<p role="alert" class="text-base sm:text-sm text-rose-400">No se pudo cargar la cuenta por quincena.</p><div><button type="button" class="${FZ_GRIS}" onclick="graficaCargar()">Reintentar</button></div>`;
     return;
   }
-  caja.innerHTML = graficaHtml(quincenasGrafica({ hoy: dia, ...d }));
+  const inicio = quincenaCorte(dia).desde, diaCaracas = (t) => new Date(t).toLocaleDateString('en-CA', { timeZone: 'America/Caracas' });
+  const ahora = personas.error ? null : { empresas: d.empresas.data.filter(e => e.activa !== false).length, pasajeros: personas.data.length,
+    nuevos: personas.data.filter(x => x.creado_en && diaCaracas(x.creado_en) >= inicio).length };
+  caja.innerHTML = graficaHtml(quincenasGrafica({ hoy: dia, ...d }), ahora);
 }
 async function ganCargar() {
   const turno = ++gan.turno, decir = (t, clase = 'text-slate-400') => { $('gan-cuerpo').innerHTML = `<p class="text-base sm:text-sm ${clase}">${t}</p>`; };
