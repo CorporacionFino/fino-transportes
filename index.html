@@ -6041,7 +6041,7 @@ async function cargarInicioC() {
       db.rpc('cliente_viajes', { p_desde: [inicioSemana(), hoy().slice(0, 8) + '01', inicioCorte(quincenaC().desde, quincenaC().hasta)].sort()[0], p_hasta: quincenaC().hasta }),
       db.from('solicitudes').select('id', { count: 'exact', head: true }).eq('estado', 'Pendiente'),
       cargarDiasC(),
-      db.from('facturas_empresas').select('desde, hasta').eq('empresa_id', clienteCtx.empresaId).eq('visible_cliente', true).lte('desde', [hoy(), quincenaCorte(hoy()).desde].sort()[1]).gte('hasta', hoy()),
+      db.from('facturas_empresas').select('desde, hasta, monto_usd, pagada').eq('empresa_id', clienteCtx.empresaId).eq('visible_cliente', true).lte('desde', [hoy(), quincenaCorte(hoy()).desde].sort()[1]).gte('hasta', hoy()),
       conViajes ? leerViajesHoyC() : null,
     ]);
     if (conViajes && ctx === clienteCtx && turno === viajesTurno) {
