@@ -2,9 +2,9 @@
    y muestra las notificaciones push aunque la app esté cerrada.
    Siempre intenta la red primero (para que los cambios publicados lleguen al instante);
    solo usa la copia guardada si no hay internet. No guarda nada de Supabase ni de otros sitios. */
-const CACHE = 'fino-v2';
+const CACHE = 'fino-v3';
 const BASICOS = ['./', './index.html', './manifest.webmanifest', './logo.jpg',
-  './app/icono-192.png', './app/icono-512.png'];
+  './app/icono-192.png', './app/icono-512.png', './app/aviso-96.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(BASICOS)).then(() => self.skipWaiting()));
@@ -38,10 +38,14 @@ self.addEventListener('push', (e) => {
   e.waitUntil(self.registration.showNotification(d.titulo || 'Fino Transportes', {
     body: d.cuerpo || '',
     icon: 'app/icono-192.png',
-    badge: 'app/icono-192.png',
+    badge: 'app/aviso-96.png',   // silueta blanca con fondo transparente: Android la pinta en la barra
     tag: d.etiqueta || undefined,
     renotify: !!d.etiqueta,
-    data: { url: d.url || './' },
+    // un aviso de ruta se queda en pantalla hasta que lo toquen, vibra y trae su botón
+    requireInteraction: !!d.fija,
+    vibrate: d.fija ? [300, 150, 300, 150, 300] : undefined,
+    actions: d.ir === 'ruta' ? [{ action: 'abrir', title: 'Abrir mi ruta' }] : undefined,
+    data: { ir: d.ir || '' },
   }));
 });
 
@@ -51,7 +55,10 @@ self.addEventListener('notificationclick', (e) => {
   e.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((ws) => {
       const w = ws.find((x) => x.url.startsWith(self.registration.scope));
-      return w ? w.focus() : self.clients.openWindow('./');
+      const ir = e.notification.data?.ir || '';
+      if (!w) return self.clients.openWindow(ir ? './?ir=' + encodeURIComponent(ir) : './');
+      if (ir) w.postMessage({ ir });   // la app ya está abierta: que muestre esa pantalla
+      return w.focus();
     })
   );
 });

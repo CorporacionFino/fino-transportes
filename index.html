@@ -1019,8 +1019,8 @@
         <div id="ahora-toca" aria-live="polite"></div>
         <div id="sec-chofer-ruta" class="sec-chofer space-y-6">
         <div id="chofer-instalar" hidden></div>
-        <div data-como="chofer"></div>
         <div id="ruta-avisos" hidden></div>
+        <div data-como="chofer"></div>
         <div id="bloque-mi-ruta" class="space-y-4"></div>
         <details id="bloque-siguiente" class="hidden bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
           <summary id="sig-resumen" class="px-4 py-3 cursor-pointer flex flex-wrap items-center justify-between gap-2 font-semibold text-white"></summary>
@@ -1086,19 +1086,19 @@
         <div id="c-inicio" class="space-y-6">
           <div id="c-accesos" class="accesos" role="group" aria-label="Accesos"></div>
           <p id="c-accesos-msg" role="status" class="text-sm"></p>
-          <div data-como="c-inicio"></div>
+          <div id="como-c-inicio" data-como="c-inicio"></div>
           <div id="c-push" hidden></div>
           <div class="tira" id="c-kpis"></div>
           <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
             <div class="px-4 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
-              <h3 class="font-semibold text-white">Rutas de hoy</h3>
+              <h3 id="c-hoy-titulo" class="font-semibold text-white">Rutas de hoy</h3>
               <span id="c-hoy-fecha" class="text-xs text-slate-400"></span>
             </div>
             <ul id="c-rutas-hoy" class="divide-y divide-slate-800 text-sm"></ul>
           </div>
           <div id="c-vivo" class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
             <div class="px-4 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
-              <div><h3 class="font-semibold text-white">Tus rutas en vivo</h3>
+              <div><h3 id="c-vivo-titulo" class="font-semibold text-white">Tus rutas en vivo</h3>
                 <p id="c-vivo-ayuda" class="text-xs text-slate-400">Elige una ruta para verla sola en el mapa, o "Todas las rutas".</p></div>
               <div class="flex flex-wrap items-center gap-3"><span id="c-vivo-estado" class="text-xs text-slate-400" role="status"></span>
                 <button type="button" onclick="encuadrarMapaC()" class="text-xs bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-lg transition">Centrar mapa</button></div>
@@ -1570,6 +1570,7 @@ async function iniciar() {
       await panelChofer();
       estado('Chofer · conectado', OK);
     }
+    if (irPendiente) irAMiRuta();
   } catch (e) {
     console.error(e);
     estado('Error de conexión', BAD);
@@ -1811,6 +1812,7 @@ const accesoHtml = (icono, texto, accion) => `<button type="button" onclick="${a
 const COMO_USAR = {
   chofer: ['Mira «Ahora te toca»: es tu próximo viaje.', 'Antes de la ruta te llega un aviso. Si todavía vas de camino, toca «Iniciar» y luego «Ya salí y voy en camino».', 'En el punto de inicio, toca «Iniciar».', 'Al llegar, toca «Finalizar».', 'Si quieres cambiar el orden de hoy, toca «Elegir a quién llevo primero» (en la mañana dice «busco»).'],
   'c-inicio': ['Toca el botón grande de lo que quieres hacer.', 'Abajo ves tus rutas de hoy.', 'Si tienes una duda, toca «Ayuda».'],
+  'c-inicio-viajes': ['Toca el botón grande de lo que quieres hacer.', 'Abajo ves tus viajes de hoy.', 'Si tienes una duda, toca «Ayuda».'],
   'c-extra': ['Escribe la fecha, de dónde salen y a dónde van.', 'Toca «Enviar solicitud».', 'Aquí mismo verás la respuesta.'],
   'c-avisos': ['Elige qué quieres avisar.', 'Marca a las personas o escribe qué pasó.', 'Toca «Enviar aviso».'],
   'c-avisos-sin': ['Escribe qué pasó.', 'Toca «Enviar aviso».', 'Aquí mismo verás la respuesta.'],
@@ -4962,6 +4964,16 @@ const claseEstadoSol = (e) => e === 'Pendiente' ? WARN : e === 'Rechazada' ? BAD
 const insigniaSol = (e) => `<span class="text-xs px-2 py-0.5 rounded-full border ${claseEstadoSol(e)}">${esc(e)}</span>`;
 function mensajeForm(id, texto, bien) { const e = $(id); e.textContent = texto; e.className = 'text-sm ' + (bien ? 'text-emerald-300' : 'text-rose-300'); }
 
+// Sin rutas fijas (opción «viajes_en_vivo») se habla de viajes y no de rutas
+function pintarTitulosC() {
+  const v = tieneOpcionC('viajes_en_vivo');
+  $('c-hoy-titulo').textContent = v ? 'Viajes de hoy' : 'Rutas de hoy';
+  $('c-vivo-titulo').textContent = v ? 'Tus viajes en vivo' : 'Tus rutas en vivo';
+  $('c-vivo-ayuda').textContent = tieneOpcionC('turnos') ? 'Elige el turno; toca ' + (v ? 'un viaje para verlo solo' : 'una ruta para verla sola') + ' en el mapa.'
+    : 'Elige ' + (v ? 'un viaje para verlo solo' : 'una ruta para verla sola') + ' en el mapa, o "' + (v ? 'Todos los viajes' : 'Todas las rutas') + '".';
+  $('como-c-inicio').innerHTML = comoUsarHtml(v ? 'c-inicio-viajes' : 'c-inicio');
+}
+
 function salirCliente() {
   planLimpiar();
   clearInterval(relojC); relojC = null;
@@ -4970,6 +4982,8 @@ function salirCliente() {
   sedeC?.remove(); sedeC = null;
   trazosC = {}; marcasC = {}; primeraC = true; clienteCtx = null; estadoC = {}; estadoCt = 0; rutaSelC = null; filasVivoC = []; turnoElegidoC = null; turnoAutoC = null;
   opcionesC = []; $('vista-cliente').classList.remove('menu-lateral');
+  viajesC = []; viajesFirma = ''; viajesFalla = false; viajesTurno++; rutasC = rutasC.filter(r => !r.esViaje);
+  pintarTitulosC();
   $('c-accesos-msg').textContent = '';
   $('cc-tabs').hidden = true; limpiarDiasC();
   cfLimpiar();
@@ -5038,7 +5052,7 @@ async function panelCliente(p, opciones = []) {
   const lateral = tieneOpcionC('menu_lateral');
   $('vista-cliente').classList.toggle('menu-lateral', lateral);
   $('cc-tabs').hidden = !tieneOpcionC('dias_no_trabajados');
-  $('c-vivo-ayuda').textContent = tieneOpcionC('turnos') ? 'Elige el turno; toca una ruta para verla sola en el mapa.' : 'Elige una ruta para verla sola en el mapa, o "Todas las rutas".';
+  pintarTitulosC();
   clienteCtx = { empresaId: p.empresa_id, nombre: p.nombre_completo };
   const pantallas = TABS_CLIENTE.filter(([k]) => k !== 'c-plan' || tieneOpcionC('plan_semanal'));
   $('c-accesos').innerHTML = accesosHtmlC(pantallas.map(x => x[0]));
@@ -5118,7 +5132,39 @@ async function cargarHistorialExtrasC() {
 async function cargarBaseC() {
   const [rutas, emp] = await Promise.all([db.rpc('cliente_rutas'), db.rpc('cliente_empresa')]);
   if (rutas.error || emp.error) throw new Error((rutas.error || emp.error).message);
-  rutasC = rutas.data || []; empresaC = (emp.data || [])[0] || null;
+  rutasC = (rutas.data || []).concat(viajesC); empresaC = (emp.data || [])[0] || null;
+}
+
+/* ---------- Viajes de hoy de las empresas sin rutas fijas: entran en rutasC marcados con esViaje ---------- */
+let viajesC = [], viajesFirma = '', viajesFalla = false, viajesTurno = 0;
+// null = no se pudieron leer
+async function leerViajesHoyC() {
+  try { const { data, error } = await db.rpc('cliente_viajes_hoy'); return error ? null : data || []; } catch (e) { return null; }
+}
+const sumarEstadoViajesC = () => viajesC.forEach(v => { estadoC[v.id] = { estado: v.estado, iniciada_en: v.iniciada_en, finalizada_en: v.finalizada_en }; });
+// Devuelve si cambió algo que se dibuja (viajes, paradas, chofer u orden)
+function ponerViajesC(data) {
+  const firma = JSON.stringify(data.map(v => [v.id, v.nombre, v.hora_inicio, v.destino, v.sede_en, v.chofer, v.placa, (v.paradas || []).map(p => [p.orden, p.nombre, p.lat, p.lng, p.ausente])]));
+  const cambio = firma !== viajesFirma;
+  viajesFirma = firma; viajesFalla = false;
+  viajesC.forEach(v => { delete estadoC[v.id]; });
+  viajesC = data.map(v => ({ ...v, esViaje: true, turno: null, nombre: v.nombre + ' ' + hora(v.hora_inicio) }));
+  sumarEstadoViajesC();
+  rutasC = rutasC.filter(r => !r.esViaje).concat(viajesC);
+  return cambio;
+}
+async function refrescarViajesC() {
+  if (!tieneOpcionC('viajes_en_vivo')) return;
+  const ctx = clienteCtx, turno = ++viajesTurno;
+  const data = await leerViajesHoyC();
+  if (!data || ctx !== clienteCtx || turno !== viajesTurno) return;   // sin red se queda lo último
+  if (ponerViajesC(data)) { pintarRutasMapaC(); pintarVivoC(); }
+  pintarRutasHoyC();
+}
+function verViajeC(id) {
+  if (marcasC[id]) return centrarCarroC(id);
+  elegirRutaC(id);
+  $('mapa-cliente').scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
 const sumaCobroC = (filas) => filas.filter(x => x.estado !== 'Cancelado').reduce((s, x) => s + Number(x.monto_cobro_usd || 0), 0);
@@ -5323,6 +5369,7 @@ function insigniaEstadoRutaC(r) {
     programada: [NEUTRO, 'Aún no sale'],
     por_iniciar: [WARN, 'Aún sin salida registrada'],
     no_iniciada: [WARN, 'Sin salida registrada hoy'],
+    esperando_chofer: [WARN, 'Buscando chofer'],
     en_curso: [OK, 'En curso desde las ' + horaLocal(e.iniciada_en)],
     finalizada: [OK, 'Finalizada · ' + horaLocal(e.iniciada_en) + ' a ' + horaLocal(e.finalizada_en)],
     no_opera_hoy: [NEUTRO, 'No sale hoy'],
@@ -5330,29 +5377,42 @@ function insigniaEstadoRutaC(r) {
   return op ? `<span class="text-xs px-2 py-0.5 rounded-full border ${op[0]}">${esc(op[1])}</span>` : '';
 }
 
+function filaViajeC(r) {
+  const estado = estadoC[r.id]?.estado, n = r.num_pasajeros;
+  const quien = [r.chofer || (estado === 'esperando_chofer' ? '' : 'Buscando chofer'), r.placa,
+    (r.paradas || []).length || n == null ? textoPasajerosC(r) : n + ' pasajero' + (n === 1 ? '' : 's')].filter(Boolean).join(' · ');
+  return `<li class="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+      <div><p class="text-slate-100">${esc(r.nombre)}</p><p class="text-xs text-slate-400">${esc(quien)}</p></div>
+      <div class="flex flex-wrap items-center gap-3">${insigniaEstadoRutaC(r)}${estado === 'en_curso' ? `<button type="button" onclick="verViajeC('${esc(r.id)}')" class="min-h-[44px] sm:min-h-0 text-sm sm:text-xs text-blue-400 hover:text-blue-300">Ver en el mapa</button>` : ''}</div></li>`;
+}
 function pintarRutasHoyC() {
+  const conViajes = tieneOpcionC('viajes_en_vivo');
   $('c-hoy-fecha').textContent = fechaC(hoy());
   const orden = [...rutasC].sort((a, b) => String(a.hora_inicio).localeCompare(String(b.hora_inicio)));
   const grupos = tieneOpcionC('turnos') ? porTurno(orden) : [['', orden]];
   $('c-rutas-hoy').innerHTML = orden.length ? grupos.map(([turno, del]) => (turno ? `<li class="px-4 py-1.5 bg-slate-950/40"><h4 class="text-xs font-semibold uppercase tracking-wide text-slate-400">${turno}</h4></li>` : '')
-    + del.map(r => `<li class="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+    + del.map(r => r.esViaje ? filaViajeC(r) : `<li class="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
       <div><p class="text-slate-100">${esc(nombreTurno(r))} <span class="text-xs text-slate-400">sale a las ${esc(hora(r.hora_inicio))}</span></p>
         <p class="text-xs text-slate-400">${r.chofer ? esc(r.chofer) : 'Sin chofer asignado'}${r.placa ? ' · ' + esc(r.placa) : ''} · ${esc(textoPasajerosC(r))}</p></div>
       ${insigniaEstadoRutaC(r)}</li>`).join('')).join('')
-    : '<li class="px-4 py-6 text-center text-slate-400">Tu empresa todavía no tiene rutas fijas.</li>';
+    : conViajes ? '' : '<li class="px-4 py-6 text-center text-slate-400">Tu empresa todavía no tiene rutas fijas.</li>';
+  if (!conViajes) return;
+  if (viajesFalla) $('c-rutas-hoy').innerHTML += '<li class="px-4 py-4 text-center text-amber-300">No se pudieron cargar tus viajes de hoy.</li>';
+  else if (!orden.length) $('c-rutas-hoy').innerHTML = '<li class="px-4 py-6 text-center text-slate-400 space-y-3"><p>Hoy no tienes viajes pedidos.</p><button type="button" onclick="pedirViajeC()" class="min-h-[44px] text-sm bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg">Pedir un viaje</button></li>';
 }
 
 async function cargarEstadoRutasC() {
   const { data, error } = await db.rpc('cliente_estado_rutas');
   if (error) return;   // si falla, queda lo último que se vio
   estadoC = {}; (data || []).forEach(x => { estadoC[x.ruta_id] = x; });
+  sumarEstadoViajesC();
   estadoCt = Date.now();
   pintarRutasHoyC();
 }
 
 function pintarKpisC(nVivo) {
   $('c-kpis').innerHTML =
-    tarjeta('Carros en vivo', String(nVivo), 'rutas y servicios extra en curso', nVivo ? 'text-emerald-300' : 'text-white') +
+    tarjeta('Carros en vivo', String(nVivo), tieneOpcionC('viajes_en_vivo') ? 'viajes en curso' : 'rutas y servicios extra en curso', nVivo ? 'text-emerald-300' : 'text-white') +
     tarjeta('Viajes extra esta semana', kpiC.viajes ?? '-', 'sin contar las rutas diarias', 'text-white', 'c-viajes') +
     tarjetasQuincenaC(kpiC.pago, 'c-cobros', kpiC.conFactura) +
     tarjeta('Solicitudes pendientes', kpiC.pend ?? '-', 'esperan respuesta de Fino', (kpiC.pend ? 'text-amber-300' : 'text-white'), 'c-extra');
@@ -5362,13 +5422,18 @@ async function cargarInicioC() {
   try {
     if (!mapaC) mapaC = crearMapa('mapa-cliente');
     setTimeout(() => mapaC.mapa.invalidateSize(), 80);
-    const [, vj, pend, dias, fac] = await Promise.all([
+    const conViajes = tieneOpcionC('viajes_en_vivo'), ctx = clienteCtx, turno = ++viajesTurno;
+    const [, vj, pend, dias, fac, hoyV] = await Promise.all([
       cargarBaseC(),
       db.rpc('cliente_viajes', { p_desde: [inicioSemana(), hoy().slice(0, 8) + '01', quincenaC().desde].sort()[0], p_hasta: quincenaC().hasta }),
       db.from('solicitudes').select('id', { count: 'exact', head: true }).eq('estado', 'Pendiente'),
       cargarDiasC(),
       db.from('facturas_empresas').select('desde, hasta').eq('empresa_id', clienteCtx.empresaId).eq('visible_cliente', true).lte('desde', hoy()).gte('hasta', hoy()),
+      conViajes ? leerViajesHoyC() : null,
     ]);
+    if (conViajes && ctx === clienteCtx && turno === viajesTurno) {
+      if (hoyV) ponerViajesC(hoyV); else if (!viajesFirma) viajesFalla = true;
+    }
     const viajes = (vj.data || []).filter(x => x.estado !== 'Cancelado');
     const semana = viajes.filter(x => esExtraC(x) && x.fecha >= inicioSemana() && x.fecha <= hoy());
     kpiC = { viajes: vj.error ? null : semana.length, pago: vj.error ? null : pagoQuincenaC(viajes, dias), pend: pend.count ?? 0, conFactura: facturaCubreHoy(fac.data, hoy()) };
@@ -5387,12 +5452,15 @@ async function cargarInicioC() {
 function pintarRutasMapaC() {
   sedeC?.remove();
   const sede = sedeDe(empresaC);
-  sedeC = sede && marcaSede(sede, tieneOpcionC('plan_semanal')).addTo(mapaC.mapa);
+  sedeC = sede && marcaSede(sede, tieneOpcionC('plan_semanal') || tieneOpcionC('viajes_en_vivo')).addTo(mapaC.mapa);
   Object.values(trazosC).forEach(c => mapaC.mapa.removeLayer(c)); trazosC = {};
   rutasC.forEach((r, i) => {
     const color = COLORES_RUTA[i % COLORES_RUTA.length];
     const pts = (r.paradas || []).filter(p => !p.ausente && p.lat != null && p.lng != null).map(p => ({ nombre: p.nombre, lat: p.lat, lng: p.lng }));
-    if (saleDeHesperia(r.turno)) pts.unshift(HESPERIA_SALIDA);
+    if (r.esViaje) {   // un viaje sale de la empresa o termina en ella, nunca en Hesperia por defecto
+      if (sede && r.sede_en === 'inicio') pts.unshift(sede);
+      if (sede && r.sede_en === 'fin') pts.push(sede);
+    } else if (saleDeHesperia(r.turno)) pts.unshift(HESPERIA_SALIDA);
     else if (esHesperia(r.destino)) pts.push({ lat: HESPERIA.lat, lng: HESPERIA.lng, nombre: HESPERIA.nombre });
     if (pts.length < 2) return;
     const capa = L.layerGroup().addTo(mapaC.mapa);
@@ -5417,7 +5485,7 @@ function pintarTurnosC() {
     + (del.length > 1 ? `<div class="w-full flex flex-wrap gap-2" role="group" aria-label="Rutas de ${turno.toLowerCase()}">${del.map(r =>
       chipRutaHtml(`elegirRutaC(${rutaSelC === r.id ? 'null' : "'" + esc(r.id) + "'"})`, rutaSelC === r.id,
         nombreTurno(r) + (r.chofer ? ' · ' + r.chofer : esDiaria(r.turno) ? ' · sin chofer' : ''), colorRutaC(r.id))).join('')}</div>` : '')
-    + avisoTurnoHtml(turno, del, r => !(r.paradas || []).length, 'Todavía no hay lista para hoy.');
+    + avisoTurnoHtml(turno, del, r => !r.esViaje && !(r.paradas || []).length, 'Todavía no hay lista para hoy.');
 }
 function elegirTurnoC(turno) {
   turnoElegidoC = turno;
@@ -5432,8 +5500,8 @@ function pintarBotonesRutaC() {
       ${color ? `<span style="background:${color}" class="inline-block w-4 h-1.5 rounded"></span>` : ''}${esc(texto)}</button>`;
   };
   $('c-leyenda').innerHTML = rutasC.length
-    ? btn(null, 'Todas las rutas') + rutasC.map(r => btn(r.id, nombreTurno(r) + (r.chofer ? ' · ' + r.chofer : esDiaria(r.turno) ? ' · sin chofer' : ''), colorRutaC(r.id))).join('')
-    : '<span class="text-sm text-slate-400">Tu empresa todavía no tiene rutas fijas.</span>';
+    ? btn(null, tieneOpcionC('viajes_en_vivo') ? 'Todos los viajes' : 'Todas las rutas') + rutasC.map(r => btn(r.id, nombreTurno(r) + (r.chofer ? ' · ' + r.chofer : esDiaria(r.turno) ? ' · sin chofer' : ''), colorRutaC(r.id))).join('')
+    : '<span class="text-sm text-slate-400">' + (!tieneOpcionC('viajes_en_vivo') ? 'Tu empresa todavía no tiene rutas fijas.' : viajesFalla ? 'No se pudieron cargar tus viajes de hoy.' : 'Hoy no tienes viajes pedidos.') + '</span>';
 }
 
 function elegirRutaC(id) {
@@ -5460,9 +5528,9 @@ function encuadrarMapaC() {
   const pts = [];
   rutasC.filter(r => rutaVisibleC(r.id)).forEach(r => {
     (r.paradas || []).forEach(p => { if (p.lat != null && p.lng != null && !(rutaSelC && p.ausente)) pts.push({ lat: p.lat, lng: p.lng }); });
-    if (rutaSelC && (saleDeHesperia(r.turno) || esHesperia(r.destino))) pts.push({ lat: HESPERIA.lat, lng: HESPERIA.lng });
+    if (rutaSelC && !r.esViaje && (saleDeHesperia(r.turno) || esHesperia(r.destino))) pts.push({ lat: HESPERIA.lat, lng: HESPERIA.lng });
   });
-  const sede = !rutaSelC && sedeDe(empresaC);
+  const sede = (!rutaSelC || rutasC.some(r => r.id === rutaSelC && r.esViaje)) && sedeDe(empresaC);
   if (sede) pts.push(sede);
   // con turnos: los carros de las rutas que se ven; si no tienen puntos, los que haya
   const carros = !tieneOpcionC('turnos') ? filasVivoC.filter(u => !rutaSelC || u.ruta_id === rutaSelC)
@@ -5485,7 +5553,7 @@ function verServicioEnMapaC(id) { verCarroC = id; rutaSelC = null; mostrarC('c-i
 async function cargarVivoC() {
   const { data, error } = await db.rpc('cliente_en_vivo');
   if (error) { $('c-vivo-estado').textContent = 'No se pudo leer la ubicación.'; return; }
-  if (Date.now() - estadoCt > 30000) cargarEstadoRutasC();   // el estado de las rutas se refresca cada 30 s
+  if (Date.now() - estadoCt > 30000) { cargarEstadoRutasC(); refrescarViajesC(); }   // el estado de las rutas se refresca cada 30 s
   filasVivoC = data || [];
   pintarVivoC();
   if (verCarroC) { const id = verCarroC; verCarroC = null; primeraC = false; centrarCarroC(id); }
@@ -5494,7 +5562,7 @@ async function cargarVivoC() {
 
 // cliente_en_vivo no trae el turno: se toma de la ruta (las de tarde y noche llegan solo como «Ruta»)
 const nombreEnVivoC = (u) => {
-  const r = u.tipo !== 'servicio_extra' && rutasC.find(x => x.id === u.ruta_id);
+  const r = rutasC.find(x => x.id === u.ruta_id && (x.esViaje || u.tipo !== 'servicio_extra'));
   return r ? nombreTurno(r) : u.ruta;
 };
 function pintarVivoC() {
@@ -5504,18 +5572,18 @@ function pintarVivoC() {
   filas.filter(u => tieneOpcionC('turnos') || !rutaSelC || u.ruta_id === rutaSelC).forEach(u => {
     vistos.add(u.ruta_id);
     const i = Math.max(0, rutasC.findIndex(r => r.id === u.ruta_id));
-    const color = u.tipo === 'servicio_extra' ? '#f59e0b' : COLORES_RUTA[i % COLORES_RUTA.length];   // servicio extra en ámbar
+    const color = u.tipo === 'servicio_extra' && !viajesC.some(v => v.id === u.ruta_id) ? '#f59e0b' : COLORES_RUTA[i % COLORES_RUTA.length];   // servicio extra en ámbar; un viaje, su color
     marcasC[u.ruta_id] = actualizarCarro(mapaC.mapa, marcasC[u.ruta_id], [u.lat, u.lng], true, u.rumbo,
       esc(u.chofer) + ' · ' + esc(nombreEnVivoC(u)) + ' · ' + hace(u.actualizado_en), color);
   });
   Object.keys(marcasC).forEach(id => { if (!vistos.has(id)) { mapaC.mapa.removeLayer(marcasC[id]); delete marcasC[id]; } });
   $('c-lista-vivo').innerHTML = filas.length
-    ? filas.map(u => `<li class="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+    ? filas.map(u => { const viaje = viajesC.some(v => v.id === u.ruta_id), extra = u.tipo === 'servicio_extra' && !viaje; return `<li class="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
         <div><p class="text-slate-100">${esc(nombreEnVivoC(u))} <span class="text-xs text-slate-400">${esc(u.chofer)} · ${esc(u.placa || '')}</span></p>
-          <p class="text-xs ${u.tipo === 'servicio_extra' ? 'text-amber-300' : 'text-emerald-300'}">${u.tipo === 'servicio_extra' ? 'En servicio extra' : 'En ruta'} · ${esc(hace(u.actualizado_en))}${u.velocidad_kmh != null ? ' · ' + Math.round(u.velocidad_kmh) + ' km/h' : ''}</p></div>
+          <p class="text-xs ${extra ? 'text-amber-300' : 'text-emerald-300'}">${extra ? 'En servicio extra' : viaje ? 'En viaje' : 'En ruta'} · ${esc(hace(u.actualizado_en))}${u.velocidad_kmh != null ? ' · ' + Math.round(u.velocidad_kmh) + ' km/h' : ''}</p></div>
         <div class="flex gap-3"><button type="button" onclick="centrarCarroC('${esc(u.ruta_id)}')" class="text-xs text-blue-400 hover:text-blue-300">Ver en el mapa</button>
-        <a href="https://www.google.com/maps/search/?api=1&query=${Number(u.lat)},${Number(u.lng)}" target="_blank" rel="noopener" class="btn-fila text-xs text-blue-400 hover:text-blue-300">Abrir en Google Maps</a></div></li>`).join('')
-    : '<li class="px-4 py-6 text-center text-slate-400">Ningún carro de tu empresa está en ruta ni en un servicio extra ahora mismo. Aparecen aquí cuando el chofer inicia la ruta o el servicio.</li>';
+        <a href="https://www.google.com/maps/search/?api=1&query=${Number(u.lat)},${Number(u.lng)}" target="_blank" rel="noopener" class="btn-fila text-xs text-blue-400 hover:text-blue-300">Abrir en Google Maps</a></div></li>`; }).join('')
+    : '<li class="px-4 py-6 text-center text-slate-400">' + (tieneOpcionC('viajes_en_vivo') ? 'Ningún carro va en camino ahora mismo. Aparece aquí cuando el chofer inicia el viaje.' : 'Ningún carro de tu empresa está en ruta ni en un servicio extra ahora mismo. Aparecen aquí cuando el chofer inicia la ruta o el servicio.') + '</li>';
   $('c-vivo-estado').textContent = filas.length ? `${filas.length} en vivo · se actualiza solo` : 'Sin carros en vivo';
   pintarKpisC(filas.length);
 }
@@ -5540,8 +5608,9 @@ async function cargarViajesC() {
   try {
     if (!empresaC) await cargarBaseC();
     if (!estadoCt || Date.now() - estadoCt > 30000) await cargarEstadoRutasC();
-    const grupos = tieneOpcionC('turnos') ? porTurno(rutasC) : [['', rutasC]];
-    $('c-rutas').innerHTML = rutasC.length ? grupos.map(([turno, del]) => (turno ? `<h4 class="md:col-span-2 text-xs font-semibold uppercase tracking-wide text-slate-400">${turno}</h4>` : '')
+    const fijas = rutasC.filter(r => !r.esViaje);
+    const grupos = tieneOpcionC('turnos') ? porTurno(fijas) : [['', fijas]];
+    $('c-rutas').innerHTML = fijas.length ? grupos.map(([turno, del]) => (turno ? `<h4 class="md:col-span-2 text-xs font-semibold uppercase tracking-wide text-slate-400">${turno}</h4>` : '')
       + del.map(r => `<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-1">
         <p class="text-lg font-semibold text-white"><span style="background:${colorRutaC(r.id)}" class="inline-block w-3 h-3 rounded-full mr-2"></span>${esc(nombreTurno(r))} <span class="text-xs text-slate-400">${esc(r.dias || '')}</span></p>
         <p class="text-sm text-slate-300">Chofer: ${r.chofer ? esc(r.chofer) : '<span class="text-amber-300">Sin asignar</span>'}${r.placa ? ' · ' + esc(r.placa) : ''}${r.vehiculo ? ' (' + esc(r.vehiculo) + ')' : ''}</p>
@@ -6829,9 +6898,37 @@ async function fzVerArchivo(rutaArchivo, decir, deposito = FZ_DEPOSITO) {
 }
 const fzEnlaceHtml = (url) => url ? `<p><a href="${esc(url)}" target="_blank" rel="noopener" class="inline-flex items-center min-h-[44px] text-base sm:text-sm text-blue-400 underline">Abrir archivo</a></p>` : '';
 
+/* ---------- Archivo de lo ya pagado (facturas de empresas y pagos a choferes) ---------- */
+const archNada = () => ({ abierto: false, filtro: '', mas: false });
+const periodoClave = (f) => f.hasta + '|' + f.desde;   // ordena del más reciente al más antiguo
+// o: id y nombre del <details>, estado, quién (para el filtro), fila, total del grupo y cómo repintar
+function archivoHtml(o, pagadas) {
+  const est = o.est;
+  if (!pagadas.length) return '';
+  const quienes = [...new Map(pagadas.map(x => [o.quien(x), o.nombre(x)]))].sort((a, b) => String(a[1]).localeCompare(String(b[1])));
+  if (quienes.length < 2 || !quienes.some(q => q[0] === est.filtro)) est.filtro = '';
+  const grupos = new Map();
+  pagadas.filter(x => !est.filtro || o.quien(x) === est.filtro).sort((a, b) => periodoClave(b).localeCompare(periodoClave(a)))
+    .forEach(x => { const k = periodoClave(x); if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(x); });
+  const todos = [...grupos.values()], ver = est.mas ? todos : todos.slice(0, 6);
+  return `<details id="${o.id}" ${est.abierto ? 'open' : ''} ontoggle="${o.estado}.abierto = this.open" class="border-t border-slate-800">
+    <summary class="cursor-pointer min-h-[44px] py-3 text-base sm:text-sm font-semibold text-slate-200">${o.titulo} (${pagadas.length})</summary>
+    <div class="space-y-4">${quienes.length < 2 ? '' : `<label class="block text-base sm:text-sm text-slate-300">${o.rotulo}<select onchange="${o.estado}.filtro = this.value; ${o.pintar}" class="${FZ_CAMPO}"><option value="">${o.todos}</option>${quienes.map(([id, n]) => `<option value="${esc(id)}" ${id === est.filtro ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`}
+    ${ver.map(g => `<section><div class="flex flex-wrap justify-between gap-x-3 border-b border-slate-800 pb-1 text-base sm:text-sm"><h4 class="font-semibold text-white">Del ${esc(fechaC(g[0].desde))} al ${esc(fechaC(g[0].hasta))}</h4><p class="font-semibold text-emerald-300">${o.total(g)}</p></div>
+      <div class="divide-y divide-slate-800">${g.map(o.fila).join('')}</div></section>`).join('')}
+    ${todos.length > ver.length ? `<button type="button" onclick="${o.estado}.mas = true; ${o.pintar}" class="${FZ_GRIS}">Ver más antiguos</button>` : ''}</div></details>`;
+}
+const avisoArchivoHtml = (id, a, ver) => !a ? '' : `<div id="${id}" role="status" class="flex flex-wrap items-center gap-3 text-base sm:text-sm text-emerald-300"><span>${esc(a.texto)}</span>${a.ver ? `<button type="button" onclick="${ver}" class="min-h-[44px] underline text-blue-400">Ir a las pagadas</button>` : ''}</div>`;
+// Abre el archivo y deja a la vista lo recién pagado, aunque sea de un período antiguo o hubiera un filtro
+function abrirArchivo(est, pagadas, id) {
+  const f = pagadas.find(x => x.id === id);
+  est.abierto = true; est.filtro = '';
+  if (f && [...new Set(pagadas.map(periodoClave))].sort().reverse().indexOf(periodoClave(f)) >= 6) est.mas = true;
+}
+
 /* ---------- Facturas de empresas: administrador ---------- */
 const fzFormVacio = () => ({ fecha: '', categoria: '', otra: false, texto: '', descripcion: '', monto: '' });
-const FZ_NADA = () => ({ lista: null, reales: [], empresas: [], falla: '', abierta: null, renglones: null, fallaDetalle: '', categorias: [], form: fzFormVacio(), editando: null, nueva: null, datos: null, msgDatos: '', enlace: '', msg: '', msgForm: '', msgAccion: '', enfocar: '' });
+const FZ_NADA = () => ({ lista: null, reales: [], empresas: [], falla: '', abierta: null, renglones: null, fallaDetalle: '', categorias: [], form: fzFormVacio(), editando: null, nueva: null, datos: null, msgDatos: '', enlace: '', msg: '', msgForm: '', msgAccion: '', enfocar: '', aviso: null, arch: archNada() });
 const fz = { turno: 0, turnoDetalle: 0, ocupado: false, ...FZ_NADA() };
 const fzActual = () => fz.lista?.find(f => f.id === fz.abierta) || null;
 const fzEmpresa = (id) => fz.empresas.find(e => e.id === id);
@@ -6890,7 +6987,7 @@ function fzFechaPropuesta(f, ultima = '') {
 async function fzAbrir(id) {
   if (fz.ocupado) return;
   if (fz.abierta !== id) { fz.renglones = null; fz.form = fzFormVacio(); fz.editando = null; fz.datos = null; }
-  fz.abierta = id; fz.nueva = null; fz.msg = ''; fz.msgForm = ''; fz.msgDatos = ''; fz.msgAccion = ''; fz.enlace = ''; fz.fallaDetalle = '';
+  fz.abierta = id; fz.nueva = null; fz.aviso = null; fz.msg = ''; fz.msgForm = ''; fz.msgDatos = ''; fz.msgAccion = ''; fz.enlace = ''; fz.fallaDetalle = '';
   fzPintar();
   await fzDetalle();
 }
@@ -6903,7 +7000,7 @@ function fzVolver() {
 // Una sola operación a la vez: botones apagados mientras tanto
 async function fzHacer(tarea, donde = 'msg') {
   if (fz.ocupado) return;
-  fz.ocupado = true; fz.msg = ''; fz.msgForm = ''; fz.msgDatos = ''; fz.msgAccion = ''; fz.enlace = ''; fzPintar();
+  fz.ocupado = true; fz.aviso = null; fz.msg = ''; fz.msgForm = ''; fz.msgDatos = ''; fz.msgAccion = ''; fz.enlace = ''; fzPintar();
   try { await tarea(); }
   catch (e) { fz[donde] = 'No se pudo: ' + (textoFallo(e) || 'revisa tu conexión.'); }
   finally {
@@ -7067,7 +7164,19 @@ async function fzCambiar(f, cambios) {
     if (error) throw error;
     vsCargar();
     await fzRefrescar(f.id);
+    const ahora = fz.lista?.find(x => x.id === f.id);
+    if ('pagada' in cambios && ahora && !!ahora.pagada === cambios.pagada) fz.aviso = cambios.pagada
+      ? { texto: 'Pagada y archivada.', ver: true, id: f.id } : { texto: 'La factura volvió a «por cobrar».', id: f.id };
   }, 'msgAccion');
+  if (fz.aviso) $('fz-aviso')?.scrollIntoView({ block: 'nearest' });
+}
+function fzVerArchivadas() {
+  if (fz.ocupado) return;
+  const id = fz.aviso?.id;
+  if (fz.abierta) fzVolver();
+  abrirArchivo(fz.arch, fz.lista.filter(x => x.pagada), id);
+  fzPintar();
+  ($('fz-f-' + id) || $('fz-pagadas'))?.scrollIntoView({ block: 'center' });
 }
 async function fzMostrar(si) {
   const f = fzActual();
@@ -7178,7 +7287,7 @@ function fzAbiertaHtml(f) {
   const acciones = f.pagada ? null : (r) => `<div class="flex flex-wrap justify-end gap-3">${fzBoton(FZ_GRIS, `fzEditar('${esc(r.id)}')`, 'Editar')}${fzBoton(FZ_ROJO, `fzBorrarRenglon('${esc(r.id)}')`, 'Borrar')}</div>`;
   return cabeza + fzDatosHtml(f)
     + fzCuerpoHtml(f, rs, acciones, f.pagada ? '<p class="text-base sm:text-sm text-slate-300">Está pagada y no se puede cambiar. Para cambiarla o mostrarla, toca «Deshacer pago».</p>' : fzFormHtml(f))
-    + `<p id="fz-msg-accion" role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(fz.msgAccion)}</p>${fzEnlaceHtml(fz.enlace)}
+    + `<p id="fz-msg-accion" role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(fz.msgAccion)}</p>${fzEnlaceHtml(fz.enlace)}${avisoArchivoHtml('fz-aviso', fz.aviso, 'fzVerArchivadas()')}
     <div class="flex flex-wrap gap-3 border-t border-slate-800 pt-3">
       ${f.pagada ? '' : fzBoton(FZ_GRIS, `fzMostrar(${!f.visible_cliente})`, f.visible_cliente ? 'Ocultar a la empresa' : 'Mostrar a la empresa')}
       ${f.pagada ? fzBoton(FZ_GRIS, 'fzPagar(false)', 'Deshacer pago') : fzBoton(FZ_VERDE, 'fzPagar(true)', 'Marcar pagada')}
@@ -7202,15 +7311,20 @@ function fzNuevaHtml() {
     <div class="flex flex-wrap gap-2"><button type="submit" class="${FZ_AZUL}" ${fz.ocupado ? 'disabled' : ''}>${fz.ocupado ? 'Creando…' : 'Crear factura'}</button>${fzBoton(FZ_GRIS, 'fzCancelarNueva()', 'Cancelar')}</div>
   </form>`;
 }
+const fzFilaHtml = (f) => `<div id="fz-f-${esc(f.id)}" class="py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="min-w-0"><p class="text-slate-100 break-words">${esc(fzNombre(f.empresa_id))}</p><p class="text-base sm:text-sm text-slate-400">${esc(fzPeriodoTxt(f))}</p>${fzEstadoHtml(f)}</div>
+      <div class="flex flex-wrap items-center gap-3"><div><span class="text-lg font-semibold text-white whitespace-nowrap">${usd(f.monto_usd)}</span><p class="text-base sm:text-sm text-slate-400">${fzPartesTxt(f)}</p>${fzRealHtml(f, 'text-base sm:text-xs')}</div>${fzBoton(FZ_GRIS, `fzAbrir('${esc(f.id)}')`, 'Abrir')}</div></div>`;
 function fzListadoHtml() {
   if (fz.nueva) return fzNuevaHtml();
-  const orden = [...fz.lista].sort((a, b) => !!a.pagada - !!b.pagada || String(b.desde).localeCompare(String(a.desde)));
+  const orden = [...fz.lista].sort((a, b) => String(b.desde).localeCompare(String(a.desde)));
+  const porCobrar = orden.filter(f => !f.pagada);
   return fzBoton(FZ_AZUL, 'fzNueva()', 'Nueva factura')
-    + `<p role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(fz.msg)}</p>`
-    + (orden.length ? `<ul class="divide-y divide-slate-800">${orden.map(f => `<li class="py-3 flex flex-wrap items-center justify-between gap-3">
-      <div class="min-w-0"><p class="text-slate-100 break-words">${esc(fzNombre(f.empresa_id))}</p><p class="text-base sm:text-sm text-slate-400">${esc(fzPeriodoTxt(f))}</p>${fzEstadoHtml(f)}</div>
-      <div class="flex flex-wrap items-center gap-3"><div><span class="text-lg font-semibold text-white whitespace-nowrap">${usd(f.monto_usd)}</span><p class="text-base sm:text-sm text-slate-400">${fzPartesTxt(f)}</p>${fzRealHtml(f, 'text-base sm:text-xs')}</div>${fzBoton(FZ_GRIS, `fzAbrir('${esc(f.id)}')`, 'Abrir')}</div></li>`).join('')}</ul>`
-      : '<p class="text-base sm:text-sm text-slate-400">Todavía no hay facturas de empresas.</p>');
+    + `<p role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(fz.msg)}</p>` + avisoArchivoHtml('fz-aviso', fz.aviso, 'fzVerArchivadas()')
+    + (porCobrar.length ? `<div class="divide-y divide-slate-800">${porCobrar.map(fzFilaHtml).join('')}</div>`
+      : '<p class="text-base sm:text-sm text-slate-400">No hay facturas por cobrar.</p>')
+    + archivoHtml({ id: 'fz-pagadas', est: fz.arch, estado: 'fz.arch', pintar: 'fzPintar()', titulo: 'Archivo de facturas pagadas', rotulo: 'Empresa', todos: 'Todas',
+      quien: f => f.empresa_id, nombre: f => fzNombre(f.empresa_id), fila: fzFilaHtml,
+      total: g => usd(round2(g.reduce((s, f) => s + Number(f.monto_usd || 0), 0))) }, orden.filter(f => f.pagada));
 }
 function fzPintar() {
   const f = fzActual();
@@ -7626,13 +7740,13 @@ async function refrescarFacturasGuardadas() {
 const PG_COLUMNAS = 'id, conductor_id, desde, hasta, base_usd, extras_usd, descuentos_usd, neto_usd, pagada, pagada_en, manual, total_bs, tasa_bcv, tasa_binance, costo_real_usd, comprobante, conductores(nombre)';
 const PG_DEPOSITO = 'comprobantes-choferes';
 const pgFormVacio = () => ({ fecha: '', tipo: '', descripcion: '', monto: '', empresa: '' });
-const PG_NADA = () => ({ abierta: null, renglones: null, fallaDetalle: '', form: pgFormVacio(), editando: null, dividir: null, msg: '', msgForm: '', enfocar: '', pagando: null, ver: null });
-const pg = { turno: 0, turnoDetalle: 0, ocupado: false, lista: null, leida: null, empresas: null, ...PG_NADA() };
+const PG_NADA = () => ({ abierta: null, renglones: null, fallaDetalle: '', form: pgFormVacio(), editando: null, dividir: null, msg: '', msgForm: '', enfocar: '', pagando: null, ver: null, aviso: null });
+const pg = { turno: 0, turnoDetalle: 0, ocupado: false, lista: null, leida: null, empresas: null, arch: archNada(), ...PG_NADA() };
 const pgActual = () => pg.lista?.find(f => f.id === pg.abierta) || null;
 const pgAMedias = () => !!(pg.editando || pg.dividir || pg.pagando?.archivo || (pg.abierta && (pg.form.descripcion || pg.form.monto)));
 const pgBoton = (clase, accion, texto) => `<button type="button" class="${clase}" onclick="${accion}" ${pg.ocupado ? 'disabled' : ''}>${texto}</button>`;
 function pgLimpiar() {
-  pg.turno++; pg.turnoDetalle++; pg.ocupado = false; pg.lista = null; pg.leida = null; pg.empresas = null; Object.assign(pg, PG_NADA());
+  pg.turno++; pg.turnoDetalle++; pg.ocupado = false; pg.lista = null; pg.leida = null; pg.empresas = null; pg.arch = archNada(); Object.assign(pg, PG_NADA());
   $('fg-lista').innerHTML = ''; $('fg-resumen').innerHTML = '';
 }
 const pgBs = (n) => 'Bs ' + FMT_USD.format(Number(n || 0));
@@ -7744,7 +7858,7 @@ function pgVolver() {
 }
 async function pgHacer(tarea, donde = 'msg') {
   if (pg.ocupado) return;
-  pg.ocupado = true; pg.msg = ''; pg.msgForm = ''; pgPintar();
+  pg.ocupado = true; pg.aviso = null; pg.msg = ''; pg.msgForm = ''; pgPintar();
   try { await tarea(); }
   catch (e) { pg[donde] = 'No se pudo: ' + (textoFallo(e) || 'revisa tu conexión.'); }
   finally { pg.ocupado = false; pgPintar(); }
@@ -7907,8 +8021,7 @@ async function pgActualizarTotal() {
 function pgEstadoHtml(f) {
   return `<p class="text-base sm:text-sm ${f.pagada ? 'text-emerald-300' : 'text-amber-300'}">${f.pagada ? 'Pagado' + (f.pagada_en ? ' el ' + esc(fechaC(f.pagada_en)) : '') : 'Por pagar'}</p>`;
 }
-function pgListaHtml() {
-  return pg.lista.length ? pg.lista.map(x => `<div class="py-2 flex flex-wrap items-center justify-between gap-2">
+const pgFilaHtml = (x) => `<div id="pg-f-${esc(x.id)}" class="py-2 flex flex-wrap items-center justify-between gap-2">
       <div class="min-w-0"><p class="text-slate-100 break-words">${esc(x.conductores?.nombre)} <span class="text-base sm:text-xs text-slate-400">Del ${esc(fechaC(x.desde))} al ${esc(fechaC(x.hasta))}</span></p>${pgEstadoHtml(x)}</div>
       <div class="min-w-0">${pgImporteHtml(x, 'text-base')}<p class="text-base sm:text-xs text-slate-400 break-words">${esc(pgPartes(x))}</p></div>
       <div class="flex flex-wrap items-center gap-3">${pgBoton('btn-fila bg-slate-700 hover:bg-slate-600 text-white px-3 py-1 rounded-lg text-xs', `pgAbrir('${esc(x.id)}')`, 'Abrir')}
@@ -7916,9 +8029,28 @@ function pgListaHtml() {
           ? `${x.comprobante ? pgBoton('btn-fila bg-slate-700 hover:bg-slate-600 text-white px-3 py-1 rounded-lg text-xs', `pgVerComprobante('${esc(x.id)}')`, 'Ver comprobante') : ''}
         <button type="button" onclick="deshacerPago('${esc(x.id)}')" class="btn-fila text-xs text-slate-400 hover:text-slate-200">Deshacer</button>`
           : `<button type="button" onclick="pgAbrirPago('${esc(x.id)}')" class="btn-fila bg-emerald-700 hover:bg-emerald-600 text-white px-3 py-1 rounded-lg text-xs">Marcar pagado</button>`}
-        <button type="button" onclick="borrarFacturaGuardada('${esc(x.id)}')" class="btn-fila text-xs text-rose-300 hover:text-rose-200">Borrar</button></div>
+        ${x.pagada ? '' : `<button type="button" onclick="borrarFacturaGuardada('${esc(x.id)}')" class="btn-fila text-xs text-rose-300 hover:text-rose-200">Borrar</button>`}</div>
       ${pgVerHtml(x)}${pg.pagando?.id === x.id ? pgPagoHtml(x) : ''}
-    </div>`).join('') : '<p class="py-3 text-sm text-slate-400">Todavía no hay pagos guardados.</p>';
+    </div>`;
+// Suma lo mismo que enseña cada fila: el costo real si lo hay. No mezcla costos con lo pagado al chofer: lo que falte se dice
+function pgTotalGrupo(g) {
+  const conCosto = g.filter(x => x.costo_real_usd != null), falta = g.length - conCosto.length;
+  const suma = (l, k) => usd(round2(l.reduce((s, x) => s + Number(x[k] || 0), 0)));
+  if (!conCosto.length) return suma(g, 'neto_usd');
+  return 'Te cuesta ' + suma(conCosto, 'costo_real_usd') + (falta ? ' (falta' + (falta === 1 ? ' 1 dato' : 'n ' + falta + ' datos') + ')' : '');
+}
+function pgListaHtml() {
+  const porPagar = pg.lista.filter(x => !x.pagada);
+  return avisoArchivoHtml('pg-aviso', pg.aviso, 'pgVerArchivados()')
+    + (porPagar.length ? porPagar.map(pgFilaHtml).join('') : '<p class="py-3 text-sm text-slate-400">No hay pagos pendientes.</p>')
+    + archivoHtml({ id: 'pg-pagados', est: pg.arch, estado: 'pg.arch', pintar: 'pgPintar()', titulo: 'Archivo de pagos hechos', rotulo: 'Chofer', todos: 'Todos',
+      quien: x => x.conductor_id, nombre: x => x.conductores?.nombre || 'Chofer', fila: pgFilaHtml, total: pgTotalGrupo }, pg.lista.filter(x => x.pagada));
+}
+function pgVerArchivados() {
+  const id = pg.aviso?.id;
+  abrirArchivo(pg.arch, pg.lista.filter(x => x.pagada), id);
+  pgPintar();
+  ($('pg-f-' + id) || $('pg-pagados'))?.scrollIntoView({ block: 'center' });
 }
 function pgFormHtml() {
   const v = pg.form;
@@ -7947,7 +8079,7 @@ function pgAbiertaHtml(f) {
   if (!rs) return cabeza + '<p class="text-base sm:text-sm text-slate-400">Cargando…</p></div>';
   return cabeza
     + (pgDescuadrado(f, rs) ? `<p class="text-base sm:text-sm text-amber-300">El total no coincide con los viajes y descuentos.</p><div>${pgBoton(FZ_AZUL, 'pgActualizarTotal()', 'Actualizar total')}</div>` : '')
-    + (editable ? pgFormHtml() : f.pagada ? '<p class="text-base sm:text-sm text-slate-300">Está pagado y no se puede cambiar. Para cambiarlo, vuelve a los pagos y toca «Deshacer».</p>'
+    + (editable ? pgFormHtml() : f.pagada ? '<p class="text-base sm:text-sm text-slate-300">Está pagado y no se puede cambiar. Para cambiarlo, vuelve a los pagos, abre el archivo y toca «Deshacer».</p>'
       : '<p class="text-base sm:text-sm text-slate-300">Este pago se calcula solo con los viajes: aquí no se agregan.</p>')
     + (pg.empresas && pgSinEmpresa(rs) ? `<p class="text-base sm:text-sm text-amber-300">${pgSinEmpresa(rs) === 1 ? '1 viaje' : pgSinEmpresa(rs) + ' viajes'} sin empresa</p>` : '')
     + (rs.length ? `<h4 class="font-semibold text-white">Servicios extra y descuentos</h4><ul class="divide-y divide-slate-800">${rs.map(r => `<li class="py-2 space-y-2"><div class="flex justify-between gap-3 text-base sm:text-sm">
@@ -8037,6 +8169,7 @@ async function pgGuardarPago() {
     } catch (e) { alert('El pago quedó marcado como pagado, pero sus descuentos no se marcaron como descontados. Toca «Deshacer» y márcalo otra vez. ' + textoFallo(e)); }
     try { if (vieja) await deposito.remove([vieja]); } catch (e) {}   // un archivo viejo sin borrar no afecta al pago
     await pintarFacturasGuardadas(); vsCargar();
+    if (pg.lista?.some(x => x.id === f.id && x.pagada)) { pg.aviso = { texto: 'Pagada y archivada.', ver: true, id: f.id }; pgPintar(); $('pg-aviso')?.scrollIntoView({ block: 'nearest' }); }
     if (actual === 'adelantos') await cargarTabla();
   });
 }
@@ -8059,20 +8192,23 @@ async function deshacerPago(id) {
   const ids = Array.isArray(data[0].adelanto_ids) ? data[0].adelanto_ids : [];
   if (ids.length) await db.from('adelantos_conductores').update({ liquidado: false }).in('id', ids);
   await pintarFacturasGuardadas(); vsCargar();
+  if (pg.lista?.some(x => x.id === id && !x.pagada)) { pg.aviso = { texto: 'El pago volvió a «Por pagar».' }; pgPintar(); $('pg-aviso')?.scrollIntoView({ block: 'nearest' }); }
   if (actual === 'adelantos') await cargarTabla();
 }
 
 async function borrarFacturaGuardada(id) {
   if (pg.ocupado) return;
   // Una factura liquidada dejó sus descuentos como "ya descontados": si se borrara así, quedarían sin factura que los respalde.
-  const { data: fac } = await db.from('facturas_conductores').select('pagada').eq('id', id).maybeSingle();
+  const { data: fac, error: noLeido } = await db.from('facturas_conductores').select('pagada').eq('id', id).maybeSingle();
+  if (noLeido) { $('fc-msg').textContent = 'No se pudo borrar: ' + textoFallo(noLeido); return; }
   if (fac?.pagada) {
     $('fc-msg').textContent = 'Ese pago ya está marcado como pagado. Toca "Deshacer" (reabre sus descuentos) y luego bórralo.';
     return;
   }
   if (!confirm('¿Borrar este pago guardado? Esta acción no se puede deshacer.')) return;
-  const { data, error } = await db.from('facturas_conductores').delete().eq('id', id).select('comprobante');
+  const { data, error } = await db.from('facturas_conductores').delete().eq('id', id).eq('pagada', false).select('comprobante');
   if (error) { $('fc-msg').textContent = 'No se pudo borrar: ' + textoFallo(error); return; }
+  if (!data?.length) $('fc-msg').textContent = 'No se borró: el pago está pagado o ya no existe.';
   if (data?.[0]?.comprobante) await db.storage.from(PG_DEPOSITO).remove([data[0].comprobante]);
   await pintarFacturasGuardadas(); vsCargar();
 }
@@ -9431,7 +9567,7 @@ function detenerExtras() {
     $('historial-extras').classList.add('hidden'); $('historial-extras-lista').innerHTML = '';
     pagosTurno++; pagosChofer = []; ['pagos-recibidos', 'pago-nuevo'].forEach(id => { $(id).classList.add('hidden'); $(id).innerHTML = ''; });
     cerrarCierreAuto(); delete $('extra-permiso').dataset.firma;
-    $('ruta-avisos').hidden = true; $('ruta-avisos').innerHTML = '';
+    $('ruta-avisos').hidden = true; $('ruta-avisos').innerHTML = ''; delete $('ruta-avisos').dataset.firma; verPasosR = false;
     $('chofer-instalar').hidden = true; $('chofer-instalar').innerHTML = '';
   }
 }
@@ -9548,15 +9684,26 @@ function ayudaAvisosHtml(estadoA) {
     + pasos.map(p => '<li>' + p + '</li>').join('') + '</ul></details>';
 }
 var avisosLuegoMem = {};
-// Recordatorio arriba de «Mi ruta y mapa» mientras no estén activos; «Ahora no» lo oculta un día
+// Tarjeta arriba de «Mi ruta y mapa» mientras este teléfono no tenga los avisos; «Ahora no» la oculta un día
+var verPasosR = false;
 function pintarRecordatorioAvisos() {
-  pintarInstalar();   // una sola tarjeta: primero instalar, después los avisos
-  const el = $('ruta-avisos'), uid = extraUid, a = estadoAvisos();
-  const ver = !!uid && !faltaInstalar() && (a === 'pedir' || a === 'bloqueado' || a === 'instalar') && !avisosPospuestos(uid);
+  pintarInstalar();   // primero instalar; debajo, los avisos
+  const el = $('ruta-avisos'), uid = extraUid;
+  let a = estadoAvisos();
+  if (a === 'activo') a = pushActivo ? 'nada' : 'pedir';   // permiso sin suscripción no llega a avisar
+  if (a === 'instalar' || (a !== 'nada' && !pushSoportado())) a = 'nada';   // en iPhone sin instalar ya lo explica la tarjeta de instalar
+  const ver = !!uid && pushRevisado && a !== 'nada' && !avisosPospuestos(uid);   // hasta revisar la suscripción no se sabe si ya está activo
   el.hidden = !ver;
-  el.innerHTML = !ver ? '' : tarjetaAvisosHtml('Activa los avisos para enterarte de rutas y servicios extra',
-    a === 'pedir' ? 'activarAvisosExtra()' : 'verComoAvisos()', a === 'pedir' ? 'Activar avisos' : 'Ver cómo', 'posponerAvisos()');
+  const firma = ver ? a + (verPasosR ? '-pasos' : '') : '';
+  if (el.dataset.firma === firma) return;   // no cerrar los pasos que se están leyendo
+  el.dataset.firma = firma;
+  const bloqueado = a === 'bloqueado';
+  const pasos = bloqueado && verPasosR ? ayudaAvisosHtml(a).replace(/^[\s\S]*?(?=<details)/, '').replace('<details ', '<details open ') : '';
+  el.innerHTML = !ver ? '' : tarjetaAvisosHtml(bloqueado ? 'Los avisos están bloqueados en este teléfono.'
+      : '<b class="block text-base text-white">Activa los avisos de tu ruta</b>Te avisamos 15 minutos antes y, al tocar el aviso, se abre tu ruta.',
+    !bloqueado ? 'activarPush()' : verPasosR ? '' : 'verPasosAvisosR()', bloqueado ? 'Ver cómo' : 'Activar avisos', 'posponerAvisos()', pasos);
 }
+function verPasosAvisosR() { verPasosR = true; pintarRecordatorioAvisos(); }
 // Partes comunes de la tarjeta de avisos (chofer y cliente)
 function avisosPospuestos(uid) {
   let hasta = avisosLuegoMem[uid] || 0;
@@ -9605,13 +9752,6 @@ function pintarAvisosCliente() {
 }
 function verPasosAvisosC() { verPasosC = true; pintarAvisosCliente(); }
 function posponerAvisosC() { guardarAvisosLuego(usuarioActual); pintarAvisosCliente(); }
-function verComoAvisos() {
-  pintarPermisoExtra();
-  $('bloque-extras').classList.remove('hidden');
-  mostrarChofer('extras');
-  const d = $('extra-permiso').querySelector('details');
-  if (d) d.open = true;
-}
 var extraPas = {};   // pasajeros de cada servicio extra, por solicitud
 var extraMios = [];  // servicios que este chofer tiene aceptados
 // Enlace a Google Maps desde donde esté el chofer, con las paradas en orden. Maps admite 9 intermedias
@@ -9787,13 +9927,14 @@ function pintarPermisoExtra(vacia) {
     : `<div>${boton}</div>`;
 }
 
+const LOGO_AVISO = { icon: 'app/icono-192.png', badge: 'app/aviso-96.png' };   // los mismos que usa sw.js
 async function avisarExtraNavegador(s) {
   if (pushActivo) return;   // con push activo el aviso llega del servidor; así no sale repetido
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   const cuando = [extraFecha(s.fecha), s.hora ? hora(s.hora) : ''].filter(Boolean).join(' ');
   const ruta = [s.origen, s.destino].filter(Boolean).join(' → ');
   const titulo = 'Servicio extra: ' + (s.empresa || '');
-  const opc = { body: [cuando, ruta].filter(Boolean).join(' · '), tag: String(s.id) };
+  const opc = { body: [cuando, ruta].filter(Boolean).join(' · '), tag: String(s.id), ...LOGO_AVISO };
   try { new Notification(titulo, opc); }
   catch (e) {
     try {
@@ -9808,7 +9949,7 @@ async function avisarChatNavegador(m) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   const titulo = 'Mensaje de ' + (m.autor_nombre || 'la empresa');
   const t = String(m.texto || '');
-  const opc = { body: t.length > 100 ? t.slice(0, 100) + '…' : t, tag: 'chat-' + m.solicitud_id };
+  const opc = { body: t.length > 100 ? t.slice(0, 100) + '…' : t, tag: 'chat-' + m.solicitud_id, ...LOGO_AVISO };
   try { new Notification(titulo, opc); }
   catch (e) {
     try {
@@ -10324,6 +10465,23 @@ async function olvideClave() {
   msgEn('olvide-msg', 'Si ese correo tiene cuenta, te llegó un enlace para elegir una contraseña nueva.', true);
 }
 
+/* ---------- Tocar el aviso de una ruta: el service worker abre ./?ir=ruta, o manda { ir: 'ruta' } si ya estaba abierta ---------- */
+let irPendiente = location.search.slice(1).split('&').includes('ir=ruta');   // espera a que termine de entrar
+function irAMiRuta() {
+  irPendiente = false;
+  const otros = location.search.slice(1).split('&').filter(x => x && x !== 'ir=ruta').join('&');   // lo demás y el # no se tocan
+  if (location.search.includes('ir=ruta')) history.replaceState(history.state, '', location.pathname + (otros ? '?' + otros : '') + location.hash);
+  if (rolActual !== 'conductor') return false;
+  cerrarMenu(false);
+  mostrarChofer('ruta');   // sube arriba
+  return true;
+}
+navigator.serviceWorker?.addEventListener?.('message', (e) => {
+  if (e.source?.scriptURL !== new URL('sw.js', location.href).href || e.data?.ir !== 'ruta') return;   // solo de nuestro service worker
+  if (!usuarioActual) { irPendiente = true; return; }
+  if (irAMiRuta()) panelChofer();
+});
+
 if (navigator.onLine === false) pintarRed(true);
 db.auth.onAuthStateChange((evento) => {
   if (evento === 'PASSWORD_RECOVERY') pedirClave = true;
@@ -10373,6 +10531,7 @@ async function revisarPush() {
   }
   pushRevisado = true;
   pintarAvisosCliente();
+  if (extraUid) pintarRecordatorioAvisos();
 }
 async function activarPush() {
   const b = $('btn-avisos');
@@ -10395,13 +10554,14 @@ async function activarPush() {
     pushActivo = true;
     b.classList.add('hidden');
     if (extraUid) pintarPermisoExtra();
-    reg.showNotification('Avisos activados', { body: 'Te avisaremos aunque la app esté cerrada.', icon: 'app/icono-192.png', tag: 'avisos-ok' });
+    reg.showNotification('Avisos activados', { body: 'Te avisaremos aunque la app esté cerrada.', ...LOGO_AVISO, tag: 'avisos-ok' });
   } catch (e) {
     console.error(e);
     alert('No se pudieron activar los avisos: ' + textoFallo(e?.message || e));
   } finally {
     b.disabled = false;
     pintarAvisosCliente();   // la tarjeta del cliente se quita, o pasa a «bloqueados»
+    if (extraUid) pintarRecordatorioAvisos();   // y la del chofer
   }
 }
 async function quitarPushDispositivo() {
