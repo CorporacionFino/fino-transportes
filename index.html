@@ -912,7 +912,7 @@
                 <div><label for="fe-mes" class="text-xs text-slate-400">Mes</label><input id="fe-mes" type="month" onchange="fijarPeriodoE()" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" /></div>
                 <div><label for="fe-q" class="text-xs text-slate-400">Período</label>
                   <select id="fe-q" onchange="fijarPeriodoE()" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm">
-                    <option value="1">Del 11 al 25</option><option value="2">Del 26 al 10 del mes siguiente</option><option value="m">Mes completo</option></select></div>
+                    </select></div>
                 <div><label for="fe-desde" class="text-xs text-slate-400">Desde</label><input id="fe-desde" type="date" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" /></div>
                 <div><label for="fe-hasta" class="text-xs text-slate-400">Hasta</label><input id="fe-hasta" type="date" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" /></div>
                 <div class="sm:col-span-2"><label for="fe-num" class="text-xs text-slate-400">N.º de factura (opcional)</label><input id="fe-num" type="text" maxlength="30" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" /></div>
@@ -935,8 +935,7 @@
                 <select id="fc-chofer" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"></select></div>
               <div><label for="fc-mes" class="text-xs text-slate-400">Mes</label><input id="fc-mes" type="month" onchange="fijarQuincena()" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" /></div>
               <div><label for="fc-q" class="text-xs text-slate-400">Quincena</label>
-                <select id="fc-q" onchange="fijarQuincena()" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm">
-                  <option value="1">Del 11 al 25</option><option value="2">Del 26 al 10 del mes siguiente</option></select></div>
+                <select id="fc-q" onchange="fijarQuincena()" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"></select></div>
               <div><label for="fc-desde" class="text-xs text-slate-400">Desde</label><input id="fc-desde" type="date" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" /></div>
               <div><label for="fc-hasta" class="text-xs text-slate-400">Hasta</label><input id="fc-hasta" type="date" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" /></div>
             </div>
@@ -2242,14 +2241,49 @@ function partesPago(p) {
   const extra = r2(Number(p.extras_usd || 0) * factor), desc = r2(Number(p.descuentos_usd || 0) * factor);
   return { base: r2(costo - extra + desc), extra, desc };
 }
-const cubre = (d, dia) => d.desde <= dia && d.hasta >= dia;
+const cubre = (d, dia) => inicioCorte(d.desde, d.hasta) <= dia && d.hasta >= dia;
 const masNuevo = (a, b) => String(b.desde).localeCompare(String(a.desde)) || String(b.hasta).localeCompare(String(a.hasta));
 const masLargo = (a, b) => (Date.parse(b.hasta) - Date.parse(b.desde)) - (Date.parse(a.hasta) - Date.parse(a.desde)) || masNuevo(a, b);
-// Los cortes: del 11 al 25 y del 26 al 10 del mes siguiente. La base usa los mismos (_quincena_corte)
+// Los cortes. La base usa los mismos (_quincena_corte). Hasta el 25/12/2026: del 11 al 25 y del 26 al 10 del mes siguiente.
+// Desde el 26/12/2026: de lunes a viernes de dos semanas, el primero del 04/01 al 15/01/2027; el fin de semana entre dos va al siguiente
 function quincenaCorte(dia) {
+  if (dia >= '2026-12-26') {
+    const k = Math.max(0, Math.floor((Date.parse(dia) - Date.parse('2027-01-02')) / 1209600000));
+    const g = (n) => new Date(Date.UTC(2027, 0, 4 + 14 * k + n)).toISOString().slice(0, 10);
+    return { desde: g(0), hasta: g(11) };
+  }
   const [a, m, d] = dia.split('-').map(Number);
   const f = (mes, n) => new Date(Date.UTC(a, m - 1 + mes, n)).toISOString().slice(0, 10);
   return d <= 10 ? { desde: f(-1, 26), hasta: f(0, 10) } : d <= 25 ? { desde: f(0, 11), hasta: f(0, 25) } : { desde: f(0, 26), hasta: f(1, 10) };
+}
+// Primer día cuyos VIAJES entran (se sigue enseñando desde–hasta). Gemela de public._corte_inicio
+function inicioCorte(desde, hasta) {
+  if (!desde || !hasta || desde < '2027-01-04') return desde;
+  const c = quincenaCorte(desde);
+  if (c.desde !== desde || c.hasta !== hasta) return desde;
+  return desde === '2027-01-04' ? '2026-12-26' : new Date(Date.parse(desde) - 172800000).toISOString().slice(0, 10);
+}
+// Los cortes que EMPIEZAN en un mes («2027-03»), para los selectores
+function cortesDelMes(mes) {
+  if (mes <= '2026-12') return (mes === '2026-12' ? ['-11'] : ['-11', '-26']).map(d => quincenaCorte(mes + d));
+  const lista = [];
+  for (let c = quincenaCorte(mes + '-01'); c.desde.slice(0, 7) <= mes; c = quincenaCorte(new Date(Date.parse(c.hasta) + 864000000).toISOString().slice(0, 10))) {
+    if (c.desde.slice(0, 7) === mes) lista.push(c);
+  }
+  return lista;
+}
+function llenarCortes(sel, mes, completo) {
+  const antes = sel.value, lista = cortesDelMes(mes);
+  sel.innerHTML = lista.map((c, i) => `<option value="${i + 1}">Del ${Number(c.desde.slice(8))} al ${Number(c.hasta.slice(8))}${c.desde.slice(0, 7) === c.hasta.slice(0, 7) ? '' : ' del mes siguiente'}</option>`).join('')
+    + (completo ? '<option value="m">Mes completo</option>' : '');
+  sel.value = (completo && antes === 'm') || (Number(antes) >= 1 && Number(antes) <= lista.length) ? antes : '1';
+  return lista;
+}
+// El corte de hoy: deja puestos el mes y la opción
+function ponerCorteHoy(mes, sel, completo) {
+  const q = quincenaCorte(hoy());
+  mes.value = q.desde.slice(0, 7);
+  sel.value = String(llenarCortes(sel, mes.value, completo).findIndex(c => c.desde === q.desde) + 1);
 }
 // El rango lo pone el pago a chofer cargado a mano que cubre hoy; si no hay, la factura de empresa vigente más larga que dure 10 días o más
 // (contando los dos extremos: una semanal no es la quincena); si no, la quincena de siempre
@@ -2273,7 +2307,7 @@ function cuentaQuincena({ dia, rango, facturas, reales, pagos, viajes, empresas,
   const sinDocs = !!(facturas.error || pagos.error);   // sin saber qué documentos hay, tampoco se sabe el rango
   const r2 = (n) => Math.round(n * 100) / 100;
   const suma = (l, f) => l.reduce((t, x) => t + Number(f(x) || 0), 0);
-  const cae = (f) => !f || (f >= desde && f <= hasta);
+  const ini = inicioCorte(desde, hasta), cae = (f) => !f || (f >= ini && f <= hasta);
   const enRango = (viajes.data || []).filter(x => cae(x.fecha));   // lo que se cobra va por la fecha del viaje
   const enPago = (viajes.data || []).filter(x => cae(x.fecha_pago || x.fecha));   // lo que se paga, por la quincena en que se paga
   const esExtra = x => x.es_viaje_extra || /evolve/i.test(x.empresas?.nombre || '');
@@ -2355,15 +2389,15 @@ function cuentaQuincena({ dia, rango, facturas, reales, pagos, viajes, empresas,
   const notaCobro = frase(origenCobro, 'base fija ' + usd(cobroBase + sinTrabajar) + (sinTrabajar ? ' − días no trabajados ' + usd(sinTrabajar) : '') + ' + extras ' + usd(cobroExtra));
   const notaPago = frase(origenPago, 'base fija ' + usd(pagoBase) + ' + extras ' + usd(pagoExtra) + (pagoDesc ? ' − descuentos ' + usd(pagoDesc) : ''));
   return { desde, hasta, cobro, pago, gastos: gasto, margen, cobroBase, cobroExtra, pagoBase, pagoExtra, pagoDesc, quedaBase, quedaExtra, quedaEmpresas,
-    otrasFechas, titulo, diaN: entre(desde, dia), diasTotal: entre(desde, hasta), notaCobro, notaPago };
+    otrasFechas, titulo, diaN: Math.max(1, entre(desde, dia)), diasTotal: entre(desde, hasta), notaCobro, notaPago };
 }
 
 // Las quincenas de la gráfica: de la actual hacia atrás hasta la del `desde` más viejo de las facturas, máximo 6; la más nueva primero
 function quincenasDe(dia, facturas) {
-  const primera = (facturas || []).reduce((a, f) => f.desde < a ? f.desde : a, dia);
+  const primera = (facturas || []).reduce((a, f) => f.desde < a ? f.desde : a, quincenaCorte(dia).desde);
   const lista = [quincenaCorte(dia)];
   while (lista.length < 6 && lista[lista.length - 1].desde > primera) {
-    const d = new Date(lista[lista.length - 1].desde + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - 1);
+    const d = new Date(lista[lista.length - 1].desde + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - 10);   // 10 días atrás cae siempre en el corte anterior
     lista.push(quincenaCorte(d.toISOString().slice(0, 10)));
   }
   return lista;
@@ -2372,7 +2406,7 @@ function quincenasGrafica({ hoy: dia, facturas, reales, pagos, viajes, empresas,
   return quincenasDe(dia, facturas.data).map(rango => {
     const actual = rango.hasta >= dia;
     // Los gastos son lo único que cuentaQuincena no filtra por fecha
-    const delRango = { data: (gastos.data || []).filter(x => x.fecha >= rango.desde && x.fecha <= rango.hasta), error: gastos.error };
+    const delRango = { data: (gastos.data || []).filter(x => x.fecha >= inicioCorte(rango.desde, rango.hasta) && x.fecha <= rango.hasta), error: gastos.error };
     const c = cuentaQuincena({ dia: actual ? dia : rango.hasta, rango, facturas, reales, pagos, viajes, empresas, choferes, dias, gastos: delRango, renglonesPago });
     return { ...rango, actual, titulo: c.titulo, margen: c.margen, empresas: c.quedaEmpresas, otrasFechas: c.otrasFechas };
   });
@@ -2411,19 +2445,19 @@ async function cargarInicio() {
   const mover = (f, n) => { const d = new Date(f + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
   const desdeAnt = mover(desde, -7), hastaAnt = mover(desde, -7 + diasT);
   // Primero los documentos que mandan hoy: de ellos sale el rango de la cuenta
-  const dia = hoy();
+  const dia = hoy(), tope = [dia, quincenaCorte(dia).desde].sort()[1];   // en fin de semana el corte aún no ha empezado; cubre() filtra
   const [fe, pm] = await Promise.all([
-    db.from('facturas_empresas').select('id, empresa_id, desde, hasta, base_usd, monto_usd').lte('desde', dia).gte('hasta', dia),
-    db.from('facturas_conductores').select('id, conductor_id, desde, hasta, base_usd, extras_usd, descuentos_usd, neto_usd, costo_real_usd, tasa_bcv, tasa_binance, manual').eq('manual', true).lte('desde', dia).gte('hasta', dia),
+    db.from('facturas_empresas').select('id, empresa_id, desde, hasta, base_usd, monto_usd').lte('desde', tope).gte('hasta', dia),
+    db.from('facturas_conductores').select('id, conductor_id, desde, hasta, base_usd, extras_usd, descuentos_usd, neto_usd, costo_real_usd, tasa_bcv, tasa_binance, manual').eq('manual', true).lte('desde', tope).gte('hasta', dia),
   ]);
-  const { desde: qDesde, hasta: qHasta } = rangoCuenta(dia, fe.data, pm.data);
+  const { desde: qDesde, hasta: qHasta } = rangoCuenta(dia, fe.data, pm.data), qIni = inicioCorte(qDesde, qHasta);
   const [v, vAnt, vq, g, a, emps, chs, dnt, fr, fx, rp] = await Promise.all([
     db.from('viajes').select('estado, es_viaje_extra, empresas(nombre)').gte('fecha', desde),
     db.from('viajes').select('estado, es_viaje_extra, empresas(nombre)').gte('fecha', desdeAnt).lte('fecha', hastaAnt),
     // También los que pasan a pagarse en esta quincena (fecha_pago)
     db.from('viajes').select('fecha, fecha_pago, pago_resuelto, empresa_id, conductor_id, monto_cobro_usd, monto_pago_conductor_usd, es_viaje_extra, empresas(nombre)').eq('estado', 'Completado')
-      .or(`and(fecha.gte.${qDesde},fecha.lte.${qHasta}),and(fecha_pago.gte.${qDesde},fecha_pago.lte.${qHasta})`),
-    db.from('gastos_operativos').select('monto_usd, empresa_id').gte('fecha', qDesde).lte('fecha', qHasta),
+      .or(`and(fecha.gte.${qIni},fecha.lte.${qHasta}),and(fecha_pago.gte.${qIni},fecha_pago.lte.${qHasta})`),
+    db.from('gastos_operativos').select('monto_usd, empresa_id').gte('fecha', qIni).lte('fecha', qHasta),
     db.from('facturas_conductores').select('neto_usd, costo_real_usd').eq('pagada', false),
     db.from('empresas').select('id, nombre, tarifa_base_mensual_usd, activa, forma_pago'),
     db.from('conductores').select('id, base_botinfy_usd').eq('activo', true),
@@ -5330,20 +5364,18 @@ async function verDiasNoTrabajados() {
   $('dn-admin').scrollIntoView({ block: 'start' }); $('dn-admin-titulo').focus({ preventScroll: true });
 }
 
-// Quincena en curso del cliente: 1–15 y 16–fin de mes.
-// Con la opción 'corte_11_25' va del 11 al 25 y del 26 al 10 del mes siguiente.
+// Quincena en curso del cliente. Desde el 26/12/2026 todas las empresas usan los cortes de quincenaCorte; antes,
+// 1–15 y 16–fin de mes, o los cortes si tiene la opción 'corte_11_25'
 function quincenaC(dia = hoy()) {
   const [a, m, d] = dia.split('-');
-  if (tieneOpcionC('corte_11_25')) {
-    return quincenaCorte(dia);
-  }
+  if (dia >= '2026-12-26' || tieneOpcionC('corte_11_25')) return quincenaCorte(dia);
   const fin = new Date(Date.UTC(Number(a), Number(m), 0)).toISOString().slice(8, 10);
   return Number(d) <= 15 ? { desde: `${a}-${m}-01`, hasta: `${a}-${m}-15` } : { desde: `${a}-${m}-16`, hasta: `${a}-${m}-${fin}` };
 }
 // Pago quincenal = mitad de la base mensual + servicios extra de la quincena
 function pagoQuincenaC(viajes, dias = []) {
   const q = quincenaC();
-  const ext = viajes.filter(x => x.estado !== 'Cancelado' && x.fecha >= q.desde && x.fecha <= q.hasta && esExtraC(x));
+  const ext = viajes.filter(x => x.estado !== 'Cancelado' && x.fecha >= inicioCorte(q.desde, q.hasta) && x.fecha <= q.hasta && esExtraC(x));
   const extras = sumaCobroC(ext), base = baseC() / 2;
   const desc = descuentoDias(dias, q.desde, q.hasta, base);
   return { n: ext.length, extras, base, desc, total: dias === null ? null : base - desc + extras, periodo: q.desde.slice(0, 7) === q.hasta.slice(0, 7) ? 'del ' + Number(q.desde.slice(8)) + ' al ' + Number(q.hasta.slice(8)) : 'del ' + diaCorto(q.desde) + ' al ' + diaCorto(q.hasta) };
@@ -5353,7 +5385,7 @@ const tarjetasQuincenaC = (p, destino = '', conFactura = false) =>
   (conFactura ? '' : tarjeta('Pago quincenal', p && p.total !== null ? usd(p.total) : '-',
     !p ? '' : p.total === null ? SIN_DIAS : 'Base fija ' + usd(p.base) + (p.desc ? ' − días no trabajados ' + usd(p.desc) : '') + ' + extras ' + usd(p.extras), 'text-emerald-300', destino));
 // Si la factura que ve la empresa ya cubre hoy, el estimado mostraría otro monto para lo mismo
-const facturaCubreHoy = (lista, dia) => (lista || []).some(f => f.desde <= dia && f.hasta >= dia);
+const facturaCubreHoy = (lista, dia) => (lista || []).some(f => cubre(f, dia));
 var kpisCobrosC = null;   // { pago, mes } de la última carga; se repinta también al llegar las facturas
 function pintarKpisCobrosC() {
   if (!kpisCobrosC) return;
@@ -5425,10 +5457,10 @@ async function cargarInicioC() {
     const conViajes = tieneOpcionC('viajes_en_vivo'), ctx = clienteCtx, turno = ++viajesTurno;
     const [, vj, pend, dias, fac, hoyV] = await Promise.all([
       cargarBaseC(),
-      db.rpc('cliente_viajes', { p_desde: [inicioSemana(), hoy().slice(0, 8) + '01', quincenaC().desde].sort()[0], p_hasta: quincenaC().hasta }),
+      db.rpc('cliente_viajes', { p_desde: [inicioSemana(), hoy().slice(0, 8) + '01', inicioCorte(quincenaC().desde, quincenaC().hasta)].sort()[0], p_hasta: quincenaC().hasta }),
       db.from('solicitudes').select('id', { count: 'exact', head: true }).eq('estado', 'Pendiente'),
       cargarDiasC(),
-      db.from('facturas_empresas').select('desde, hasta').eq('empresa_id', clienteCtx.empresaId).eq('visible_cliente', true).lte('desde', hoy()).gte('hasta', hoy()),
+      db.from('facturas_empresas').select('desde, hasta').eq('empresa_id', clienteCtx.empresaId).eq('visible_cliente', true).lte('desde', [hoy(), quincenaCorte(hoy()).desde].sort()[1]).gte('hasta', hoy()),
       conViajes ? leerViajesHoyC() : null,
     ]);
     if (conViajes && ctx === clienteCtx && turno === viajesTurno) {
@@ -5633,7 +5665,7 @@ async function cargarCobrosC() {
     cargarFacturasC();   // va aparte: si falla, el resto de Cobros sigue
     await cargarBaseC();
     const mesDesde = hoy().slice(0, 8) + '01';
-    const [{ data, error }, dias] = await Promise.all([db.rpc('cliente_viajes', { p_desde: [mesDesde, quincenaC().desde].sort()[0], p_hasta: quincenaC().hasta }), cargarDiasC()]);
+    const [{ data, error }, dias] = await Promise.all([db.rpc('cliente_viajes', { p_desde: [mesDesde, inicioCorte(quincenaC().desde, quincenaC().hasta)].sort()[0], p_hasta: quincenaC().hasta }), cargarDiasC()]);
     if (tieneOpcionC('dias_no_trabajados')) pintarListaDiasC(dias);
     if (error) throw new Error(error.message);
     const todos = data || [];
@@ -6572,8 +6604,7 @@ async function prepararFactura() {
   $('fc-chofer').innerHTML = facturaConductores.map(c => `<option value="${esc(c.id)}">${esc(c.nombre)}</option>`).join('');
   if (previo) $('fc-chofer').value = previo;
   if (!$('fc-mes').value) {                         // por defecto: la quincena en curso
-    const q = quincenaCorte(hoy());
-    $('fc-mes').value = q.desde.slice(0, 7); $('fc-q').value = q.desde.endsWith('-11') ? '1' : '2';
+    ponerCorteHoy($('fc-mes'), $('fc-q'));
   }
   fijarQuincena();
 }
@@ -6582,7 +6613,7 @@ async function prepararFactura() {
 function fijarQuincena() {
   const mes = $('fc-mes').value;
   if (!mes) return;
-  const q = quincenaCorte(mes + ($('fc-q').value === '1' ? '-11' : '-26'));
+  const q = llenarCortes($('fc-q'), mes)[$('fc-q').value - 1];
   $('fc-desde').value = q.desde; $('fc-hasta').value = q.hasta;
 }
 
@@ -6594,7 +6625,9 @@ function baseDelPeriodo(baseMensual, desde, hasta) {
   const esQuincena = (corte.desde === desde && corte.hasta === hasta) || desde.slice(0, 7) === hasta.slice(0, 7) &&
     ((desde.endsWith('-01') && hasta.endsWith('-15')) || (desde.endsWith('-16') && Number(hasta.slice(8)) === ultimo));
   if (esQuincena) return { monto: baseMensual / 2, nota: 'quincena = la mitad de la base mensual' };
-  const dias = Math.round((new Date(hasta) - new Date(desde)) / 86400000) + 1;
+  // del 26/12/2026 al 03/01/2027 no hay servicio: esos días no suman base
+  const sinServicio = Math.max(0, (Math.min(Date.parse(hasta), Date.parse('2027-01-03')) - Math.max(Date.parse(desde), Date.parse('2026-12-26'))) / 86400000 + 1);
+  const dias = Math.round((new Date(hasta) - new Date(desde)) / 86400000) + 1 - sinServicio;
   return { monto: baseMensual * dias / 30, nota: `proporcional: ${dias} días de 30` };
 }
 
@@ -6602,10 +6635,11 @@ function baseDelPeriodo(baseMensual, desde, hasta) {
 // Los MONTOS vienen de la base de datos (función factura_calcular): ahí está la única regla de cálculo.
 // Aquí solo se traen los renglones para mostrar el detalle del documento.
 async function calcularFactura(ch, desde, hasta) {
+  const ini = inicioCorte(desde, hasta);
   const [v, r] = await Promise.all([
     db.from('viajes').select('id, fecha, fecha_pago, pago_resuelto, hora, pasajeros, origen, destino, distancia_km, monto_pago_conductor_usd, es_viaje_extra, empresas(nombre)')
       .eq('conductor_id', ch.id).eq('estado', 'Completado')
-      .or(`and(fecha.gte.${desde},fecha.lte.${hasta}),and(fecha_pago.gte.${desde},fecha_pago.lte.${hasta})`)
+      .or(`and(fecha.gte.${ini},fecha.lte.${hasta}),and(fecha_pago.gte.${ini},fecha_pago.lte.${hasta})`)
       .order('fecha').order('hora'),
     db.rpc('factura_calcular', { p_conductor: ch.id, p_desde: desde, p_hasta: hasta }),
   ]);
@@ -6620,7 +6654,7 @@ async function calcularFactura(ch, desde, hasta) {
     facs = a.data || [];
   }
   // Igual que factura_calcular: por la quincena en que se paga, sin lo resuelto aparte ni lo ya sumado a un pago
-  let lista = (v.data || []).filter(x => { const dia = x.fecha_pago || x.fecha; return !x.pago_resuelto && (!dia || (dia >= desde && dia <= hasta)); });
+  let lista = (v.data || []).filter(x => { const dia = x.fecha_pago || x.fecha; return !x.pago_resuelto && (!dia || (dia >= ini && dia <= hasta)); });
   if (lista.some(x => x.id)) {
     const ya = await db.from('facturas_conductores_renglones').select('viaje_id').in('viaje_id', lista.map(x => x.id).filter(Boolean));
     if (ya.error) throw ya.error;
@@ -6726,16 +6760,16 @@ async function prepararFacturaE() {
   $('fe-empresa').innerHTML = facturaEmpresas.map(e => `<option value="${esc(e.id)}">${esc(e.nombre)}</option>`).join('');
   if (facturaEmpresas.some(e => e.id === previo)) $('fe-empresa').value = previo;
   if (!$('fe-mes').value) {                       // por defecto: la quincena en curso
-    const q = quincenaCorte(hoy());
-    $('fe-mes').value = q.desde.slice(0, 7); $('fe-q').value = q.desde.endsWith('-11') ? '1' : '2';
+    ponerCorteHoy($('fe-mes'), $('fe-q'), true);
     fijarPeriodoE();
   }
 }
 const ultimoDia = (mes) => { const [a, m] = mes.split('-').map(Number); return String(new Date(a, m, 0).getDate()).padStart(2, '0'); };
 function fijarPeriodoE() {
-  const mes = $('fe-mes').value, q = $('fe-q').value;
+  const mes = $('fe-mes').value;
   if (!mes) return;
-  const r = q === 'm' ? { desde: mes + '-01', hasta: mes + '-' + ultimoDia(mes) } : quincenaCorte(mes + (q === '1' ? '-11' : '-26'));
+  const lista = llenarCortes($('fe-q'), mes, true), q = $('fe-q').value;
+  const r = q === 'm' ? { desde: mes + '-01', hasta: mes + '-' + ultimoDia(mes) } : lista[q - 1];
   $('fe-desde').value = r.desde; $('fe-hasta').value = r.hasta;
 }
 function basePeriodoE(mensual, desde, hasta) {
@@ -6752,13 +6786,14 @@ async function generarFacturaE() {
   if (!emp) return decir(['Elige una empresa.']);
   if (!desde || !hasta || desde > hasta) return decir(['Revisa las fechas: "Desde" no puede ser posterior a "Hasta".']);
   $('fe-generar').disabled = true;
+  const ini = inicioCorte(desde, hasta);
   const [v, sp, dn] = await Promise.all([
     db.from('viajes').select('fecha, hora, pasajeros, origen, destino, monto_cobro_usd')
-      .eq('empresa_id', emp.id).eq('estado', 'Completado').gt('monto_cobro_usd', 0).gte('fecha', desde).lte('fecha', hasta).order('fecha').order('hora'),
+      .eq('empresa_id', emp.id).eq('estado', 'Completado').gt('monto_cobro_usd', 0).gte('fecha', ini).lte('fecha', hasta).order('fecha').order('hora'),
     db.from('solicitudes').select('id', { count: 'exact', head: true }).eq('empresa_id', emp.id).eq('tipo', 'servicio_extra')
       .not('servicio_finalizado_en', 'is', null).is('viaje_id', null)
       // un pedido sin fecha cuenta el día en que terminó, igual que al ponerle precio
-      .or(`and(fecha.gte.${desde},fecha.lte.${hasta}),and(fecha.is.null,servicio_finalizado_en.gte.${desde}T00:00:00-04:00,servicio_finalizado_en.lte.${hasta}T23:59:59-04:00)`),
+      .or(`and(fecha.gte.${ini},fecha.lte.${hasta}),and(fecha.is.null,servicio_finalizado_en.gte.${ini}T00:00:00-04:00,servicio_finalizado_en.lte.${hasta}T23:59:59-04:00)`),
     db.rpc('admin_dias_no_trabajados'),
   ]);
   $('fe-generar').disabled = false;
@@ -6834,15 +6869,18 @@ function fzMonto(texto) {
 function fzPeriodo(hastaAnterior, dia = hoy(), desdeAnterior = '') {
   const iso = (a, m, d) => new Date(Date.UTC(a, m - 1, d)).toISOString().slice(0, 10);
   if (!hastaAnterior) return quincenaCorte(dia);
-  const [a0, m0, d0] = hastaAnterior.split('-').map(Number);
+  const [a0, m0, d0] = hastaAnterior.split('-').map(Number), sig = iso(a0, m0, d0 + 1);
+  // con los cortes nuevos, tras un corte entero (o en los días sin servicio) va el corte que sigue
+  if (sig >= '2026-12-26' && (hastaAnterior <= '2027-01-03' || quincenaCorte(hastaAnterior).hasta === hastaAnterior)) return quincenaCorte(sig);
   if (desdeAnterior && (Date.parse(hastaAnterior) - Date.parse(desdeAnterior)) / 86400000 < 7) {
     const lunes = d0 + ((8 - new Date(Date.UTC(a0, m0 - 1, d0)).getUTCDay()) % 7 || 7);
-    return { desde: iso(a0, m0, lunes), hasta: iso(a0, m0, lunes + 4) };
+    const semana = { desde: iso(a0, m0, lunes), hasta: iso(a0, m0, lunes + 4) };
+    return semana.hasta >= '2026-12-26' && semana.hasta <= '2027-01-03' ? quincenaCorte(semana.desde) : semana;
   }
   const desde = iso(a0, m0, d0 + 1), [a, m, d] = desde.split('-').map(Number);
   return { desde, hasta: d === 11 ? iso(a, m, 25) : d === 26 ? iso(a, m + 1, 10) : d === 1 ? iso(a, m, 15) : d === 16 ? iso(a, m + 1, 0) : '' };
 }
-const fzEnPeriodo = (f, fecha) => !!fecha && fecha >= f.desde && fecha <= f.hasta;
+const fzEnPeriodo = (f, fecha) => !!fecha && cubre(f, fecha);
 const fzPeriodoTxt = (f) => 'del ' + diaCorto(f.desde) + ' al ' + diaCorto(f.hasta) + (String(f.hasta).slice(0, 4) !== hoy().slice(0, 4) ? ' de ' + String(f.hasta).slice(0, 4) : '');
 const fzExtras = (rs) => round2(rs.reduce((t, r) => t + Number(r.monto_usd || 0), 0));
 const fzPartesTxt = (f) => 'Base ' + usd(f.base_usd) + ' + extras ' + usd(round2(Number(f.monto_usd || 0) - Number(f.base_usd || 0)));
@@ -7462,9 +7500,12 @@ async function vsYa(id, lado, si) {
 // Fechas para la factura que falta: desde el primer viaje sin factura, sin pisar las que ya hay
 function vsFechas(primero, facturas) {
   let desde = primero, pagada;
-  while ((pagada = facturas.find(f => f.pagada && f.desde <= desde && f.hasta >= desde))) desde = planSumar(pagada.hasta, 1);
-  let hasta = quincenaCorte(desde).hasta;
+  while ((pagada = facturas.find(f => f.pagada && cubre(f, desde)))) desde = planSumar(pagada.hasta, 1);
+  const corte = quincenaCorte(desde);
+  let hasta = corte.hasta;
   facturas.forEach(f => { if (f.desde > desde && f.desde <= hasta) hasta = planSumar(f.desde, -1); });
+  // fin de semana o días sin servicio con el corte entero libre: la factura dice de lunes a viernes
+  if (desde < corte.desde && hasta === corte.hasta) desde = corte.desde;
   return { desde, hasta };
 }
 async function vsCrearFactura(id) {
@@ -7549,7 +7590,7 @@ function cfPintar() {
 function gananciaPorEmpresa({ desde, hasta, empresas, facturas, reales, renglones, pagos, renglonesPago, gastos = [] }) {
   const r2 = (n) => Math.round(n * 100) / 100;
   const suma = (l) => r2(l.reduce((t, x) => t + Number(x.monto_usd || 0), 0));
-  const dentro = (r) => r.fecha >= desde && r.fecha <= hasta;
+  const ini = inicioCorte(desde, hasta), dentro = (r) => r.fecha >= ini && r.fecha <= hasta;
   const completa = (d) => d.desde >= desde && d.hasta <= hasta, toca = (d) => d.desde <= hasta && d.hasta >= desde;
   const filas = new Map();
   const fila = (id) => {
@@ -7649,7 +7690,7 @@ async function graficaCargar() {
       db.from('facturas_conductores').select('id, conductor_id, desde, hasta, base_usd, extras_usd, descuentos_usd, neto_usd, costo_real_usd, tasa_bcv, tasa_binance, manual').eq('manual', true),
     ]);
     if (turno !== gan.grafica) return;
-    const lista = quincenasDe(dia, facturas.data), desde = lista[lista.length - 1].desde, hasta = lista[0].hasta;
+    const lista = quincenasDe(dia, facturas.data), vieja = lista[lista.length - 1], desde = inicioCorte(vieja.desde, vieja.hasta), hasta = lista[0].hasta;
     const ids = (pagos.data || []).filter(p => p.hasta >= desde).map(p => p.id);
     const [viajes, gastos, empresas, choferes, dias, renglonesPago] = await Promise.all([
       todasLasFilas(() => db.from('viajes').select('fecha, fecha_pago, pago_resuelto, empresa_id, conductor_id, monto_cobro_usd, monto_pago_conductor_usd, es_viaje_extra, empresas(nombre)').eq('estado', 'Completado')
@@ -7685,10 +7726,11 @@ async function ganCargar() {
       // Sin fechas elegidas: el período de la factura vigente
       if (!desde || !hasta) { const p = rangoCuenta(hoy(), r[0].data, []); desde = desde || p.desde; hasta = hasta || p.hasta; $('gan-desde').value = desde; $('gan-hasta').value = hasta; }
       if (desde > hasta) return decir('Revisa las fechas: «Desde» no puede ser posterior a «Hasta».', 'text-amber-300');
+      const ini = inicioCorte(desde, hasta);
       r = r.concat(await Promise.all([
-        db.from('facturas_empresas_renglones').select('factura_id, fecha, monto_usd').gte('fecha', desde).lte('fecha', hasta),
-        db.from('facturas_conductores_renglones').select('factura_id, fecha, tipo, monto_usd, empresa_id').gte('fecha', desde).lte('fecha', hasta),
-        db.from('gastos_operativos').select('fecha, monto_usd, empresa_id').gte('fecha', desde).lte('fecha', hasta),
+        db.from('facturas_empresas_renglones').select('factura_id, fecha, monto_usd').gte('fecha', ini).lte('fecha', hasta),
+        db.from('facturas_conductores_renglones').select('factura_id, fecha, tipo, monto_usd, empresa_id').gte('fecha', ini).lte('fecha', hasta),
+        db.from('gastos_operativos').select('fecha, monto_usd, empresa_id').gte('fecha', ini).lte('fecha', hasta),
       ]));
     }
   } catch (e) { r = [{ error: e }]; }
@@ -10201,7 +10243,7 @@ async function pintarHistorialExtras() {
   $('historial-extras-lista').innerHTML = grupos.map((g, i) => {
     const total = g.filas.reduce((t, s) => t + Number(s.mi_pago_usd || 0), 0);
     const pend = g.filas.filter(s => !s.registrado).length;
-    const actual = g.desde <= hoyStr && hoyStr <= g.hasta;
+    const actual = cubre(g, hoyStr);
     return `<details class="rounded-lg border border-slate-800" ${i === 0 ? 'open' : ''}>
       <summary class="cursor-pointer px-3 py-2 flex flex-wrap items-center justify-between gap-2">
         <span class="text-slate-100">${esc(fechaC(g.desde))} al ${esc(fechaC(g.hasta))}${actual ? ' <span class="text-xs text-emerald-300">(actual)</span>' : ''}</span>
