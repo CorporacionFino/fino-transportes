@@ -235,7 +235,7 @@
       body:has(#vista-app:not(.hidden) :is(#vista-admin:not(.hidden), #vista-chofer:not(.hidden), #vista-cliente.menu-lateral:not(.hidden))) #status-badge { text-align: center; }
       body:has(#vista-app:not(.hidden) :is(#vista-admin:not(.hidden), #vista-chofer:not(.hidden), #vista-cliente.menu-lateral:not(.hidden))) #ayuda-panel { position: fixed; top: auto; right: auto; bottom: .75rem; left: calc(var(--lateral) + .5rem); max-width: calc(100vw - var(--lateral) - 1rem); }
       body:has(#vista-app:not(.hidden) :is(#vista-admin:not(.hidden), #vista-chofer:not(.hidden), #vista-cliente.menu-lateral:not(.hidden))) main { margin-left: var(--lateral) !important; margin-right: 0 !important; padding: 1.5rem 2rem 3rem !important; max-width: 78rem !important; }
-      body:has(#vista-app:not(.hidden) :is(#vista-admin:not(.hidden), #vista-chofer:not(.hidden), #vista-cliente.menu-lateral:not(.hidden))) #banda-red { margin-left: var(--lateral); top: 0; }
+      body:has(#vista-app:not(.hidden) :is(#vista-admin:not(.hidden), #vista-chofer:not(.hidden), #vista-cliente.menu-lateral:not(.hidden))) :is(#banda-red, #banda-version) { margin-left: var(--lateral); top: 0; }
       body:has(#vista-app.hidden) main { margin-left: auto !important; margin-right: auto !important; }
     }
     /* Inicio: las cuentas de la quincena, leídas como una resta */
@@ -418,11 +418,13 @@
     }
     body .gr-mv { flex-shrink: 0; min-width: 28px; min-height: 28px; }
     /* Sin conexión: en el flujo, pegada bajo la cabecera y sin meterse sobre el menú lateral */
-    #banda-red { position: sticky; top: var(--alto-cabecera, 3.5rem); z-index: 1050; background: #FBEBB8; color: #5C3D00; border-bottom: 1px solid #E3C25A; padding: .4rem 1rem; font-size: .875rem; font-weight: 600; text-align: center; }
+    #banda-red, #banda-version { position: sticky; top: var(--alto-cabecera, 3.5rem); z-index: 1050; background: #FBEBB8; color: #5C3D00; border-bottom: 1px solid #E3C25A; padding: .4rem 1rem; font-size: .875rem; font-weight: 600; text-align: center; }
     #banda-red:empty { display: none; }
+    #banda-version:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem 1rem; padding-top: .5rem; padding-bottom: .5rem; }
+    #banda-red:not(:empty) + #banda-version { position: static; }
     @media (min-width: 768px) {
-      body:has(#vista-app:not(.hidden) #vista-admin:not(.hidden)) #banda-red, body:has(#vista-app:not(.hidden) #vista-chofer:not(.hidden)) #banda-red,
-      body:has(#vista-app:not(.hidden) #vista-cliente.menu-lateral:not(.hidden)) #banda-red { margin-left: var(--lateral); }
+      body:has(#vista-app:not(.hidden) #vista-admin:not(.hidden)) :is(#banda-red, #banda-version), body:has(#vista-app:not(.hidden) #vista-chofer:not(.hidden)) :is(#banda-red, #banda-version),
+      body:has(#vista-app:not(.hidden) #vista-cliente.menu-lateral:not(.hidden)) :is(#banda-red, #banda-version) { margin-left: var(--lateral); }
     }
     /* Teléfono: todo lo que se toca mide al menos 44 px de alto. Fuera quedan los controles y marcadores del mapa */
     @media (max-width: 639.98px) {
@@ -539,6 +541,7 @@
     </div>
   </header>
   <div id="banda-red" role="status"></div>
+  <div id="banda-version" role="status" hidden><span>Hay una versión nueva del panel.</span><button type="button" class="min-h-[44px] px-5 rounded-lg bg-blue-600 text-white font-semibold" onclick="actualizarPanel(this)">Actualizar</button></div>
 
   <div id="velo-menu" onclick="cerrarMenu(true)" aria-hidden="true"></div>
   <div id="factura-doc-g" class="fdoc"></div>
@@ -1170,6 +1173,8 @@
       <div id="vista-cliente" class="hidden space-y-6">
         <nav id="pestanas-cliente" class="flex gap-2" aria-label="Secciones del cliente"></nav>
 
+        <div id="c-cobro" role="status" hidden></div>
+
         <div id="c-inicio" class="space-y-6">
           <div id="c-accesos" class="accesos" role="group" aria-label="Accesos"></div>
           <p id="c-accesos-msg" role="status" class="text-sm"></p>
@@ -1532,6 +1537,27 @@ function pintarRed(sin) {
   if (sin) medirCabecera();
   $('banda-red').textContent = sin ? 'Sin conexión. Lo que ves puede no estar al día y no se guardarán los cambios.' : '';
 }
+// Versión nueva publicada: se avisa con una franja. Nunca recarga sola
+let versionVista = 0, versionHay = false;
+async function revisarVersion() {
+  if (versionHay || location.protocol !== 'https:' || SUPABASE_KEY === 'demo' || location.pathname.endsWith('/demo.html')) return;
+  versionVista = Date.now();
+  try {
+    const r = await fetch(location.pathname, { method: 'HEAD', cache: 'no-store' });
+    // sin la cabecera la resta da NaN y no se muestra nada
+    if (!r.ok || !(Date.parse(r.headers.get('last-modified')) - Date.parse(document.lastModified) > 1000)) return;
+    versionHay = true; $('banda-version').hidden = false;
+  } catch (e) {}
+}
+async function actualizarPanel(boton) {
+  if (hayAlgoAMedias() && !confirm('Hay algo sin guardar y se perderá. ¿Actualizar?')) return;
+  boton.disabled = true; boton.textContent = 'Actualizando…';
+  try { await fetch(location.pathname, { cache: 'reload' }); } catch (e) {}
+  location.reload();
+}
+setTimeout(revisarVersion, 5000);
+setInterval(() => { if (!document.hidden) revisarVersion(); }, 600000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - versionVista > 60000) revisarVersion(); });
 // Recargar borraría lo escrito: ante la duda, no se recarga
 function hayAlgoAMedias() {
   if (rt.cambios || rtBorrador || gr.cambios || diasSelC.length || puntos.length || editPuntos || editExtraC || planCambios() || fzAMedias() || pgAMedias()) return true;
@@ -4489,7 +4515,7 @@ const CAMPOS_HIST = {
   monto_cobro_usd: 'Precio', monto_pago_conductor_usd: 'Pago al chofer', cobro_empresa_usd: 'Paga la empresa', pago_chofer_usd: 'Cobra el chofer',
   desde: 'Desde', hasta: 'Hasta', neto_usd: 'Neto', pagada: 'Pagado', pagada_en: 'Pagado el', numero: 'Número', motivo: 'Motivo', descuento_usd: 'Descuento',
   forma_pago: 'Forma de pago', real_usd: 'Recibido de verdad', tasa_cobro: 'Tasa de cobro', manual: 'Cargado a mano', total_bs: 'Total en Bs', tasa_bcv: 'Tasa BCV', tasa_binance: 'Tasa Binance', costo_real_usd: 'Costo real', tipo: 'Tipo', extras_usd: 'Extras', descuentos_usd: 'Descuentos',
-  base_usd: 'Base', vence: 'Vence', visible_cliente: 'La empresa la ve', archivo: 'Archivo', comprobante: 'Comprobante', orden: 'Orden',
+  base_usd: 'Base', vence: 'Vence', visible_cliente: 'La empresa la ve', cerrada_en: 'Cerrada', archivo: 'Archivo', comprobante: 'Comprobante', orden: 'Orden',
   fecha_pago: 'Se paga en la quincena del', pago_resuelto: 'Pago resuelto aparte', cobro_resuelto: 'Cobro resuelto aparte',
   titular: 'Titular', documento: 'Cédula o RIF', banco: 'Banco', cuenta: 'Cuenta', correo: 'Correo', nota: 'Nota', empresa_ids: 'Empresas que lo ven', metodo: 'Método', referencia: 'Referencia',
   zona: 'Zona', direccion: 'Dirección', lat: 'Latitud', lng: 'Longitud', turno: 'Turno', conductor_habitual_id: 'Chofer habitual', hora_inicio: 'Hora de salida', dias: 'Días', rol: 'Tipo de usuario', notas: 'Notas',
@@ -5603,6 +5629,7 @@ function salirCliente() {
   $('c-accesos-msg').textContent = '';
   $('cc-tabs').hidden = true; limpiarDiasC();
   cfLimpiar();
+  cob.hora = 0; ponerCobroC([], []);
   // el formulario de servicio extra no pasa de una cuenta a otra
   empresaC = null; pasExtraC = { hay: false, manual: false, puesto: false };
   editExtraC = null; solExtraC = {}; abiertoExtraC = false; notaExtraC = null; pintarEdicionExtraC(); pintarFormExtraC();
@@ -5677,6 +5704,7 @@ async function panelCliente(p, opciones = []) {
   $('pestanas-cliente').insertAdjacentHTML?.('beforeend', botonLetraHtml());
   $('cx-fecha').value = hoy(); $('ca-fecha').value = hoy();
   $('c-v-desde').value = hoy().slice(0, 8) + '01'; $('c-v-hasta').value = hoy();
+  cargarCobroC();   // sin await: no frena el Inicio
   await mostrarC('c-inicio');
 }
 
@@ -5689,6 +5717,7 @@ async function mostrarC(tab) {
   TABS_CLIENTE.forEach(([k]) => $(k).classList.toggle('hidden', k !== tab));
   if (tieneOpcionC('menu_lateral')) window.scrollTo({ top: 0 });
   pintarAvisosCliente();
+  pintarCobroC();
   if (tab !== 'c-inicio') { clearInterval(relojC); relojC = null; }
   clearInterval(relojExtraC); relojExtraC = null;
   if (tab === 'c-inicio') return cargarInicioC();
@@ -7433,7 +7462,7 @@ const FZ_BOTON = 'min-h-[44px] px-4 py-2 rounded-lg text-base sm:text-sm text-wh
 const FZ_AZUL = FZ_BOTON + 'bg-blue-600 hover:bg-blue-500', FZ_GRIS = FZ_BOTON + 'bg-slate-700 hover:bg-slate-600';
 const FZ_VERDE = FZ_BOTON + 'bg-emerald-700 hover:bg-emerald-600', FZ_ROJO = FZ_BOTON + 'bg-rose-700 hover:bg-rose-600';
 const FZ_CAMPO = 'mt-1 w-full min-w-0 min-h-[44px] bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white';
-const FZ_COLUMNAS = 'id, empresa_id, numero, desde, hasta, base_usd, monto_usd, vence, pagada, pagada_en, visible_cliente, archivo';
+const FZ_COLUMNAS = 'id, empresa_id, numero, desde, hasta, base_usd, monto_usd, vence, pagada, pagada_en, visible_cliente, archivo, cerrada_en';
 const FZ_RENGLON = 'id, factura_id, fecha, categoria, descripcion, monto_usd, orden';
 const FZ_DEPOSITO = 'facturas-empresas';
 const FZ_REAL = 'factura_id, forma_pago, total_bs, tasa_cobro, tasa_binance, real_usd';
@@ -7580,7 +7609,7 @@ function abrirArchivo(est, pagadas, id) {
 
 /* ---------- Facturas de empresas: administrador ---------- */
 const fzFormVacio = () => ({ fecha: '', categoria: '', otra: false, texto: '', descripcion: '', monto: '' });
-const FZ_NADA = () => ({ lista: null, reales: [], pagos: [], fallaPagos: '', rechazo: null, msgPago: '', enlacePago: '', empresas: [], falla: '', abierta: null, renglones: null, fallaDetalle: '', categorias: [], form: fzFormVacio(), editando: null, nueva: null, datos: null, msgDatos: '', enlace: '', msg: '', msgForm: '', msgAccion: '', enfocar: '', aviso: null, arch: archNada() });
+const FZ_NADA = () => ({ lista: null, reales: [], pagos: [], fallaPagos: '', rechazo: null, msgPago: '', enlacePago: '', empresas: [], falla: '', abierta: null, renglones: null, fallaDetalle: '', categorias: [], form: fzFormVacio(), editando: null, nueva: null, datos: null, msgDatos: '', enlace: '', msg: '', msgForm: '', msgAccion: '', enfocar: '', aviso: null, arch: archNada(), mas: null });
 const fz = { turno: 0, turnoDetalle: 0, ocupado: false, ...FZ_NADA() };
 const fzActual = () => fz.lista?.find(f => f.id === fz.abierta) || null;
 const fzEmpresa = (id) => fz.empresas.find(e => e.id === id);
@@ -7648,7 +7677,7 @@ async function fzAbrir(id) {
 function fzVolver() {
   if (fz.ocupado) return;
   if ((fz.form.descripcion || fz.form.monto) && !confirm('Hay un viaje sin guardar. ¿Salir sin guardarlo?')) return;
-  fz.turnoDetalle++; fz.abierta = null; fz.renglones = null; fz.form = fzFormVacio(); fz.editando = null; fz.datos = null; fz.rechazo = null; fz.msgPago = ''; fz.enlacePago = ''; fz.msg = ''; fz.msgForm = ''; fz.msgDatos = ''; fz.msgAccion = ''; fz.enlace = '';
+  fz.turnoDetalle++; fz.abierta = null; fz.mas = null; fz.renglones = null; fz.form = fzFormVacio(); fz.editando = null; fz.datos = null; fz.rechazo = null; fz.msgPago = ''; fz.enlacePago = ''; fz.msg = ''; fz.msgForm = ''; fz.msgDatos = ''; fz.msgAccion = ''; fz.enlace = '';
   fzPintar();
 }
 // Una sola operación a la vez: botones apagados mientras tanto
@@ -7858,7 +7887,7 @@ async function fzGuardarDatos(ev) {
   }, 'msgDatos');
 }
 function fzDatosHtml(f) {
-  if (f.pagada) return '';
+  if (f.pagada || f.cerrada_en) return '';
   const d = fz.datos;
   if (!d) return `<div>${fzBoton(FZ_GRIS, 'fzAbrirDatos()', 'Cambiar base o número')}</div>`;
   const campo = (k, mas) => `<input value="${esc(d[k])}" oninput="fz.datos.${k}=this.value" class="${FZ_CAMPO}" ${mas}>`;
@@ -7901,6 +7930,30 @@ async function fzPagar(si) {
   if (!f || fz.ocupado) return;
   if (si) { fz.editando = null; fz.form = fzFormVacio(); fz.datos = null; }
   await fzCambiar(f, { pagada: si, pagada_en: si ? hoy() : null });
+}
+// Cerrada: la empresa la ve y se le recuerda el pago; la base no deja cambiarla
+async function fzCerrar(si) {
+  const f = fzActual();
+  if (!f || f.pagada || fz.ocupado) return;
+  if (si && !(Number(f.monto_usd) > 0)) return fzAvisar('Para cerrarla, primero agrega los viajes o la base.');
+  if (si && (fz.form.descripcion || fz.form.monto || fz.datos)) return fzAvisar('Guarda o cancela lo que estás escribiendo antes de cerrar.');
+  if (!confirm(si ? '¿Cerrar la factura de ' + fzNombre(f.empresa_id) + ' ' + fzPeriodoTxt(f) + ' por ' + usd(f.monto_usd) + '? Ya no se podrá cambiar. La empresa la verá y se le recordará cada día hábil a las 9 de la mañana hasta que pague.'
+    : 'Se podrá cambiar otra vez y dejará de recordarse el pago. ¿Abrirla?')) return;
+  await fzHacer(async () => {
+    const { error } = await db.rpc('admin_cerrar_factura', { p_factura: f.id, p_cerrar: si });
+    if (error) throw error;
+    Object.assign(fz, { form: fzFormVacio(), editando: null, datos: null });
+    vsCargar();
+    await fzRefrescar(f.id);
+    fz.msgAccion = si ? 'Factura cerrada: la empresa recibirá el recordatorio.' : 'Factura abierta: ya no se recordará el pago.';
+  }, 'msgAccion');
+}
+// Solo abre WhatsApp: la persona lo envía. Sin await, para que el navegador no bloquee la ventana
+function fzRecordar() {
+  const f = fzActual();
+  if (!f || f.pagada) return;
+  enviarRutaWA('Hola, *' + fzNombre(f.empresa_id) + '*. 👋\n\nTe recordamos la factura de *Fino Transportes* ' + fzPeriodoTxt(f) + ':\n*' + usd(f.monto_usd) + '*\n\nPuedes ver el detalle, pagar y cargar tu comprobante aquí:\n'
+    + location.href.split(/[?#]/)[0] + '\n\nSi ya pagaste, carga tu comprobante. ¡Gracias! 💚', fzEmpresa(f.empresa_id)?.telefono);
 }
 function fzElegirArchivo() { if (!fz.ocupado) $('fz-archivo').click(); }
 // Orden seguro: subir, guardar la ruta y solo entonces borrar el anterior
@@ -7970,7 +8023,7 @@ function fzRealHtml(f, clase) {
   return `<p class="${clase} text-slate-400 break-words">${esc(['Recibes de verdad ' + usd(r.real_usd), r.total_bs != null ? pgBs(r.total_bs) : '', r.tasa_cobro != null ? 'tasa ' + pgNumero(r.tasa_cobro) : '', r.tasa_binance != null ? 'Binance ' + pgNumero(r.tasa_binance) : ''].filter(Boolean).join(' · '))}</p>`;
 }
 function fzEstadoHtml(f) {
-  const [t, c] = f.pagada ? ['Pagada', OK] : f.visible_cliente ? ['La empresa la ve', 'border-slate-700 text-slate-300'] : ['Borrador', WARN];
+  const [t, c] = f.pagada ? ['Pagada', OK] : f.cerrada_en ? ['Cerrada: por cobrar', WARN] : f.visible_cliente ? ['La empresa la ve', 'border-slate-700 text-slate-300'] : ['Borrador', WARN];
   return `<span class="inline-block text-base sm:text-sm px-2 py-0.5 rounded-full border ${c}">${t}</span>`;
 }
 function fzFormHtml(f) {
@@ -7988,8 +8041,27 @@ function fzFormHtml(f) {
     <div class="flex flex-wrap gap-2"><button type="submit" class="${FZ_AZUL}" ${fz.ocupado ? 'disabled' : ''}>${fz.ocupado ? 'Guardando…' : fz.editando ? 'Guardar cambios' : 'Agregar'}</button>${fz.editando ? fzBoton(FZ_GRIS, 'fzCancelarEdicion()', 'Cancelar') : ''}</div>
   </form>`;
 }
+// A la vista, lo de cada estado; lo demás va en «Más opciones» (abierto solo en la factura donde se tocó)
+function fzAccionesHtml(f, cerrada) {
+  const abierto = fz.mas === f.id, imprimir = (c) => fzBoton(c, 'fzPdf()', 'Imprimir / guardar PDF');
+  const vista = f.pagada ? imprimir(FZ_AZUL)
+    : cerrada ? fzBoton(FZ_VERDE, 'fzPagar(true)', 'Marcar pagada') + fzBoton(FZ_GRIS, 'fzRecordar()', 'Recordar por WhatsApp')
+    : fzBoton(FZ_AZUL, 'fzCerrar(true)', 'Cerrar factura') + fzBoton(FZ_GRIS, 'fzPagar(true)', 'Marcar pagada');
+  const ver = f.archivo ? fzBoton(FZ_GRIS, 'fzArchivo()', 'Ver archivo') : '';
+  const resto = f.pagada ? ver + fzBoton(FZ_GRIS, 'fzPagar(false)', 'Deshacer pago')
+    : cerrada ? fzBoton(FZ_GRIS, 'fzCerrar(false)', 'Abrir para cambiarla') + imprimir(FZ_GRIS) + ver
+    : imprimir(FZ_GRIS) + fzBoton(FZ_GRIS, `fzMostrar(${!f.visible_cliente})`, f.visible_cliente ? 'Ocultar a la empresa' : 'Mostrar a la empresa')
+      + ver + fzBoton(FZ_GRIS, 'fzElegirArchivo()', f.archivo ? 'Cambiar archivo' : 'Adjuntar archivo') + (f.archivo ? fzBoton(FZ_GRIS, 'fzQuitarArchivo()', 'Quitar archivo') : '');
+  return `<div class="border-t border-slate-800 pt-3 space-y-3">
+    <div class="flex flex-wrap gap-3">${vista}</div>
+    <button type="button" id="fz-mas" class="min-h-[44px] text-base sm:text-sm text-slate-300 underline" aria-expanded="${abierto}" aria-controls="fz-mas-caja" onclick="fzMas()">${abierto ? 'Menos opciones' : 'Más opciones'}</button>
+    <div id="fz-mas-caja" class="space-y-4"${abierto ? '' : ' hidden'}><div class="flex flex-wrap gap-3">${resto}</div>
+      ${f.pagada ? '' : `<div class="border-t border-slate-800 pt-3">${fzBoton(FZ_ROJO, 'fzBorrar()', 'Borrar factura')}</div>`}</div></div>`;
+}
+function fzMas() { fz.mas = fz.mas === fz.abierta ? null : fz.abierta; fz.enfocar = 'fz-mas'; fzPintar(); }
 function fzAbiertaHtml(f) {
   const rs = fz.renglones;
+  const cerrada = !f.pagada && !!f.cerrada_en, fija = f.pagada || cerrada;
   const cabeza = `${fzBoton(FZ_GRIS, 'fzVolver()', '← Volver a la lista')}
     <div class="space-y-1"><p class="text-white font-semibold break-words">${esc(fzNombre(f.empresa_id))}</p>
       <p class="text-base sm:text-sm text-slate-300">${esc(fzPeriodoTxt(f))}${f.numero ? ' · N.º ' + esc(f.numero) : ''}</p>${fzEstadoHtml(f)}${f.pagada ? `<span class="ml-2 text-base sm:text-sm text-slate-400">${f.visible_cliente ? 'La empresa la ve' : 'La empresa no la ve'}</span>` : ''}
@@ -7997,18 +8069,11 @@ function fzAbiertaHtml(f) {
     <p role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(fz.msg)}</p>${fzPagoHtml(f)}`;
   if (fz.fallaDetalle) return cabeza + `<p class="text-base sm:text-sm text-rose-400">No se pudieron cargar los viajes. ${esc(fz.fallaDetalle)}</p>${fzBoton(FZ_AZUL, 'fzDetalle()', 'Reintentar')}`;
   if (!rs) return cabeza + '<p class="text-base sm:text-sm text-slate-400">Cargando…</p>';
-  const acciones = f.pagada ? null : (r) => `<div class="flex flex-wrap justify-end gap-3">${fzBoton(FZ_GRIS, `fzEditar('${esc(r.id)}')`, 'Editar')}${fzBoton(FZ_ROJO, `fzBorrarRenglon('${esc(r.id)}')`, 'Borrar')}</div>`;
+  const acciones = fija ? null : (r) => `<div class="flex flex-wrap justify-end gap-3">${fzBoton(FZ_GRIS, `fzEditar('${esc(r.id)}')`, 'Editar')}${fzBoton(FZ_ROJO, `fzBorrarRenglon('${esc(r.id)}')`, 'Borrar')}</div>`;
   return cabeza + fzDatosHtml(f)
-    + fzCuerpoHtml(f, rs, acciones, f.pagada ? '<p class="text-base sm:text-sm text-slate-300">Está pagada y no se puede cambiar. Para cambiarla o mostrarla, toca «Deshacer pago».</p>' : fzFormHtml(f))
+    + fzCuerpoHtml(f, rs, acciones, f.pagada ? '<p class="text-base sm:text-sm text-slate-300">Está pagada y no se puede cambiar. Para cambiarla o mostrarla, toca «Deshacer pago».</p>' : cerrada ? '<p class="text-base sm:text-sm text-slate-300">Está cerrada y a la empresa se le recuerda cada día hábil hasta que pague.</p>' : fzFormHtml(f))
     + `<p id="fz-msg-accion" role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(fz.msgAccion)}</p>${fzEnlaceHtml(fz.enlace)}${avisoArchivoHtml('fz-aviso', fz.aviso, 'fzVerArchivadas()')}
-    <div class="flex flex-wrap gap-3 border-t border-slate-800 pt-3">
-      ${f.pagada ? '' : fzBoton(FZ_GRIS, `fzMostrar(${!f.visible_cliente})`, f.visible_cliente ? 'Ocultar a la empresa' : 'Mostrar a la empresa')}
-      ${f.pagada ? fzBoton(FZ_GRIS, 'fzPagar(false)', 'Deshacer pago') : fzBoton(FZ_VERDE, 'fzPagar(true)', 'Marcar pagada')}
-      ${fzBoton(FZ_GRIS, 'fzPdf()', 'Imprimir / guardar PDF')}
-      ${f.archivo ? fzBoton(FZ_GRIS, 'fzArchivo()', 'Ver archivo') : ''}
-      ${f.pagada ? '' : fzBoton(FZ_GRIS, 'fzElegirArchivo()', f.archivo ? 'Cambiar archivo' : 'Adjuntar archivo')}
-      ${f.archivo && !f.pagada ? fzBoton(FZ_GRIS, 'fzQuitarArchivo()', 'Quitar archivo') : ''}
-      ${f.pagada ? '' : fzBoton(FZ_ROJO, 'fzBorrar()', 'Borrar factura')}</div>`;
+    ${fzAccionesHtml(f, cerrada)}`;
 }
 function fzNuevaHtml() {
   const n = fz.nueva;
@@ -8212,12 +8277,47 @@ async function verViajesPorSumar() { vsum.ir = true; await mostrar('adelantos');
 
 /* ---------- Facturas de empresas: cliente (solo lectura) ---------- */
 // sesion solo sube al salir: una recarga a mitad de un envío no descarta su resultado
-const CF_NADA = () => ({ lista: [], falla: false, abierta: null, renglones: {}, msg: '', enlace: '', ocupado: false, abrioSola: false, pagos: [], metodos: [], fallaPago: false, pagar: null, forms: {}, eligiendo: null, enviando: null, aviso: null, enfocar: '' });
+const CF_NADA = () => ({ lista: [], falla: false, abierta: null, renglones: {}, msg: '', enlace: '', ocupado: false, abrioSola: false, pagos: [], metodos: [], fallaPago: false, pagar: null, forms: {}, eligiendo: null, enviando: null, aviso: null, enfocar: '', ir: null });
 const cf = { turno: 0, sesion: 0, ...CF_NADA() };
 function cfLimpiar() {
   kpisCobrosC = null;
   cf.turno++; cf.sesion++; Object.assign(cf, CF_NADA());
   $('cf-bloque').classList.add('hidden'); $('cf-cuerpo').innerHTML = ''; $('factura-doc-g').innerHTML = ''; $('cf-archivo').value = '';
+}
+// Aviso de factura cerrada sin pagar: arriba en todas las secciones menos en Cobros
+const cob = { turno: 0, hora: 0, lista: [] };
+function ponerCobroC(facturas, pagos) {
+  cob.turno++;   // una respuesta que venga atrasada ya no cuenta
+  cob.lista = facturas.filter(f => f.cerrada_en && !f.pagada && cpUltimo(pagos, f.id)?.estado !== 'Por revisar').sort((a, b) => String(a.desde).localeCompare(String(b.desde)));
+  pintarCobroC();
+}
+function pintarCobroC() {
+  const l = cob.lista, f = l[0], el = $('c-cobro');
+  el.hidden = !f || !$('c-cobros').classList.contains('hidden');
+  el.innerHTML = !f ? '' : `<div class="flex items-center justify-between gap-4 border-y border-slate-800 py-4">
+    <p class="min-w-0 text-base font-semibold text-amber-300 break-words">${l.length === 1 ? 'Factura por pagar' : l.length + ' facturas por pagar'}${l.length === 1 ? '<span class="hidden sm:inline"> ' + esc(fzPeriodoTxt(f)) + '</span>' : ''}: ${usd(round2(l.reduce((s, x) => s + Number(x.monto_usd || 0), 0)))}</p>
+    <button type="button" class="${FZ_AZUL} shrink-0" onclick="irCobroC('${esc(f.id)}')">Pagar</button></div>`;
+}
+async function cargarCobroC() {
+  if (!clienteCtx) return;
+  const turno = ++cob.turno, empresa = clienteCtx.empresaId;
+  cob.hora = Date.now();
+  let f, p;
+  try {
+    [f, p] = await Promise.all([
+      db.from('facturas_empresas').select('id, desde, hasta, monto_usd, pagada, cerrada_en').eq('empresa_id', empresa).eq('visible_cliente', true).eq('pagada', false).not('cerrada_en', 'is', null),
+      db.from('pagos_empresa').select('factura_id, estado, creado_en').eq('empresa_id', empresa),
+    ]);
+  } catch (e) { f = { error: e }; }
+  if (turno !== cob.turno) return;
+  if (f.error || p.error) ponerCobroC([], []); else ponerCobroC(f.data || [], p.data || []);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && clienteCtx && Date.now() - cob.hora > 120000) cargarCobroC(); });
+// Lleva a la factura con sus datos de pago abiertos
+function irCobroC(id) {
+  Object.assign(cf, { abierta: id, pagar: id, ir: id, abrioSola: true });
+  pestanaCobrosC('cobros');
+  return mostrarC('c-cobros');
 }
 async function cargarFacturasC() {
   if (!clienteCtx) return;
@@ -8237,6 +8337,12 @@ async function cargarFacturasC() {
   if (pendiente) { cf.abrioSola = true; cf.abierta ||= pendiente.id; }
   cfPintar();
   pintarKpisCobrosC();
+  if (!r.error && !p.error) ponerCobroC(cf.lista, cf.pagos);
+  if (cf.ir) {   // viene del botón «Pagar» del aviso
+    const el = $('cf-pago-' + cf.ir);
+    if (el) { el.style.scrollMarginTop = '6rem'; el.scrollIntoView({ block: 'start' }); }
+    cf.ir = null;
+  }
   if (cf.abierta) await cfLeer(cf.abierta);
 }
 async function cfLeer(id) {
@@ -8331,6 +8437,7 @@ async function cfEnviar(ev, id) {
   cf.enviando = null; delete cf.forms[id]; cf.pagar = null;
   cf.pagos = [{ id: pagoId, factura_id: f.id, archivo: ruta, estado: 'Por revisar', creado_en: new Date().toISOString() }, ...cf.pagos];
   cf.enfocar = 'cf-pagar-' + id; cfPintar();
+  ponerCobroC(cf.lista, cf.pagos);
   await cargarFacturasC();
 }
 function cfVerPago(pagoId) {
