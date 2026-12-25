@@ -114,9 +114,8 @@
   let D = null;
   function datos() {
     if (D) return D;
-    // las rutas del panel terminan en su punto fijo: en la demo es la sede inventada
+    // el punto fijo que trae el panel pasa a ser la sede inventada
     if (typeof HESPERIA !== 'undefined') Object.assign(HESPERIA, SEDE);
-    if (typeof HESPERIA_SALIDA !== 'undefined') Object.assign(HESPERIA_SALIDA, SEDE);
     const hoy = hoyF(), sig = habil(hoy, 1);
 
     const choferes = [
@@ -228,7 +227,8 @@
   const filasRuta = (fecha) => datos().rutas.filter(r => r.conductor === CARLOS).flatMap(r => r.ids.map((id, i) => {
     const p = persona(id);
     return { ruta_id: r.id, ruta: r.nombre, turno: r.turno, hora_inicio: r.hora_inicio, destino: r.destino, dias: r.dias, orden: i + 1,
-      pasajero_id: id, pasajero: p.nombre, direccion: p.direccion, zona: p.zona, lat: p.lat, lng: p.lng, ausente: ausente(id, fecha, r.turno) };
+      pasajero_id: id, pasajero: p.nombre, direccion: p.direccion, zona: p.zona, lat: p.lat, lng: p.lng, ausente: ausente(id, fecha, r.turno),
+      sede: 'Edificio Demo', sede_lat: SEDE.lat, sede_lng: SEDE.lng };
   }));
   // Dónde va Carlos: sobre su ruta en curso o, si no, sobre la que sigue
   function miPosicion() {
