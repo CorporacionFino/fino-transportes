@@ -1248,6 +1248,7 @@
           <div id="como-c-inicio" data-como="c-inicio"></div>
           <div id="c-push" hidden></div>
           <div class="tira" id="c-kpis"></div>
+          <section id="c-graf" aria-labelledby="c-graf-titulo" hidden></section>
           <div id="c-hoy" class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
             <div class="px-4 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
               <h3 id="c-hoy-titulo" class="font-semibold text-white">Rutas de hoy</h3>
@@ -6093,8 +6094,8 @@ const compactoC = () => tieneOpcionC('compacto');
 const abiertosC = new Set();   // lo que está abierto, para que un repintado no lo cierre
 const recordarC = (k, si) => { si ? abiertosC.add(k) : abiertosC.delete(k); };
 const plegadoHtml = (clave, titulo, nota, cuerpo) => `<details class="pliega-det" ${abiertosC.has(clave) ? 'open' : ''} ontoggle="recordarC('${esc(clave)}', this.open)"><summary><span class="min-w-0 break-words">${titulo}</span><span class="flecha text-sm text-slate-400 text-right">${nota}</span></summary><div class="pb-3">${cuerpo}</div></details>`;
-const ORDEN_INICIO_C = ['c-accesos', 'c-accesos-msg', 'como-c-inicio', 'c-push', 'c-kpis', 'c-hoy', 'c-vivo'];
-const ORDEN_COMPACTO_C = ['c-kpis', 'c-vivo', 'c-accesos', 'c-accesos-msg', 'c-push', 'c-hoy', 'como-c-inicio'];
+const ORDEN_INICIO_C = ['c-accesos', 'c-accesos-msg', 'como-c-inicio', 'c-push', 'c-kpis', 'c-graf', 'c-hoy', 'c-vivo'];
+const ORDEN_COMPACTO_C = ['c-kpis', 'c-vivo', 'c-accesos', 'c-accesos-msg', 'c-push', 'c-graf', 'c-hoy', 'como-c-inicio'];
 const PLIEGA_C = [['c-hoy', 'Rutas de hoy'], ['c-cond', 'Condiciones del servicio'], ['c-mes', 'Viajes del mes'], ['c-hist', 'Historial de servicios extra']];
 function ponerCompactoC(si) {
   const vista = $('vista-cliente');
@@ -6144,7 +6145,53 @@ function pintarTitulosC() {
   $('como-c-inicio').innerHTML = comoUsarHtml(v ? 'c-inicio-viajes' : compactoC() ? 'c-inicio-compacto' : 'c-inicio');
 }
 
+/* Opción «grafico»: lo que la empresa paga en cada quincena, un punto por factura; la que está en curso va punteada */
+function pagosPorQuincenaC(facturas, pago, dia) {
+  const lista = [];
+  [...facturas].sort((a, b) => a.desde.localeCompare(b.desde)).forEach(f => {
+    const igual = lista.find(q => q.desde === f.desde && q.hasta === f.hasta);
+    if (igual) igual.monto = round2(igual.monto + Number(f.monto_usd)); else lista.push({ desde: f.desde, hasta: f.hasta, monto: Number(f.monto_usd) });
+  });
+  const q = quincenaC(dia);
+  // sin factura todavía: lo que va del corte, solo si ya empezó
+  if (pago && pago.total !== null && q.desde <= dia && !lista.some(x => x.hasta >= q.desde)) lista.push({ ...q, monto: round2(pago.total), abierta: true });
+  return lista.slice(-6);
+}
+function graficoPagosHtml(lista) {
+  if (!lista.length) return '';
+  const cerradas = lista.filter(q => !q.abierta), [b, a] = cerradas.slice(-2).length === 2 ? cerradas.slice(-2) : [null, cerradas.at(-1)];
+  const dif = a && b ? round2(a.monto - b.monto) : 0;
+  const frase = !a ? 'Esta quincena va en ' + usd(lista[0].monto) + '.' : 'Tu última factura fue de ' + usd(a.monto) + '.';
+  const nota = a && b ? (dif ? usd(Math.abs(dif)) + (dif > 0 ? ' más' : ' menos') + ' que la anterior.' : 'Lo mismo que la anterior.') : 'La línea empieza a dibujarse con la próxima quincena.';
+  const ver = [...lista];
+  while (ver.length < 6) {
+    const d = new Date(ver[ver.length - 1].hasta + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 10);
+    ver.push({ ...quincenaCorte(d.toISOString().slice(0, 10)), futura: true });
+  }
+  const tope = Math.max(...lista.map(q => q.monto), 1), x = (i) => (i + .5) / 6 * 100, y = (n) => (1 - n / tope) * 100;
+  const mes = (f) => new Date(f + 'T12:00:00Z').toLocaleDateString('es-VE', { month: 'short', timeZone: 'UTC' }).replace('.', '');
+  const dias = (q) => Number(q.desde.slice(8)) + '–' + Number(q.hasta.slice(8)), meses = (q) => [...new Set([mes(q.desde), mes(q.hasta)])].join('–');
+  const entero = (n) => '$' + String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, '.');
+  return `<div class="crec" style="--tono:var(--verde-marca)"><div class="space-y-1"><h3 id="c-graf-titulo" class="font-semibold text-white">Lo que pagas por quincena</h3>
+      <p class="text-base text-slate-200">${frase}</p><p class="text-base sm:text-sm text-slate-400">${nota}</p></div>
+    <div class="crec-dibujo"><div role="img" aria-label="${esc(lista.map(q => 'Del ' + diaCorto(q.desde) + ' al ' + diaCorto(q.hasta) + ': ' + usd(q.monto) + (q.abierta ? ', todavía no cierra' : '')).join('. '))}"><div class="crec-area"><span class="crec-cero" style="top:100%"></span>
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lista.slice(1).map((q, i) => `<path${q.abierta ? ' class="abierta"' : ''} d="M${x(i).toFixed(2)} ${y(lista[i].monto).toFixed(2)}L${x(i + 1).toFixed(2)} ${y(q.monto).toFixed(2)}"/>`).join('')}</svg>
+      ${lista.map((q, i) => `<span class="crec-p arriba" style="left:${x(i).toFixed(2)}%;top:${y(q.monto).toFixed(2)}%"><b>${entero(q.monto)}</b></span>`).join('')}</div>
+      <div class="crec-fechas">${ver.map(q => `<span${q.futura ? ' class="falta"' : ''}>${dias(q)}<br>${meses(q)}</span>`).join('')}</div></div>
+      ${lista.some((q, i) => i && q.abierta) ? '<p class="crec-clave"><span>Punteado: todavía no cierra</span></p>' : ''}</div></div>`;
+}
+async function cargarGraficoC(pago) {
+  if (!tieneOpcionC('grafico')) return;
+  const ctx = clienteCtx;
+  let r;
+  try { r = await db.from('facturas_empresas').select('desde, hasta, monto_usd').eq('empresa_id', ctx.empresaId).eq('visible_cliente', true); } catch (e) { return; }
+  if (r.error || ctx !== clienteCtx) return;   // sin red se queda el último que se vio
+  const html = graficoPagosHtml(pagosPorQuincenaC(r.data || [], pago, hoy()));
+  $('c-graf').innerHTML = html; $('c-graf').hidden = !html;
+}
+
 function salirCliente() {
+  $('c-graf').innerHTML = ''; $('c-graf').hidden = true;
   planLimpiar();
   clearInterval(relojC); relojC = null;
   clearInterval(relojExtraC); relojExtraC = null;
@@ -6644,6 +6691,7 @@ async function cargarInicioC() {
     const semana = viajes.filter(x => esExtraC(x) && x.fecha >= inicioSemana() && x.fecha <= hoy());
     kpiC = { viajes: vj.error ? null : semana.length, pago: vj.error ? null : pagoQuincenaC(viajes, dias), pend: pend.count ?? 0, factura: facturaDeHoy(fac.data, hoy()) };
     pintarKpisC(0);
+    cargarGraficoC(kpiC.pago);   // sin await
     pintarRutasMapaC();
     pintarRutasHoyC();
     await cargarEstadoRutasC();
@@ -9966,7 +10014,7 @@ async function sfCargar() {
   try {
     r = await Promise.all([
       db.from('servicios_fijos').select('id, empresa_id, dia, hora, origen, origen_lat, origen_lng, destino, destino_lat, destino_lng, pasajero_id, mensaje, num_pasajeros, conductor_id, desde, activo, pago_chofer_usd').eq('quitado', false).order('hora').order('dia'),
-      db.from('empresas').select('id, nombre, activa').order('nombre'),
+      db.from('empresas').select('id, nombre, activa, tarifa_base_mensual_usd').order('nombre'),
       db.from('conductores').select('id, nombre, activo, perfil_id').order('nombre'),
       db.from('pasajeros').select('id, nombre, empresa_id').order('nombre'),
     ]);
@@ -10104,19 +10152,30 @@ function sfFormHtml() {
     <div class="flex flex-wrap gap-2"><button type="submit" class="${FZ_AZUL}" ${off}>${sf.ocupado ? 'Guardando…' : 'Guardar'}</button><button type="button" class="${FZ_GRIS}" onclick="sfCancelar()" ${off}>Cancelar</button></div>
   </form>`;
 }
-function sfFilaHtml(g) {
-  const id = esc(g.ids[0]), linea = 'text-base sm:text-sm break-words';
-  const chofer = g.conductor_id ? sf.choferes.find(c => c.id === g.conductor_id)?.nombre || 'Chofer' : '';
-  const titulo = sfDiasTxt(g.dias) + ' · ' + hora(g.hora);
-  const boton = (k, accion, texto) => `<button type="button" id="sf-${k}-${id}" class="${FZ_GRIS}" onclick="${accion}" aria-label="${texto} ${esc(titulo)}" ${sf.ocupado ? 'disabled' : ''}>${texto}</button>`;
-  return `<li class="py-3 space-y-2"><div><p class="text-slate-100 font-semibold break-words">${esc(titulo)}</p>
-      <p class="${linea} text-slate-200">${esc(g.origen)} → ${esc(g.destino)}</p>
-      <p class="${linea} text-slate-400">${esc(sf.empresas.find(e => e.id === g.empresa_id)?.nombre || 'Empresa')}</p>
-      ${chofer ? `<p class="${linea} text-slate-400">${esc(chofer)}</p>` : `<p class="${linea} text-amber-300">Sin chofer: lo toma el primero que lo acepte</p>`}
-      ${Number(g.pago_chofer_usd) > 0 ? `<p class="${linea} text-slate-400">Al chofer: ${usd(g.pago_chofer_usd)}</p>` : ''}
-      ${g.desde > hoy() ? `<p class="${linea} text-slate-400">Desde el ${esc(fechaC(g.desde))}</p>` : ''}
-      ${g.activo ? '' : `<p class="${linea} text-amber-300">En pausa</p>`}</div>
-    <div class="flex flex-wrap gap-2">${boton('editar', `sfNuevo('${id}')`, 'Editar')}${boton('pausar', `sfPausar('${id}')`, g.activo ? 'Pausar' : 'Reanudar')}</div></li>`;
+// Un servicio puede ir a un sitio unos días y a otro los demás: misma empresa, hora y lugar de salida
+function sfServicios(grupos) {
+  const m = new Map();
+  grupos.forEach(g => {
+    const k = JSON.stringify([g.empresa_id, g.hora, g.origen, g.desde, g.mensaje]);
+    if (m.has(k)) m.get(k).push(g); else m.set(k, [g]);
+  });
+  return [...m.values()].map(l => l.sort((a, b) => a.dias[0] - b.dias[0]));
+}
+function sfFilaHtml(l) {
+  const g = l[0], linea = 'text-base sm:text-sm break-words', emp = sf.empresas.find(e => e.id === g.empresa_id);
+  const chofer = (x) => x.conductor_id ? sf.choferes.find(c => c.id === x.conductor_id)?.nombre || 'Chofer' : '';
+  return `<li class="py-3 space-y-2"><div><p class="text-slate-100 font-semibold break-words">${esc(emp?.nombre || 'Empresa')} · ${esc(hora(g.hora))}</p>
+      ${g.mensaje ? `<p class="${linea} text-slate-200">${esc(g.mensaje)}</p>` : ''}
+      <p class="${linea} text-slate-200">Sale de: ${esc(g.origen)}</p>
+      ${g.desde > hoy() ? `<p class="${linea} text-amber-300">Empieza el ${esc(fechaC(g.desde))}. Antes no sale ningún viaje.</p>` : ''}
+      ${Number(emp?.tarifa_base_mensual_usd) > 0 ? `<p class="${linea} text-slate-400">Va en la factura dentro de la base: no se le cobra aparte.</p>` : ''}</div>
+    <ul class="divide-y divide-slate-800">${l.map(x => {
+      const id = esc(x.ids[0]), dias = sfDiasTxt(x.dias);
+      const boton = (k, accion, texto) => `<button type="button" id="sf-${k}-${id}" class="${FZ_GRIS}" onclick="${accion}" aria-label="${texto} ${esc(dias)}" ${sf.ocupado ? 'disabled' : ''}>${texto}</button>`;
+      return `<li class="py-3 flex flex-wrap items-center justify-between gap-2"><div class="min-w-0"><p class="${linea} text-slate-100"><b>${esc(dias)}</b> → ${esc(x.destino)}</p>
+        <p class="${linea} ${x.conductor_id ? 'text-slate-400' : 'text-amber-300'}">${esc(chofer(x) || 'Sin chofer: lo toma el primero que lo acepte')}${Number(x.pago_chofer_usd) > 0 ? ' · se le pagan ' + usd(x.pago_chofer_usd) : ''}</p>
+        ${x.activo ? '' : `<p class="${linea} text-amber-300">En pausa</p>`}</div>
+        <div class="flex flex-wrap gap-2">${boton('editar', `sfNuevo('${id}')`, 'Editar')}${boton('pausar', `sfPausar('${id}')`, x.activo ? 'Pausar' : 'Reanudar')}</div></li>`; }).join('')}</ul></li>`;
 }
 function sfPintar() {
   const reintentar = `<p role="alert" class="text-base sm:text-sm text-rose-400 break-words">No se pudieron cargar los servicios fijos. ${esc(sf.falla)}</p><button type="button" class="${FZ_AZUL}" onclick="sfCargar()">Reintentar</button>`;
@@ -10124,7 +10183,7 @@ function sfPintar() {
   sf.enfocar = pintarConFoco($('sf-cuerpo'), (sf.falla ? reintentar : '') + (!sf.lista ? (sf.falla ? '' : '<p class="text-base sm:text-sm text-slate-400">Cargando…</p>')
     : `<p role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(sf.msg)}</p>
     ${sf.form ? sfFormHtml() : `<button type="button" id="sf-nuevo" class="${FZ_AZUL}" onclick="sfNuevo()" ${sf.ocupado ? 'disabled' : ''}>Agregar servicio fijo</button>`}
-    ${grupos.length ? `<ul class="divide-y divide-slate-800">${grupos.map(sfFilaHtml).join('')}</ul>` : '<p class="text-base sm:text-sm text-slate-400">Todavía no hay servicios fijos.</p>'}`), sf.enfocar);
+    ${grupos.length ? `<ul class="divide-y divide-slate-800">${sfServicios(grupos).map(sfFilaHtml).join('')}</ul>` : '<p class="text-base sm:text-sm text-slate-400">Todavía no hay servicios fijos.</p>'}`), sf.enfocar);
 }
 
 /* ---------- Cuánto deja cada empresa (solo administrador) ---------- */
