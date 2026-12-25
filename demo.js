@@ -418,7 +418,7 @@
     push_clave_publica: () => 'ZGVtbw',
 
     /* Empresa */
-    cliente_opciones: () => ['menu_lateral', 'turnos', 'dias_no_trabajados'],
+    cliente_opciones: () => ['menu_lateral', 'turnos', 'dias_no_trabajados', 'compacto'],
     cliente_empresa: () => [datos().empresa],
     cliente_rutas: () => datos().rutas.map(r => ({ id: r.id, nombre: r.nombre, turno: r.turno, hora_inicio: r.hora_inicio, destino: r.destino, dias: r.dias,
       chofer: chofer(r.conductor).nombre, placa: chofer(r.conductor).placa, vehiculo: 'Sedán blanco',

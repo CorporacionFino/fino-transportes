@@ -499,6 +499,16 @@
     #mr-lista button[data-elegir] { min-height: 56px !important; }
     #ahora-toca [data-aviso-inicio] button { min-height: 56px !important; font-size: 1.125rem !important; }
     #c-vivo { scroll-margin-top: 8rem; }
+    /* Panel recogido (opción «compacto»): cada bloque es un renglón que se abre al tocarlo */
+    .compacta :is(#c-vivo-ayuda, #c-lista-vivo), .compacta .pliega > :not(.pliega-boton), .pliega-nota:empty { display: none !important; }
+    .compacta .pliega.abierta > :not(.pliega-boton):not(:nth-child(2)) { display: block !important; }
+    .compacta .pliega { padding: 0 !important; }
+    .pliega-boton, .pliega-det > summary { display: flex; align-items: center; justify-content: space-between; gap: .25rem 1rem; width: 100%; min-height: 52px; padding: .5rem 0; text-align: left; cursor: pointer; list-style: none; }
+    .pliega-det > summary::-webkit-details-marker { display: none; }
+    .pliega-boton[aria-expanded="true"] .flecha::after { content: ' ▴'; }
+    .compacta #mapa-cliente { height: 50vh; }
+    .compacta #c-inicio .accesos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .compacta #c-inicio .accesos button { min-height: 52px; }
     @media (min-width: 768px) { #ayuda-panel { position: absolute; top: 100%; right: .75rem; padding: .5rem; background: var(--superficie); border: 1px solid var(--linea-fuerte); border-radius: var(--radio); } }
     html.letra-grande { font-size: 120%; --cabecera: 76px; }
     @media print { html.letra-grande { font-size: 100%; } }
@@ -1238,7 +1248,7 @@
           <div id="como-c-inicio" data-como="c-inicio"></div>
           <div id="c-push" hidden></div>
           <div class="tira" id="c-kpis"></div>
-          <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+          <div id="c-hoy" class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
             <div class="px-4 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
               <h3 id="c-hoy-titulo" class="font-semibold text-white">Rutas de hoy</h3>
               <span id="c-hoy-fecha" class="text-xs text-slate-400"></span>
@@ -1293,12 +1303,12 @@
             <input type="file" id="cf-archivo" accept="application/pdf,image/jpeg,image/png" class="hidden" aria-label="Comprobante de pago" onchange="cfElegido(this)" />
           </div>
           <div class="grid grid-cols-1 md:grid-cols-3 gap-3" id="c-cobros-kpis"></div>
-          <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <div id="c-cond" class="bg-slate-900 border border-slate-800 rounded-xl p-4">
             <h3 class="font-semibold text-white mb-2">Condiciones del servicio</h3>
             <ul id="c-condiciones" class="text-sm space-y-1"></ul>
             <p class="text-xs text-slate-400 mt-3">Los montos son estimados con los viajes registrados. La factura final la confirma Fino Transportes.</p>
           </div>
-          <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+          <div id="c-mes" class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
             <div class="px-4 py-3 border-b border-slate-800"><h3 class="font-semibold text-white">Detalle del mes</h3></div>
             <div class="overflow-x-auto" id="c-cobros-tabla"></div>
           </div>
@@ -1362,7 +1372,7 @@
             <p id="cx-lista-msg" role="status" tabindex="-1" class="text-sm"></p>
             <ul id="c-extra-lista" class="divide-y divide-slate-800 text-sm"></ul>
           </div>
-          <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+          <div id="c-hist" class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
             <div>
               <h3 class="font-semibold text-white">Historial de servicios extra</h3>
               <p class="text-xs text-slate-400">Servicios ya realizados, por mes. El precio aparece cuando Fino lo registra en tus Cobros.</p>
@@ -2046,6 +2056,7 @@ const accesoHtml = (icono, texto, accion) => `<button type="button" onclick="${a
 const COMO_USAR = {
   chofer: ['Mira «Ahora te toca»: es tu próximo viaje.', 'Antes de la ruta te llega un aviso. Si todavía vas de camino, toca «Iniciar» y luego «Ya salí y voy en camino».', 'En el punto de inicio, toca «Iniciar».', 'Al llegar, toca «Finalizar».', 'Si quieres cambiar el orden de hoy, toca «Elegir a quién llevo primero» (en la mañana dice «busco»).'],
   'c-inicio': ['Toca el botón grande de lo que quieres hacer.', 'Abajo ves tus rutas de hoy.', 'Si tienes una duda, toca «Ayuda».'],
+  'c-inicio-compacto': ['Arriba ves lo que pagas y, debajo, el mapa con tus carros.', 'Toca «Mañana», «Tarde» o «Noche» para ver esas rutas.', 'Toca «Rutas de hoy» para ver la hora y el chofer de cada una.', 'Si tienes una duda, toca «Ayuda».'],
   'c-inicio-viajes': ['Toca el botón grande de lo que quieres hacer.', 'Abajo ves tus viajes de hoy.', 'Si tienes una duda, toca «Ayuda».'],
   'c-extra': ['Escribe la fecha, de dónde salen y a dónde van.', 'Toca «Enviar solicitud».', 'Aquí mismo verás la respuesta.'],
   'c-avisos': ['Elige qué quieres avisar.', 'Marca a las personas o escribe qué pasó.', 'Toca «Enviar aviso».'],
@@ -6077,6 +6088,36 @@ async function leerOpcionesC() {
   } catch (e) { console.warn('Opciones del cliente:', e); }
   return [];
 }
+/* Opción «compacto»: el dinero y el mapa primero, y el resto recogido en renglones que se abren al tocarlos */
+const compactoC = () => tieneOpcionC('compacto');
+const abiertosC = new Set();   // lo que está abierto, para que un repintado no lo cierre
+const recordarC = (k, si) => { si ? abiertosC.add(k) : abiertosC.delete(k); };
+const plegadoHtml = (clave, titulo, nota, cuerpo) => `<details class="pliega-det" ${abiertosC.has(clave) ? 'open' : ''} ontoggle="recordarC('${esc(clave)}', this.open)"><summary><span class="min-w-0 break-words">${titulo}</span><span class="flecha text-sm text-slate-400 text-right">${nota}</span></summary><div class="pb-3">${cuerpo}</div></details>`;
+const ORDEN_INICIO_C = ['c-accesos', 'c-accesos-msg', 'como-c-inicio', 'c-push', 'c-kpis', 'c-hoy', 'c-vivo'];
+const ORDEN_COMPACTO_C = ['c-kpis', 'c-vivo', 'c-accesos', 'c-accesos-msg', 'c-push', 'c-hoy', 'como-c-inicio'];
+const PLIEGA_C = [['c-hoy', 'Rutas de hoy'], ['c-cond', 'Condiciones del servicio'], ['c-mes', 'Viajes del mes'], ['c-hist', 'Historial de servicios extra']];
+function ponerCompactoC(si) {
+  const vista = $('vista-cliente');
+  if (vista.classList.contains('compacta') === si) return;
+  vista.classList.toggle('compacta', si);
+  (si ? ORDEN_COMPACTO_C : ORDEN_INICIO_C).forEach(id => $('c-inicio').appendChild($(id)));
+  PLIEGA_C.forEach(([id, titulo]) => {
+    const el = $(id);
+    el.classList.toggle('pliega', si); el.classList.remove('abierta');
+    if (!si) return el.querySelector('.pliega-boton')?.remove();
+    el.insertAdjacentHTML('afterbegin', `<button type="button" class="pliega-boton" aria-expanded="false" onclick="abrirBloqueC(this)"><span class="font-semibold text-white shrink-0">${titulo}</span><span class="flecha text-sm text-slate-400 text-right"><span id="${id}-nota" class="pliega-nota"></span></span></button>`);
+  });
+}
+function abrirBloqueC(b) { b.setAttribute('aria-expanded', String(b.parentElement.classList.toggle('abierta'))); }
+// Los viajes por día: un renglón por fecha
+function viajesPorDiaC(filas, clave) {
+  const dias = [...new Set(filas.map(x => x.fecha))];
+  if (!dias.length) return tablaViajesC(filas);
+  return '<div class="divide-y divide-slate-800">' + dias.map(d => {
+    const del = filas.filter(x => x.fecha === d), monto = sumaCobroC(del);
+    return plegadoHtml(clave + d, '<span class="text-slate-100">' + esc(fechaC(d)) + '</span>', del.length + ' viaje' + (del.length === 1 ? '' : 's') + (monto ? ' · ' + usd(monto) : ''), tablaViajesC(del));
+  }).join('') + '</div>';
+}
 const CANCELADA_C = 'Cancelado por el cliente';
 const AUTO_C = 'Registrado automáticamente';
 const SOL_TIPO = { servicio_extra: 'Servicio extra', aviso_pasajero: 'Pasajero no viaja', reporte: 'Problema o reclamo' };
@@ -6100,7 +6141,7 @@ function pintarTitulosC() {
   $('c-vivo-titulo').textContent = v ? 'Tus viajes en vivo' : 'Tus rutas en vivo';
   $('c-vivo-ayuda').textContent = tieneOpcionC('turnos') ? 'Elige el turno; toca ' + (v ? 'un viaje para verlo solo' : 'una ruta para verla sola') + ' en el mapa.'
     : 'Elige ' + (v ? 'un viaje para verlo solo' : 'una ruta para verla sola') + ' en el mapa, o "' + (v ? 'Todos los viajes' : 'Todas las rutas') + '".';
-  $('como-c-inicio').innerHTML = comoUsarHtml(v ? 'c-inicio-viajes' : 'c-inicio');
+  $('como-c-inicio').innerHTML = comoUsarHtml(v ? 'c-inicio-viajes' : compactoC() ? 'c-inicio-compacto' : 'c-inicio');
 }
 
 function salirCliente() {
@@ -6110,7 +6151,8 @@ function salirCliente() {
   if (mapaC) { Object.values(trazosC).forEach(c => mapaC.mapa.removeLayer(c)); Object.values(marcasC).forEach(m => mapaC.mapa.removeLayer(m)); }
   sedeC?.remove(); sedeC = null;
   trazosC = {}; marcasC = {}; primeraC = true; clienteCtx = null; estadoC = {}; estadoCt = 0; rutaSelC = null; filasVivoC = []; turnoElegidoC = null; turnoAutoC = null;
-  opcionesC = []; $('vista-cliente').classList.remove('menu-lateral');
+  opcionesC = []; $('vista-cliente').classList.remove('menu-lateral'); abiertosC.clear();
+  if ($('vista-cliente').classList.contains('compacta')) ponerCompactoC(false);
   viajesC = []; viajesFirma = ''; viajesFalla = false; viajesTurno++; rutasC = rutasC.filter(r => !r.esViaje);
   pintarTitulosC();
   $('c-accesos-msg').textContent = '';
@@ -6137,7 +6179,7 @@ function pedirViajeC() {
   if (!editExtraC && !abiertoExtraC) abrirNuevoExtraC();
 }
 // «sin_traslado_hoy» cambia el botón de avisar por «Hoy no hay traslado»; «sin_avisar_pasajeros» solo lo quita
-const accesosHtmlC = (pantallas) => ACCESOS_C.filter(a => pantallas.includes(a[0])).map(a => {
+const accesosHtmlC = (pantallas) => ACCESOS_C.filter(a => pantallas.includes(a[0]) && !(compactoC() && ['c-inicio', 'c-cobros'].includes(a[0]))).map(a => {
   if (a[0] !== 'c-avisos') return accesoHtml(a[1], a[2], a[3]);
   if (tieneOpcionC('sin_traslado_hoy')) return accesoHtml(a[1], 'Hoy no hay traslado', 'sinTrasladoHoyC(this)');
   return tieneOpcionC('sin_avisar_pasajeros') ? '' : accesoHtml(a[1], a[2], a[3]);
@@ -6181,6 +6223,7 @@ async function panelCliente(p, opciones = []) {
   pasExtraC.manual = extraGeneralC(); pintarModoExtraC();
   const lateral = tieneOpcionC('menu_lateral');
   $('vista-cliente').classList.toggle('menu-lateral', lateral);
+  if (compactoC()) ponerCompactoC(true);
   $('cc-tabs').hidden = !tieneOpcionC('dias_no_trabajados');
   pintarTitulosC();
   clienteCtx = { empresaId: p.empresa_id, nombre: p.nombre_completo };
@@ -6484,6 +6527,10 @@ var kpisCobrosC = null;   // { pago, mes } de la última carga; se repinta tambi
 function pintarKpisCobrosC() {
   if (!kpisCobrosC) return;
   // Con la factura de estos días a la vista, los estimados sobran
+  if (compactoC()) {
+    $('c-cobros-kpis').innerHTML = !cf.falla && facturaDeHoy(cf.lista, hoy()) ? '' : dineroC(kpisCobrosC.pago, null);
+    return;
+  }
   $('c-cobros-kpis').innerHTML = !cf.falla && facturaDeHoy(cf.lista, hoy()) ? '' : tarjetasQuincenaC(kpisCobrosC.pago) + kpisCobrosC.mes;
 }
 
@@ -6514,10 +6561,28 @@ function filaViajeC(r) {
       <div><p class="text-slate-100">${esc(r.nombre)}</p><p class="text-xs text-slate-400">${esc(quien)}</p></div>
       <div class="flex flex-wrap items-center gap-3">${insigniaEstadoRutaC(r)}${estado === 'en_curso' ? `<button type="button" onclick="verViajeC('${esc(r.id)}')" class="min-h-[44px] sm:min-h-0 text-sm sm:text-xs text-blue-400 hover:text-blue-300">Ver en el mapa</button>` : ''}</div></li>`;
 }
+function rutasHoyCompactasC(orden) {
+  const enVivo = new Set(filasVivoC.map(u => u.ruta_id));
+  const verla = (id) => enVivo.has(id) ? `<button type="button" onclick="centrarCarroC('${esc(id)}')" class="min-h-[44px] text-sm text-blue-400 underline">Ver en el mapa</button>` : '';
+  const fila = (id, titulo, detalle, estado) => `<li class="py-3 flex flex-wrap items-center justify-between gap-2"><div class="min-w-0"><p class="text-slate-100">${titulo}</p><p class="text-xs text-slate-400 break-words">${detalle}</p></div>
+    <div class="flex flex-wrap items-center gap-3">${estado}${verla(id)}</div></li>`;
+  const extras = filasVivoC.filter(u => !rutasC.some(r => r.id === u.ruta_id));
+  const html = extras.map(u => fila(u.ruta_id, 'Servicio extra', esc([u.chofer, u.placa].filter(Boolean).join(' · ')), insigniaEstadoHtml({ estado: 'en_curso', iniciada_en: u.iniciada_en }).replace(' desde las -', ''))).join('')
+    + (orden.length ? porTurno(orden).map(([turno, del]) => `<li class="pt-3 pb-1"><h4 class="text-xs font-semibold text-slate-400">${turno}</h4></li>` + del.map(r =>
+      fila(r.id, esc(r.nombre) + ' · ' + esc(hora(r.hora_inicio)), (r.chofer ? esc(r.chofer) : 'Sin chofer asignado') + (r.placa ? ' · ' + esc(r.placa) : '') + ' · ' + esc(textoPasajerosC(r)), insigniaEstadoRutaC(r))).join('')).join('')
+      : '<li class="py-4 text-slate-400">Tu empresa todavía no tiene rutas fijas.</li>');
+  const ul = $('c-rutas-hoy');
+  if (ul._html !== html) ul.innerHTML = ul._html = html;
+  const cuenta = (...e) => orden.filter(r => e.includes(estadoC[r.id]?.estado)).length;
+  const n = cuenta('en_curso') + extras.length, fin = cuenta('finalizada'), faltan = cuenta('programada', 'por_iniciar'), sin = cuenta('no_iniciada');
+  $('c-hoy-nota').textContent = [n && n + ' en curso', fin && fin + (fin === 1 ? ' terminada' : ' terminadas'), faltan && faltan + ' por salir', sin && sin + ' sin salida'].filter(Boolean).join(' · ') || (orden.length ? 'Hoy no salen' : '');
+}
 function pintarRutasHoyC() {
   const conViajes = tieneOpcionC('viajes_en_vivo');
   $('c-hoy-fecha').textContent = fechaC(hoy());
   const orden = [...rutasC].sort((a, b) => String(a.hora_inicio).localeCompare(String(b.hora_inicio)));
+  if (compactoC()) return rutasHoyCompactasC(orden);
+  $('c-rutas-hoy')._html = '';
   const grupos = tieneOpcionC('turnos') ? porTurno(orden) : [['', orden]];
   $('c-rutas-hoy').innerHTML = orden.length ? grupos.map(([turno, del]) => (turno ? `<li class="px-4 py-1.5 bg-slate-950/40"><h4 class="text-xs font-semibold text-slate-400">${turno}</h4></li>` : '')
     + del.map(r => r.esViaje ? filaViajeC(r) : `<li class="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
@@ -6539,7 +6604,19 @@ async function cargarEstadoRutasC() {
   pintarRutasHoyC();
 }
 
+// Un solo monto: la factura de estos días o lo que va del corte
+function dineroC(p, factura, destino = '') {
+  if (factura) return tarjetasQuincenaC(p, destino, factura);
+  const nota = !p ? '' : p.total === null ? SIN_DIAS : p.periodo + (p.n ? ' · incluye ' + p.n + ' servicio' + (p.n === 1 ? '' : 's') + ' extra' : '') + (p.desc ? ' · menos ' + usd(p.desc) + ' por días no trabajados' : '');
+  return tarjeta('Pago de esta quincena', p && p.total !== null ? usd(p.total) : '-', nota, 'text-emerald-300', destino);
+}
 function pintarKpisC(nVivo) {
+  if (compactoC()) {
+    const html = dineroC(kpiC.pago, kpiC.factura, 'c-cobros') + (kpiC.pend ? tarjeta('Solicitudes pendientes', kpiC.pend, 'esperan respuesta de Fino', 'text-amber-300', 'c-extra') : '');
+    if ($('c-kpis')._html !== html) $('c-kpis').innerHTML = $('c-kpis')._html = html;   // se repinta cada 8 s: solo si cambia
+    return;
+  }
+  $('c-kpis')._html = '';
   $('c-kpis').innerHTML =
     tarjeta('Carros en vivo', String(nVivo), tieneOpcionC('viajes_en_vivo') ? 'viajes en curso' : 'rutas y servicios extra en curso', nVivo ? 'text-emerald-300' : 'text-white') +
     tarjeta('Viajes extra esta semana', kpiC.viajes ?? '-', 'sin contar las rutas diarias', 'text-white', 'c-viajes') +
@@ -6612,7 +6689,7 @@ function pintarTurnosC() {
   $('c-leyenda').innerHTML = botonesTurnoHtml(turno, 'elegirTurnoC')
     + (del.length > 1 ? `<div class="w-full flex flex-wrap gap-2" role="group" aria-label="Rutas de ${turno.toLowerCase()}">${del.map(r =>
       chipRutaHtml(`elegirRutaC(${rutaSelC === r.id ? 'null' : "'" + esc(r.id) + "'"})`, rutaSelC === r.id,
-        nombreTurno(r) + (r.chofer ? ' · ' + r.chofer : esDiaria(r.turno) ? ' · sin chofer' : ''), colorRutaC(r.id))).join('')}</div>` : '')
+        compactoC() ? (esDiaria(r.turno) ? r.chofer || 'Sin chofer' : r.nombre) : nombreTurno(r) + (r.chofer ? ' · ' + r.chofer : esDiaria(r.turno) ? ' · sin chofer' : ''), colorRutaC(r.id))).join('')}</div>` : '')
     + avisoTurnoHtml(turno, del, r => !r.esViaje && !(r.paradas || []).length, 'Todavía no hay lista para hoy.');
 }
 function elegirTurnoC(turno) {
@@ -6714,6 +6791,7 @@ function pintarVivoC() {
     : '<li class="px-4 py-6 text-center text-slate-400">' + (tieneOpcionC('viajes_en_vivo') ? 'Ningún carro va en camino ahora mismo. Aparece aquí cuando el chofer inicia el viaje.' : 'Ningún carro de tu empresa está en ruta ni en un servicio extra ahora mismo. Aparecen aquí cuando el chofer inicia la ruta o el servicio.') + '</li>';
   $('c-vivo-estado').textContent = filas.length ? `${filas.length} en vivo · se actualiza solo` : 'Sin carros en vivo';
   pintarKpisC(filas.length);
+  if (compactoC()) pintarRutasHoyC();
 }
 
 function tablaViajesC(filas) {
@@ -6739,7 +6817,9 @@ async function cargarViajesC() {
     const fijas = rutasC.filter(r => !r.esViaje);
     const grupos = tieneOpcionC('turnos') ? porTurno(fijas) : [['', fijas]];
     $('c-rutas').innerHTML = fijas.length ? grupos.map(([turno, del]) => (turno ? `<h4 class="md:col-span-2 text-xs font-semibold text-slate-400">${turno}</h4>` : '')
-      + del.map(r => `<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-1">
+      + del.map(r => compactoC() ? plegadoHtml('ruta-' + r.id, `<span style="background:${colorRutaC(r.id)}" class="inline-block w-3 h-3 rounded-full mr-2"></span><span class="font-semibold text-slate-100">${esc(r.nombre)}</span> <span class="text-sm text-slate-300">${esc(hora(r.hora_inicio))}</span>`, esc(r.chofer || 'Sin chofer'),
+        `<div class="space-y-1 text-sm text-slate-300">${insigniaEstadoRutaC(r)}<p>${esc([r.dias, r.placa, r.vehiculo].filter(Boolean).join(' · '))}</p><p>Destino: ${esc(r.destino || '-')}</p>${(r.paradas || []).length ? '<ol class="list-decimal pl-5">' + r.paradas.map(p => '<li>' + (p.ausente ? '<s>' + esc(p.nombre) + '</s> (no viaja)' : esc(p.nombre)) + '</li>').join('') + '</ol>' : '<p>Sin pasajeros cargados para hoy</p>'}</div>`)
+        : `<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-1">
         <p class="text-lg font-semibold text-white"><span style="background:${colorRutaC(r.id)}" class="inline-block w-3 h-3 rounded-full mr-2"></span>${esc(nombreTurno(r))} <span class="text-xs text-slate-400">${esc(r.dias || '')}</span></p>
         <p class="text-sm text-slate-300">Chofer: ${r.chofer ? esc(r.chofer) : '<span class="text-amber-300">Sin asignar</span>'}${r.placa ? ' · ' + esc(r.placa) : ''}${r.vehiculo ? ' (' + esc(r.vehiculo) + ')' : ''}</p>
         <p class="text-sm text-slate-300">Sale a las ${esc(hora(r.hora_inicio))} · destino ${esc(r.destino || '-')}</p>
@@ -6749,7 +6829,7 @@ async function cargarViajesC() {
     const d = $('c-v-desde').value || null, h = $('c-v-hasta').value || null;
     const { data, error } = await db.rpc('cliente_viajes', { p_desde: d, p_hasta: h });
     if (error) throw new Error(error.message);
-    $('c-viajes-tabla').innerHTML = tablaViajesC(data || []);
+    $('c-viajes-tabla').innerHTML = compactoC() ? viajesPorDiaC(data || [], 'viaje-') : tablaViajesC(data || []);
   } catch (e) {
     $('c-viajes-tabla').innerHTML = `<p class="px-4 py-6 text-rose-400">No se pudieron cargar los viajes: ${esc(textoFallo(e))}</p>`;
   }
@@ -6777,12 +6857,22 @@ async function cargarCobrosC() {
     $('c-condiciones').innerHTML = e ? li('Base mensual', e.tarifa_base_mensual_usd != null ? usd(e.tarifa_base_mensual_usd) : '') +
       li('Por pasajero al día', e.tarifa_por_pasajero_usd != null ? usd(e.tarifa_por_pasajero_usd) : '') +
       li('Rutas incluidas', inc) + li('Período de facturación', e.periodo_facturacion) + li('Día de corte', e.dia_corte) : '';
-    $('c-cobros-tabla').innerHTML = tablaViajesC(delMes);
+    $('c-cobros-tabla').innerHTML = compactoC() ? viajesPorDiaC(delMes, 'cobro-') : tablaViajesC(delMes);
+    if (compactoC()) $('c-mes-nota').textContent = delMes.length + ' viaje' + (delMes.length === 1 ? '' : 's');
   } catch (e) {
     $('c-cobros-tabla').innerHTML = `<p class="px-4 py-6 text-rose-400">No se pudieron cargar los cobros: ${esc(textoFallo(e))}</p>`;
   }
 }
 
+// Recogido: a la vista lo que sigue pendiente o por venir; lo demás, en «Anteriores»
+function listaSolicitudesC(data, html, clave) {
+  const todas = (l) => l.map(s => html(s)).join('');
+  if (!compactoC()) return todas(data);
+  const vieja = s => !!s.servicio_finalizado_en || s.respuesta === CANCELADA_C || s.estado === 'Rechazada' || (s.estado !== 'Pendiente' && (s.fecha || String(s.creado_en).slice(0, 10)) < hoy() && !s.servicio_iniciado_en);
+  const viejas = data.filter(vieja), vivas = data.filter(s => !vieja(s));
+  return (todas(vivas) || '<li class="py-4 text-slate-400">No tienes nada pendiente.</li>')
+    + (viejas.length ? '<li>' + plegadoHtml(clave, '<span class="font-semibold text-white">Anteriores</span>', String(viejas.length), '<ul class="divide-y divide-slate-800">' + todas(viejas) + '</ul>') + '</li>' : '');
+}
 function itemSolicitud(s, conEmpresa = false) {
   const datos = s.tipo === 'servicio_extra'
     ? [['Cuándo', esc(fechaC(s.fecha)) + (s.hora ? ', ' + esc(hora(s.hora)) : '')], ['Recorrido', esc(s.origen || '-') + ' → ' + esc(s.destino || '-')], ['Pasajeros', esc(s.num_pasajeros || '?') + (s.pasajeros_nombres ? ': ' + esc(s.pasajeros_nombres) : '')]]
@@ -6846,7 +6936,7 @@ async function cargarSolicitudesC(tipos, ulId) {
   if (tipos.join() === 'servicio_extra') consulta = consulta.is('sentido', null);   // los planificados van en «Planificación»
   const { data, error } = await consulta.order('creado_en', { ascending: false }).limit(30);
   $(ulId).innerHTML = error ? `<li class="py-3 text-rose-400">No se pudo cargar: ${esc(textoFallo(error))} · Revisa tu conexión y vuelve a entrar.</li>`
-    : (data || []).length ? data.map(s => ulId === 'c-extra-lista' ? tarjetaExtraC(s) : itemSolicitud(s)).join('') : '<li class="py-4 text-slate-400">Todavía no has enviado nada.</li>';
+    : (data || []).length ? listaSolicitudesC(data, ulId === 'c-extra-lista' ? tarjetaExtraC : itemSolicitud, ulId) : '<li class="py-4 text-slate-400">Todavía no has enviado nada.</li>';
   if (!error && ulId === 'c-extra-lista') revisarEdicionExtraC(data || []);
   // sin haber podido cargar nunca, el formulario sale como siempre
   if (error && ulId === 'c-extra-lista' && !Object.keys(solExtraC).length) { abiertoExtraC = true; pintarFormExtraC(); }
@@ -9006,11 +9096,17 @@ function cfPagoHtml(f) {
       <button type="submit" id="cf-enviar-${id}" class="${FZ_AZUL}" ${off}>${cf.enviando === f.id ? 'Enviando…' : 'Enviar comprobante'}</button></form>`);
 }
 function cfPintar() {
+  // Recogido: a la vista las que faltan por pagar (o la última) y las demás en «Facturas anteriores»
+  const vista = !compactoC() ? cf.lista : cf.lista.some(f => !f.pagada) ? cf.lista.filter(f => !f.pagada) : cf.lista.slice(0, 1);
+  const otras = (cf.lista || []).filter(f => !vista.includes(f));
   $('cf-bloque').classList.toggle('hidden', !cf.falla && !cf.lista.length);
   const boton = (clase, accion, texto, id = '', extra = '') => `<button type="button"${id ? ` id="${id}"` : ''} class="${clase}" onclick="${accion}" ${extra} ${cf.ocupado ? 'disabled' : ''}>${texto}</button>`;
   cf.enfocar = pintarConFoco($('cf-cuerpo'), cf.falla ? `<p class="text-base sm:text-sm text-rose-400">No se pudieron cargar tus facturas.</p>${boton(FZ_AZUL, 'cargarFacturasC()', 'Reintentar')}`
     : `<p role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(cf.msg)}</p>${fzEnlaceHtml(cf.enlace)}
-    <ul class="divide-y divide-slate-800">${cf.lista.map(f => {
+    ${cfListaHtml(vista, boton)}${otras.length ? plegadoHtml('facturas', '<span class="font-semibold text-white">Facturas anteriores</span>', String(otras.length), cfListaHtml(otras, boton)) : ''}`, cf.enfocar);
+}
+function cfListaHtml(lista, boton) {
+  return `<ul class="divide-y divide-slate-800">${lista.map(f => {
       const id = esc(f.id), abierta = cf.abierta === f.id, rs = cf.renglones[f.id], p = cpUltimo(cf.pagos, f.id);
       const revisando = !f.pagada && p?.estado === 'Por revisar', ver = p && (revisando || (f.pagada && p.estado === 'Confirmado'));
       const verBoton = ver ? boton(FZ_GRIS, `cfVerPago('${esc(p.id)}')`, 'Ver comprobante', 'cf-ver-' + id) : '';
@@ -9024,7 +9120,7 @@ function cfPintar() {
       <div class="flex flex-wrap gap-2">${pagar}${verBoton}${boton(f.pagada ? FZ_AZUL : FZ_GRIS, `cfDetalle('${id}')`, abierta ? 'Ocultar detalle' : 'Ver detalle', 'cf-det-' + id)}${boton(FZ_GRIS, `cfPdf('${id}')`, 'Descargar PDF', 'cf-pdf-' + id)}${f.archivo ? boton(FZ_GRIS, `cfArchivo('${id}')`, 'Ver archivo', 'cf-arch-' + id) : ''}</div>
       ${cf.aviso?.id === f.id ? `<p role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(cf.aviso.t)}</p>${fzEnlaceHtml(cf.aviso.url)}` : ''}
       ${!f.pagada && cf.pagar === f.id ? cfPagoHtml(f) : ''}
-      ${abierta ? (rs ? `<div class="space-y-3">${fzCuerpoHtml(f, rs)}</div>` : cf.msg ? '' : '<p class="text-base sm:text-sm text-slate-400">Cargando…</p>') : ''}</li>`; }).join('')}</ul>`, cf.enfocar);
+      ${abierta ? (rs ? `<div class="space-y-3">${fzCuerpoHtml(f, rs)}</div>` : cf.msg ? '' : '<p class="text-base sm:text-sm text-slate-400">Cargando…</p>') : ''}</li>`; }).join('')}</ul>`;
 }
 
 /* ---------- Métodos de pago (solo administrador): las cuentas que ven las empresas ---------- */
