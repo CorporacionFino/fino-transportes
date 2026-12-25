@@ -14,8 +14,7 @@
     function recibirFallo(e) { if (anotarFallo) anotarFallo(e); else guardarFallo(e); }
     window.addEventListener('error', recibirFallo, true);
     window.addEventListener('unhandledrejection', recibirFallo);
-    // «Letra grande», antes de pintar para que no salte
-    try { if (localStorage.getItem('fino_letra_grande') === '1') document.documentElement.classList.add('letra-grande'); } catch (e) {}
+    try { localStorage.removeItem('fino_letra_grande'); } catch (e) {}   // opción que ya no existe
   </script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
@@ -479,7 +478,7 @@
       .fdoc thead { display: table-header-group; }
       .fdoc tr { break-inside: avoid; }
     }
-    /* ===== Fácil para todos: accesos grandes, ayuda y letra ===== */
+    /* ===== Fácil para todos: accesos grandes y ayuda ===== */
     .queda-empresas { max-width: 24rem; margin: .1rem 0 .6rem; font-size: .875rem; }
     .queda-empresas li { display: flex; justify-content: space-between; gap: 1rem; padding: .15rem 0; }
     .queda-empresas li span:last-child { white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -510,13 +509,11 @@
     .compacta #c-inicio .accesos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .compacta #c-inicio .accesos button { min-height: 52px; }
     @media (min-width: 768px) { #ayuda-panel { position: absolute; top: 100%; right: .75rem; padding: .5rem; background: var(--superficie); border: 1px solid var(--linea-fuerte); border-radius: var(--radio); } }
-    html.letra-grande { font-size: 120%; --cabecera: 76px; }
-    @media print { html.letra-grande { font-size: 100%; } }
     /* Administrador en computadora: un poco más chico, sin que nada baje de 12 px */
     @media screen and (min-width: 1024px) {
-      html:not(.letra-grande):has(#vista-app:not(.hidden) > #vista-admin:not(.hidden)) { font-size: 90%; }
-      html:not(.letra-grande) body:has(#vista-app:not(.hidden) > #vista-admin:not(.hidden)) main { max-width: 1280px !important; }
-      html:not(.letra-grande) body:has(#vista-app:not(.hidden) > #vista-admin:not(.hidden)) :is(.text-xs, [class~="sm:text-xs"], [class~="text-[11px]"], small, thead th, .chip-f, .cuenta-num, .cuentas-clave, [style*="font-size:.8rem"]) { font-size: 12px !important; }
+      html:has(#vista-app:not(.hidden) > #vista-admin:not(.hidden)) { font-size: 90%; }
+      html body:has(#vista-app:not(.hidden) > #vista-admin:not(.hidden)) main { max-width: 1280px !important; }
+      html body:has(#vista-app:not(.hidden) > #vista-admin:not(.hidden)) :is(.text-xs, [class~="sm:text-xs"], [class~="text-[11px]"], small, thead th, .chip-f, .cuenta-num, .cuentas-clave, [style*="font-size:.8rem"]) { font-size: 12px !important; }
     }
     @media (max-width: 767px) {
       .accesos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -542,7 +539,6 @@
       #cab-acciones { gap: .4rem; }
       #cab-acciones button { padding-inline: .6rem !important; }
       #cab-acciones { min-width: 0; max-width: 100%; }   /* si no caben junto al nombre, bajan */
-      html.letra-grande .cuenta { grid-template-columns: minmax(0, 1fr); }
       #status-badge.bg-emerald-500\/20 { display: none; }   /* conectado es lo normal: se ve solo si algo pasa */
     }
   </style>
@@ -1990,7 +1986,7 @@ let actual = 'inicio';
 function pintarPestanas() {
   $('pestanas').innerHTML = GRUPOS_MENU.map(([g, nombre]) =>
     `<button type="button" data-grupo="${g}" onclick="irAGrupo('${g}')" class="tab text-sm px-3 py-1.5 rounded-lg transition"><span>${nombre}</span>${g === 'hoy' ? `<span id="menu-cuenta" class="menu-num">${prItems.length || ''}</span>` : ''}</button>`
-  ).join('') + botonLetraHtml()
+  ).join('')
     + '<button type="button" id="menu-queda" class="menu-queda" onclick="irAQuincena()" hidden><span>Te queda esta quincena</span><b id="menu-monto"></b></button>';
   pintarQueda();
   $('a-accesos').innerHTML = accesoHtml('tarde', 'Armar la ruta de la tarde', 'armarTarde()')
@@ -2052,7 +2048,7 @@ async function irAFactura() {
   ir(); await carga; ir();
 }
 
-/* ---------- Fácil para todos: accesos grandes, «¿Cómo se usa?», ayuda y letra ---------- */
+/* ---------- Fácil para todos: accesos grandes, «¿Cómo se usa?» y ayuda ---------- */
 const accesoHtml = (icono, texto, accion) => `<button type="button" onclick="${accion}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICONOS[icono] || ''}</svg><span>${texto}</span></button>`;
 const COMO_USAR = {
   chofer: ['Mira «Ahora te toca»: es tu próximo viaje.', 'Antes de la ruta te llega un aviso. Si todavía vas de camino, toca «Iniciar» y luego «Ya salí y voy en camino».', 'En el punto de inicio, toca «Iniciar».', 'Al llegar, toca «Finalizar».', 'Si quieres cambiar el orden de hoy, toca «Elegir a quién llevo primero» (en la mañana dice «busco»).'],
@@ -2068,17 +2064,6 @@ const COMO_USAR = {
 };
 const comoUsarHtml = (k) => `<details class="como"><summary>¿Cómo se usa?</summary><ol>${(COMO_USAR[k] || []).map(t => `<li>${t}</li>`).join('')}</ol></details>`;
 document.querySelectorAll('[data-como]').forEach(el => { el.innerHTML = comoUsarHtml(el.dataset.como); });
-const CLAVE_LETRA = 'fino_letra_grande';
-const letraGrande = () => !!document.documentElement?.classList.contains('letra-grande');
-const textoLetra = () => letraGrande() ? 'Letra normal' : 'Letra grande';
-const botonLetraHtml = () => `<button type="button" data-letra aria-pressed="${letraGrande()}" onclick="alternarLetra()" class="tab text-sm px-3 py-1.5 rounded-lg transition"><span class="con-ico"><b class="ico" aria-hidden="true">Aa</b><span data-letra-t>${textoLetra()}</span></span></button>`;
-function alternarLetra() {
-  const si = document.documentElement.classList.toggle('letra-grande');
-  try { localStorage.setItem(CLAVE_LETRA, si ? '1' : '0'); } catch (e) { /* sin almacenamiento: vale hasta recargar */ }
-  document.querySelectorAll('[data-letra]').forEach(b => { b.querySelector('[data-letra-t]').textContent = textoLetra(); b.setAttribute('aria-pressed', si); });
-  medirCabecera();
-  window.dispatchEvent(new Event('resize'));   // los mapas recalculan su tamaño
-}
 function cerrarAyuda() {
   $('ayuda-panel').classList.add('hidden');
   $('btn-ayuda').setAttribute('aria-expanded', 'false');
@@ -2102,7 +2087,6 @@ function pintarMenuChofer() {
     return `<button type="button" data-sec="${k}" onclick="cerrarMenu(true); mostrarChofer('${k}')" class="tab text-sm px-3 py-1.5 rounded-lg transition ${k === secChofer ? 'bg-blue-600 text-white' : ''}" ${k === secChofer ? 'aria-current="page"' : ''}>
       ${conIcono(ICONO_CHOFER[k], t)}${n ? `<span class="insignia" aria-label="${n} pendiente${n > 1 ? 's' : ''}">${n}</span>` : ''}</button>`;
   }).join('');
-  $('pestanas-chofer').insertAdjacentHTML?.('beforeend', botonLetraHtml());
   const barra = $('barra-chofer');
   const conFoco = barra.contains(document.activeElement) ? document.activeElement.dataset.sec : null;   // al repintar se perdería el foco
   barra.innerHTML = SECCIONES_CHOFER.map(([k, t, corto]) => {
@@ -6278,7 +6262,6 @@ async function panelCliente(p, opciones = []) {
   $('c-accesos').innerHTML = accesosHtmlC(pantallas.map(x => x[0]));
   $('pestanas-cliente').innerHTML = pantallas.map(([k, t]) =>
     `<button type="button" data-ctab="${k}" onclick="${lateral ? 'cerrarMenu(true); ' : ''}mostrarC('${k}')" class="tab text-sm px-3 py-1.5 rounded-lg transition">${lateral ? conIcono(ICONO_CLIENTE[k], t) : esc(t)}</button>`).join('');
-  $('pestanas-cliente').insertAdjacentHTML?.('beforeend', botonLetraHtml());
   $('cx-fecha').value = hoy(); $('ca-fecha').value = hoy();
   $('c-v-desde').value = hoy().slice(0, 8) + '01'; $('c-v-hasta').value = hoy();
   cargarCobroC();   // sin await: no frena el Inicio
