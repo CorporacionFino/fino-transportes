@@ -1604,7 +1604,7 @@ setInterval(() => { if (!document.hidden) revisarVersion(); }, 600000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - versionVista > 60000) revisarVersion(); });
 // Recargar borraría lo escrito: ante la duda, no se recarga
 function hayAlgoAMedias() {
-  if (rt.cambios || rtBorrador || gr.cambios || diasSelC.length || puntos.length || editPuntos || editExtraC || planCambios() || fzAMedias() || pgAMedias() || tlAMedias()) return true;
+  if (rt.cambios || rtBorrador || gr.cambios || diasSelC.length || puntos.length || editPuntos || editExtraC || planCambios() || fzAMedias() || pgAMedias() || tlAMedias() || rzAMedias()) return true;
   if (['factura-doc', 'factura-doc-e'].some(id => !$(id).classList.contains('hidden'))) return true;
   if (!$('p-crud').classList.contains('hidden') && !$('form-crud').classList.contains('hidden')) return true;
   return [...document.querySelectorAll('[data-tocado]')].some(el => el.offsetParent !== null
@@ -1613,7 +1613,7 @@ function hayAlgoAMedias() {
 function anotarTocado(e) {
   const el = e.target;
   // los buscadores y filtros no son un formulario a medias
-  if (el?.dataset && el.type !== 'search' && !/^(hist|crud|pu|qv|tl)-/.test(el.id || '')) el.dataset.tocado = '1';   // tl- se cuenta con tlAMedias()
+  if (el?.dataset && el.type !== 'search' && !/^(hist|crud|pu|qv|tl|rz)-/.test(el.id || '')) el.dataset.tocado = '1';   // tl- y rz- se cuentan con tlAMedias() y rzAMedias()
 }
 function volvioLaRed() {
   pintarRed(false);
@@ -2015,6 +2015,7 @@ function adminOlvidar() {
   sfLimpiar();
   qvLimpiar();
   tlLimpiar();
+  rzLimpiar();
 }
 // Con un borrador sin guardar se vuelve a él tal como estaba
 function armarTarde() { if (!rt.cambios) rt.turno = 'Tarde'; return mostrar('tarde'); }
@@ -2253,13 +2254,17 @@ function detalleRuta(r) {
   const dato = (t, v) => `<div><dt class="text-slate-400">${t}</dt><dd>${v}</dd></div>`;
   const boton = 'min-h-[44px] text-sm px-4 py-2 rounded-lg text-white';
   const abrir = !esDiaria(r.turno) ? "mostrar('rutas')" : r.turno === 'Tarde' ? "rt.turno='Tarde';mostrar('tarde')" : "rt.turno='Noche';mostrar('tarde')";
+  const abierto = !!r.ruta_id && rzEs(r.ruta_id, hoy());
+  const cambiable = !!r.ruta_id && !r.iniciada_en && r.estado !== 'no_opera_hoy';
   return `<dl class="tar-datos">${dato('Hora', esc(hora(r.hora_inicio)))}${dato('Empresa', esc(r.empresa || '-'))}
     ${dato('Chofer', r.conductor ? esc(r.conductor) : '<span class="text-amber-300">Sin chofer asignado</span>')}
     ${dato('Pasajeros', esc(r.pasajeros))}${dato('No viajan hoy', aus ? '<span class="text-amber-300">' + aus + '</span>' : 'Ninguno')}
     ${dato('Estado', insigniaRutaHoyA(r))}</dl>
     ${abRutaHtml(r)}
     <div class="flex flex-wrap gap-2"><button type="button" data-f="mapa" onclick="mostrar('envivo')" class="${boton} bg-blue-600 hover:bg-blue-500">Ver en el mapa</button>
-    <button type="button" data-f="rutas" onclick="${abrir}" class="${boton} bg-slate-700 hover:bg-slate-600">Abrir rutas</button></div>`;
+    <button type="button" data-f="rutas" onclick="${abrir}" class="${boton} bg-slate-700 hover:bg-slate-600">Abrir rutas</button>
+    ${cambiable && !abierto ? rzBotonHtml(r.ruta_id, hoy(), 'Cambiar chofer solo hoy') : ''}</div>
+    ${abierto ? '<div id="rz-caja" class="w-full min-w-0"></div>' : ''}`;
 }
 function detalleItem(x) {
   // con la sección a la vista no se repite lo que ella ya explica o lista
@@ -2284,6 +2289,7 @@ function pintarDetalle() {
   $('tar-pu').classList.toggle('hidden', c !== 'puntualidad');
   mostrarSS();
   if (listo) {
+    rzLimpiar();
     // con una sección prestada puede haber algo a medio escribir: no se toca
     if (!tar.bloque) pintarSi('tar-cuerpo', '<p class="text-slate-300">Listo, esto ya está resuelto.</p>');
     return;
@@ -2300,7 +2306,10 @@ function pintarDetalle() {
   else if (c === 'sin-salida') titulo = 'Rutas sin salida registrada';
   else if (c) return;
   $('tar-titulo').textContent = titulo;
+  const con = document.activeElement, foco = rz && con?.id?.startsWith('rz-') ? { id: con.id, a: con.selectionStart, b: con.selectionEnd } : null;
+  if (rz && !cuerpo.includes('id="rz-caja"')) rzLimpiar();   // su fila ya no está: no queda un formulario escondido
   pintarSi('tar-cuerpo', cuerpo);
+  rzPintar(foco);
   if (x && alojar && !estaAlojado(alojar[0])) alojarBloque(...alojar);
 }
 
@@ -2312,6 +2321,7 @@ function marcarElegido() {
 function elegirPunto(clave, delUsuario = true) {
   if (delUsuario) tar.auto = false;
   if (clave !== tar.clave) {
+    rzLimpiar();
     soltarBloque();
     tar.clave = clave;
     $('tar-titulo').textContent = '';
@@ -2329,6 +2339,7 @@ function elegirPunto(clave, delUsuario = true) {
 }
 function volverTareas() {
   const antes = tar.clave;
+  rzLimpiar();
   soltarBloque();
   tar.clave = ''; tar.auto = false;
   $('tar').classList.remove('ver');
@@ -2351,6 +2362,7 @@ function alEnsanchar(ancha) {
 }
 window.matchMedia('(min-width: 1024px)').addEventListener('change', (e) => alEnsanchar(e.matches));
 function tareasSalir() {
+  rzLimpiar();
   soltarBloque();
   tar.dentro = tar.auto = false; tar.clave = '';
   $('tar').classList.remove('ver');
@@ -2377,7 +2389,7 @@ async function cargarRutasSinSalida() {
       <button type="button" data-f="${esc(r.ruta_id + ' ' + r.fecha)}" onclick="${r.en_camino_en ? 'confirmarRuta' : 'registrarSinSalida'}('${esc(r.ruta_id)}', '${esc(r.fecha)}', this)" class="min-h-[44px] sm:min-h-0 text-xs bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white px-3 py-1.5 rounded-lg transition">${r.en_camino_en ? 'Confirmar ruta' : 'Registrar como realizada'}</button></li>`).join(''));
 }
 async function registrarSinSalida(rutaId, fecha, btn) {
-  if (!confirm('¿Registrar esta ruta como realizada el ' + fechaC(fecha) + '? Se creará el viaje. El cobro del chofer no cambia: las rutas van incluidas en su base.')) return;
+  if (!confirm('¿Registrar esta ruta como realizada el ' + fechaC(fecha) + '? Se creará el viaje. Si ese día hubo un reemplazo, se aplican su pago y el descuento.')) return;
   btn.disabled = true;
   const { error } = await db.rpc('admin_registrar_ruta', { p_ruta_id: rutaId, p_fecha: fecha });
   if (error) { btn.disabled = false; alert('No se pudo registrar: ' + textoFallo(error)); return; }
@@ -2420,7 +2432,7 @@ async function cargarPorResolver() {
     db.from('rutas').select('nombre, turno, empresas(nombre)').eq('activa', true).is('conductor_id', null).order('nombre'),
     db.rpc('admin_rutas_sin_salida'),
     db.from('facturas_conductores').select('neto_usd, costo_real_usd').eq('pagada', false).lt('hasta', hoy()),
-    db.from('ruta_ejecuciones').select('fecha, iniciada_en, finalizada_en, rutas(nombre, turno), conductores(nombre)').gte('fecha', hace6.toISOString().slice(0, 10)).not('finalizada_en', 'is', null).order('fecha', { ascending: false }),
+    db.from('ruta_ejecuciones').select('fecha, iniciada_en, finalizada_en, conductor_id, rutas(nombre, turno), conductores(nombre)').gte('fecha', hace6.toISOString().slice(0, 10)).not('finalizada_en', 'is', null).order('fecha', { ascending: false }),
     db.from('vehiculos').select('placa, marca_modelo, kilometraje_actual, proximo_cambio_aceite_km').eq('activo', true),
     db.rpc('admin_dias_no_trabajados'),
     db.from('externo_personas').select('codigo', { count: 'exact', head: true }).is('pasajero_id', null),
@@ -2490,6 +2502,7 @@ async function cargarPorResolver() {
   }
   // solo informa: no hay nada que tocar en el panel, se habla con el chofer
   (ej.data || []).forEach(e => {
+    if (e.conductor_id === null) return;   // alguien de fuera: se registra sola, no hay a quién recordarle
     const s = Math.round((new Date(e.finalizada_en) - new Date(e.iniciada_en)) / 1000);
     if (s < RUTA_CORTA_MIN * 60) items.push(punto('corta:' + e.fecha + ':' + e.iniciada_en, nomRuta(e.rutas) + ' duró ' + (s < 60 ? pl(s, 'segundo', 'segundos') : pl(Math.floor(s / 60), 'minuto', 'minutos')) + ' el ' + fechaC(e.fecha), (e.conductores?.nombre || 'El chofer') + ' la inició y la finalizó casi seguido. Recuérdale finalizarla al llegar.', '', ''));
   });
@@ -2644,6 +2657,145 @@ async function tlGuardar() {
   if (actual === 'pasajeros') await cargarTabla();
 }
 
+/* ---------- Reemplazo de chofer en una ruta, por un solo día (solo administrador) ---------- */
+// ruta_id -> reemplazo de ese día. Si no se puede leer, queda vacío y se muestra lo de siempre
+async function reemplazosDe(fecha) {
+  try {
+    const { data, error } = await db.from('reemplazos_ruta')
+      .select('ruta_id, conductor_id, nombre_externo, conductores!reemplazos_ruta_conductor_id_fkey(nombre, telefono, vehiculos(placa, marca_modelo))').eq('fecha', fecha);
+    if (!error) return new Map((data || []).map(x => [x.ruta_id, x]));
+    console.warn('Reemplazos:', error.message);
+  } catch (e) { console.warn('Reemplazos:', e); }
+  return new Map();
+}
+// Copias de las rutas con el chofer de ese día; las originales conservan el chofer fijo
+const conChoferDelDia = (rutas, cambios) => rutas.map(r => {
+  const x = cambios?.get(r.id);
+  return !x ? r : { ...r, reemplazo: true, deFuera: !x.conductor_id, conductor_id: x.conductor_id,
+    conductores: x.conductor_id ? x.conductores || null : { nombre: x.nombre_externo } };
+});
+
+// El formulario abierto (uno solo): lo escrito vive aquí y sobrevive a los repintados
+var rz = null, rzTurno = 0;
+const rzAMedias = () => !!rz?.tocado;
+const rzEs = (ruta, fecha) => !!rz && rz.ruta === ruta && rz.fecha === fecha;
+const rzBotonHtml = (ruta, fecha, texto, detalle) => `<button type="button"${detalle ? ` aria-label="${esc(detalle)}"` : ''} data-f="rz-abrir-${esc(ruta)}" data-ruta="${esc(ruta)}" data-fecha="${esc(fecha)}" onclick="rzAbrir(this.dataset.ruta, this.dataset.fecha)" class="shrink-0 ${FZ_GRIS}">${texto}</button>`;
+function rzLimpiar() {
+  rzTurno++; rz = null;
+  const caja = $('rz-caja');
+  if (caja) { caja.innerHTML = ''; caja._h = ''; }
+}
+function rzAbrir(ruta, fecha) {
+  rzTurno++;
+  rz = { ruta, fecha, datos: null, falla: false, sel: '', nombre: '', pago: '', tocado: false, msg: '', mal: false, guardando: false };
+  pintarDetalle();
+  rzPintar();
+  $('rz-tit')?.focus({ preventScroll: true });
+  $('rz-caja')?.scrollIntoView?.({ block: 'nearest' });
+  return rzCargar();
+}
+function rzCerrar() {
+  const ruta = rz?.ruta;
+  rzLimpiar();
+  pintarDetalle();
+  $('tar-cuerpo').querySelector?.(`[data-f="rz-abrir-${ruta}"]`)?.focus({ preventScroll: true });
+}
+async function rzCargar() {
+  const form = rz;
+  if (!form) return;
+  const turno = ++rzTurno, sesion = sesionAdmin;
+  form.falla = false; form.datos = null; rzPintar();
+  let r;
+  try { r = await db.rpc('admin_opciones_reemplazo', { p_ruta: form.ruta, p_fecha: form.fecha }); }
+  catch (e) { r = { error: e }; }
+  if (turno !== rzTurno || sesion !== sesionAdmin || rz !== form) return;
+  if (r.error || !r.data) form.falla = true;
+  else {
+    const a = r.data.actual;
+    Object.assign(form, { datos: r.data, sel: !a ? '' : a.externo ? 'otra' : a.conductor_id, nombre: a?.externo ? a.nombre || '' : '', pago: a ? planTexto(a.pago) : '', tocado: false });
+  }
+  rzPintar();
+}
+function rzHtml() {
+  const f = rz, d = f.datos;
+  const titulo = `<h5 id="rz-tit" tabindex="-1" class="font-semibold text-white break-words">¿Quién hace la ruta ${f.fecha === hoy() ? 'hoy' : 'el ' + esc(diaJornada(f.fecha))}?</h5>`;
+  const aviso = `<p id="rz-msg" role="alert" class="text-base sm:text-sm break-words empty:hidden ${f.mal ? 'text-rose-400' : 'text-emerald-300'}">${esc(f.msg)}</p>`;
+  const boton = (id, accion, texto, clase) => `<button type="button" id="rz-${id}" onclick="${accion}"${f.guardando ? ' disabled' : ''} class="${clase}">${texto}</button>`;
+  const botones = (lista) => `<div class="flex flex-wrap gap-2">${lista}</div>`;
+  const cerrar = boton('cancelar', 'rzCerrar()', 'Cancelar', FZ_GRIS);
+  let cuerpo;
+  if (f.listo) cuerpo = aviso + botones(boton('cancelar', 'rzCerrar()', 'Cerrar', FZ_GRIS));
+  else if (f.falla) cuerpo = `<p role="alert" class="text-base sm:text-sm text-rose-400">No se pudo cargar. Revisa tu conexión.</p>${aviso}${botones(boton('reintentar', 'rzCargar()', 'Reintentar', FZ_AZUL) + cerrar)}`;
+  else if (!d) cuerpo = `<p class="text-base sm:text-sm text-slate-400">Cargando…</p>${aviso}${botones(cerrar)}`;
+  else if (d.cerrada) cuerpo = `<p class="text-base sm:text-sm text-amber-300">Esta ruta ya salió: no se puede cambiar el chofer.</p>${aviso}${botones(cerrar)}`;
+  else {
+    const lista = [...d.choferes], a = d.actual;
+    if (a?.conductor_id && !lista.some(c => c.id === a.conductor_id)) lista.push({ id: a.conductor_id, nombre: a.nombre });
+    const elegido = lista.find(c => c.id === f.sel);
+    const no = f.guardando ? ' disabled' : '';
+    const campo = (c, texto, extra) => `<label class="block min-w-0 text-base sm:text-sm text-slate-200">${texto}<input id="rz-${c}" type="text" ${extra} autocomplete="off" value="${esc(f[c])}" oninput="rzEscribir('${c}', this.value)"${no} class="${FZ_CAMPO}"></label>`;
+    cuerpo = `<label class="block min-w-0 text-base sm:text-sm text-slate-200">Chofer<select id="rz-sel" onchange="rzEscribir('sel', this.value)"${no} class="${FZ_CAMPO}">
+        <option value="">Elige…</option>${lista.map(c => `<option value="${esc(c.id)}"${c.id === f.sel ? ' selected' : ''}>${esc(c.nombre)}${c.ocupado ? ' (ocupado)' : ''}</option>`).join('')}<option value="otra"${f.sel === 'otra' ? ' selected' : ''}>Otra persona (de fuera)</option></select></label>
+      ${elegido?.ocupado ? `<p class="text-base sm:text-sm text-amber-300 break-words">${esc(elegido.nombre)} ya tiene ${esc(elegido.ocupado)}. No podrá iniciar esta hasta terminar la otra.</p>` : ''}
+      ${f.sel === 'otra' ? campo('nombre', 'Nombre', 'maxlength="80"') + '<p class="text-xs text-slate-400">No usa la app. La ruta se registra sola una hora después y su pago va a Gastos operativos.</p>' : ''}
+      ${campo('pago', '¿Cuánto le pagas por esta ruta? ($)', 'inputmode="decimal" maxlength="8"')}
+      ${d.titular && Number(d.descuento) > 0 ? `<p class="text-base sm:text-sm text-slate-300 break-words">A ${esc(d.titular)} se le descuenta medio día: ${usd(d.descuento)}.</p>` : ''}
+      ${aviso}
+      ${botones(boton('guardar', 'rzGuardar()', f.guardando ? 'Guardando…' : 'Guardar', FZ_AZUL) + cerrar + (a ? boton('quitar', 'rzQuitar()', 'Quitar el reemplazo', FZ_GRIS) : ''))}`;
+  }
+  return `<div class="border-t border-slate-800 pt-3 space-y-3">${titulo}${cuerpo}</div>`;
+}
+// foco: lo que tenía el cursor antes de que se repintara el detalle entero
+function rzPintar(foco) {
+  const caja = rz && $('rz-caja');
+  if (!caja) return;
+  const html = rzHtml();
+  if (caja._h === html) return;   // sin cambios no se toca: no se cierra la lista abierta
+  rz.foco = pintarConFoco(caja, html, foco?.id || rz.foco);   // con el botón apagado, se enfoca al volver
+  caja._h = html;
+  if (foco?.a != null) { try { $(foco.id)?.setSelectionRange(foco.a, foco.b); } catch (e) {} }
+}
+function rzEscribir(campo, valor) {
+  if (!rz || rz.guardando) return;
+  rz[campo] = valor; rz.tocado = true;
+  if (rz.msg) {   // el aviso anterior ya no vale; al volver a pintar no se compara con lo que tenía aviso
+    rz.msg = ''; $('rz-msg').textContent = '';
+    const caja = $('rz-caja'); if (caja) caja._h = '';
+  }
+  if (campo === 'sel') rzPintar();
+}
+function rzDecir(msg) { rz.msg = msg; rz.mal = true; rzPintar(); }
+function rzGuardar() {
+  if (!rz?.datos || rz.datos.cerrada || rz.guardando) return;
+  if (!rz.sel) return rzDecir('Elige quién hace la ruta.');
+  const fuera = rz.sel === 'otra', nombre = rz.nombre.trim(), pago = planMonto(rz.pago);
+  const mal = planMalOtra(fuera ? nombre : 'x', pago);
+  if (mal) return rzDecir(mal);
+  return rzMandar('admin_reemplazar_chofer', { p_ruta: rz.ruta, p_fecha: rz.fecha, p_conductor: fuera ? null : rz.sel, p_nombre: fuera ? nombre : null, p_pago: pago }, 'Guardado.');
+}
+function rzQuitar() {
+  if (!rz?.datos?.actual || rz.guardando) return;
+  if (!confirm('¿Quitar el reemplazo de ese día?')) return;
+  return rzMandar('admin_quitar_reemplazo', { p_ruta: rz.ruta, p_fecha: rz.fecha }, 'Reemplazo quitado.');
+}
+async function rzMandar(funcion, args, listo) {
+  const form = rz, sesion = sesionAdmin;
+  rzTurno++;   // una lectura pedida antes ya no vale
+  form.guardando = true; form.msg = ''; rzPintar();
+  let r;
+  try { r = await db.rpc(funcion, args); } catch (e) { r = { error: e }; }
+  if (sesion !== sesionAdmin) return;
+  form.guardando = false;
+  if (r.error) {
+    const texto = textoFallo(r.error) || 'No se guardó.';
+    if (rz !== form) return alert('No se pudo cambiar el chofer: ' + texto);
+    return rzDecir(texto);
+  }
+  if (rz === form) Object.assign(form, { msg: r.data || listo, mal: false, tocado: false, listo: true, foco: 'rz-cancelar' });
+  rzPintar();
+  await Promise.all([cargarRutasHoyAdmin(), cargarJornada(), cargarPorResolver()]);
+}
+
 // La parte del detalle de una ruta de hoy que ya salió
 function abRutaHtml(r) {
   if (!r.iniciada_en || !r.ruta_id) return '';
@@ -2704,14 +2856,16 @@ function detalleJornada() {
   const fila = 'py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2';
   const filaServicio = (s) => {
     const falta = sinChofer(s), n = Number(s.pasajeros);
-    const quien = falta ? '<span class="text-amber-300">Sin chofer</span>' : s.chofer ? esc(s.chofer) : s.externo ? 'Chofer externo' : '';
+    const quien = falta ? '<span class="text-amber-300">Sin chofer</span>' : s.chofer ? esc(s.chofer) + (s.reemplazo ? ' (solo ese día)' : '') : s.externo ? 'Chofer externo' : '';
+    const cambiable = s.tipo === 'ruta' && n > 0, abierto = cambiable && rzEs(s.id, fecha);
     const linea = [s.empresa ? esc(s.empresa) : '', n === 0 ? 'Nadie viaja' : esc(n) + (n === 1 ? ' pasajero' : ' pasajeros'), quien].filter(Boolean).join(' · ');
     // lo mismo que hace el punto de «Falta hacer» para cada caso
     const ir = s.tipo === 'extra' ? (s.nombre === 'Entrada' || s.nombre === 'Salida' ? "mostrar('tarde')" : "mostrar('solicitudes')")
       : s.turno === 'Tarde' ? "rt.turno='Tarde';mostrar('tarde')" : s.turno === 'Noche' ? "rt.turno='Noche';mostrar('tarde')" : "gr.abierta=true;mostrar('rutas')";
-    return `<li class="${fila}"><div class="min-w-0"><p class="text-slate-100">${esc(hora(s.hora))} · ${esc(s.tipo === 'extra' ? s.nombre : nombreTurno(s))}</p>
+    return `<li class="${fila}"><div class="min-w-[12rem] flex-1"><p class="text-slate-100">${esc(hora(s.hora))} · ${esc(s.tipo === 'extra' ? s.nombre : nombreTurno(s))}</p>
       <p class="text-xs text-slate-400">${linea}</p></div>
-      ${falta ? `<button type="button" data-f="pj-asig-${esc(s.tipo)}-${esc(s.id)}" onclick="${ir}" class="${boton} bg-blue-600 hover:bg-blue-500">Asignar chofer</button>` : ''}</li>`;
+      <div class="flex flex-wrap gap-2">${falta ? `<button type="button" data-f="pj-asig-${esc(s.tipo)}-${esc(s.id)}" onclick="${ir}" class="${boton} bg-blue-600 hover:bg-blue-500">Asignar chofer</button>` : ''}${cambiable && !abierto ? rzBotonHtml(s.id, fecha, falta ? 'Solo ese día' : 'Cambiar', (falta ? 'Poner chofer solo ese día: ' : 'Cambiar chofer solo ese día: ') + nombreTurno(s)) : ''}</div>
+      ${abierto ? '<div id="rz-caja" class="w-full min-w-0"></div>' : ''}</li>`;
   };
   const filaChofer = (c) => {
     const falta = sinAvisos(c);
@@ -2759,7 +2913,8 @@ const puVista = { periodo: '30', empresa: '', max: 20 };
 let puFilas = [], puError = '', puTurno = 0;
 // 'mano' (la registró el admin: no tiene hora real), 'sinprevista' o 'medida' con los minutos de retraso (negativo: salió antes)
 function medirSalida(e) {
-  if (Date.parse(e.iniciada_en) !== Date.parse(e.creado_en)) return { tipo: 'mano' };
+  // con alguien de fuera (sin chofer en el registro) nadie tocó «Iniciar»: no hay hora real
+  if (e.conductor_id === null || Date.parse(e.iniciada_en) !== Date.parse(e.creado_en)) return { tipo: 'mano' };
   if (!e.hora_prevista) return { tipo: 'sinprevista' };
   const min = Math.floor((Date.parse(e.iniciada_en) - Date.parse(e.fecha + 'T' + e.hora_prevista + '-04:00')) / 60000);
   return { tipo: 'medida', min, tarde: min > MIN_RETRASO };
@@ -2772,7 +2927,7 @@ async function cargarPuntualidad() {
   const turno = ++puTurno;
   const desde = new Date(hoy() + 'T00:00:00Z'); desde.setUTCDate(desde.getUTCDate() - 29);
   const { data, error } = await db.from('ruta_ejecuciones')
-    .select('fecha, iniciada_en, finalizada_en, creado_en, hora_prevista, rutas(nombre, turno, empresas(nombre)), conductores(nombre)')
+    .select('fecha, iniciada_en, finalizada_en, creado_en, hora_prevista, conductor_id, rutas(nombre, turno, empresas(nombre)), conductores(nombre)')
     .gte('fecha', desde.toISOString().slice(0, 10)).order('fecha', { ascending: false }).order('iniciada_en', { ascending: false });
   if (turno !== puTurno) return;   // ya hay una carga más nueva
   puError = error ? (error.message || 'error desconocido') : '';
@@ -2820,7 +2975,7 @@ function pintarPuntualidad() {
       : `<span class="text-xs px-2 py-0.5 rounded-full border whitespace-nowrap ${e.m.tarde ? WARN : OK}">${e.m.tarde ? e.m.min + ' min tarde' : 'A tiempo'}</span>`;
     return `<li class="py-2 flex flex-wrap items-start justify-between gap-2">
         <div class="min-w-0 flex-1 break-words" style="min-width:12rem"><p class="text-slate-100">${esc(fechaC(e.fecha))} · ${esc(e.rutas?.empresas?.nombre || '-')} · ${esc(nombre)}</p>
-          <p class="text-xs text-slate-400">${esc(e.conductores?.nombre || 'Sin chofer')}</p>
+          <p class="text-xs text-slate-400">${esc(e.conductores?.nombre || (e.conductor_id === null ? 'Alguien de fuera' : 'Sin chofer'))}</p>
           <p class="text-xs text-slate-400">${esc(horas)}</p></div>${insignia}</li>`;
   };
   ul.innerHTML = resumen + `<li class="px-4 py-3 space-y-3">
@@ -3207,7 +3362,7 @@ let notaEmp = '';          // aviso general bajo ese mapa (pasajeros sin ubicar)
 async function cargarRutas() {
   $('empresa-contenido').innerHTML = '<p class="text-sm text-slate-400">Cargando…</p>';
   const fecha = hoy();
-  const [rt, ej, em, pa, dia, ausentes] = await Promise.all([
+  const [rt, ej, em, pa, dia, ausentes, cambios] = await Promise.all([
     db.from('rutas').select('id, empresa_id, nombre, turno, hora_inicio, destino, dias, conductor_id, conductores(nombre, telefono), ruta_paradas(orden, pasajero_id, pasajeros(nombre))')
       .eq('activa', true).order('nombre'),
     db.from('ruta_ejecuciones').select('ruta_id, iniciada_en, finalizada_en').eq('fecha', hoy()),
@@ -3216,11 +3371,13 @@ async function cargarRutas() {
     db.from('pasajeros').select('id, nombre, zona, direccion, lat, lng, empresa_id').eq('activo', true).order('zona').order('nombre'),
     db.from('ruta_paradas_dia').select('ruta_id, pasajero_id, orden').eq('fecha', fecha).order('orden'),
     ausentesHoy(fecha),
+    reemplazosDe(fecha),
   ]);
   const delDia = {};
   (dia.data || []).forEach(x => (delDia[x.ruta_id] ||= []).push(x.pasajero_id));
   adminEmp = {
     empresas: em.data || [], rutas: rt.data || [], ejecs: ej.data || [], pasajeros: pa.data || [],
+    rutasHoy: conChoferDelDia(rt.data || [], cambios),   // para mostrar; «Gestionar rutas» sigue con el chofer fijo
     errorRutas: rt.error ? rt.error.message : null,
     fecha, delDia, ausentes, errorDia: dia.error ? dia.error.message : null,
   };
@@ -3484,9 +3641,10 @@ let tokenRT = 0;
 async function rtCargarDia() {
   const token = ++tokenRT;
   rt.cargando = true; rtResumen();   // mientras llega la lista del día no se puede guardar la anterior
-  const [dia, aus, ext] = await Promise.all([
-    db.from('ruta_paradas_dia').select('ruta_id, pasajero_id, orden').eq('fecha', rt.fecha).order('orden'), ausentesHoy(rt.fecha), leerExternosTarde(rt.fecha)]);
+  const [dia, aus, ext, cambios] = await Promise.all([
+    db.from('ruta_paradas_dia').select('ruta_id, pasajero_id, orden').eq('fecha', rt.fecha).order('orden'), ausentesHoy(rt.fecha), leerExternosTarde(rt.fecha), reemplazosDe(rt.fecha)]);
   if (token !== tokenRT) return false;
+  rt.reemplazos = cambios;
   rt.cargando = false;
   if (dia.error) { $('tarde-cuerpo').innerHTML = `<p class="text-sm text-rose-400">No se pudo cargar la lista de hoy: ${esc(textoFallo(dia.error))} · Revisa tu conexión y vuelve a entrar.</p>`; return false; }
   rt.delDia = {}; (dia.data || []).forEach(x => (rt.delDia[x.ruta_id] ||= []).push(x.pasajero_id));
@@ -3629,6 +3787,9 @@ function rtOrdenar() {
   pintarListasTarde();
 }
 
+// Quién la hace ese día: el reemplazo si lo hay. El formulario sigue guardando el chofer fijo (rt.chofer)
+const rtChoferDia = (r) => conChoferDelDia([{ ...r, conductores: rt.conductores.find(c => c.id === r.conductor_id) }], rt.reemplazos)[0].conductores;
+
 function pintarTarde() {
   const cls = 'bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white block mt-1 w-full';
   const nomEmp = id => rt.empresas.find(e => e.id === id)?.nombre || '';
@@ -3653,6 +3814,7 @@ function pintarTarde() {
     <div>
       <p class="font-semibold text-white">${esc(fechaWA(rt.fecha))}</p>
       <p class="text-xs text-slate-400">Cada día se arma de nuevo.</p>
+      ${actual && rt.reemplazos?.has(actual.id) ? `<p class="text-sm text-amber-300 break-words">El ${esc(rt.fecha.slice(8) + '/' + rt.fecha.slice(5, 7))} la hace ${esc(rtChoferDia(actual)?.nombre || 'otra persona')} (reemplazo)</p>` : ''}
       ${finde && (actual?.dias || 'Lunes a viernes') === 'Lunes a viernes' ? '<p class="text-xs text-amber-300">Hoy es fin de semana y esta ruta sale de lunes a viernes.</p>' : ''}
     </div>
     ${chips('Rutas de la ' + rt.turno.toLowerCase(), rtTardes().map(r => chipRuta(r.id, textoRutaChip(r))).join('') + chipRuta(null, '+ Agregar otra ruta'))}
@@ -3685,7 +3847,7 @@ function pintarTarde() {
         ${guardada ? '<button type="button" data-k="nosale" onclick="rtHoyNoSale(this)" class="rt-t w-full sm:w-auto bg-slate-700 hover:bg-slate-600 disabled:opacity-50 text-white text-sm px-4 py-2 rounded-lg transition">Hoy no sale</button>' : ''}
       </div>
       ${!guardada ? '' : `<div class="flex flex-wrap items-center gap-2">
-        ${telWhatsApp(rt.conductores.find(c => c.id === actual.conductor_id)?.telefono) ? '<button type="button" data-k="wa-chofer" onclick="compartirRutaTarde(true)" class="rt-t rt-wa flex-1 sm:flex-none bg-slate-700 hover:bg-slate-600 disabled:opacity-50 text-white text-sm px-4 py-2 rounded-lg transition">Enviar al chofer</button>' : ''}
+        ${telWhatsApp(rtChoferDia(actual)?.telefono) ? '<button type="button" data-k="wa-chofer" onclick="compartirRutaTarde(true)" class="rt-t rt-wa flex-1 sm:flex-none bg-slate-700 hover:bg-slate-600 disabled:opacity-50 text-white text-sm px-4 py-2 rounded-lg transition">Enviar al chofer</button>' : ''}
         <button type="button" data-k="wa" onclick="compartirRutaTarde(false)" class="rt-t rt-wa flex-1 sm:flex-none bg-slate-700 hover:bg-slate-600 disabled:opacity-50 text-white text-sm px-4 py-2 rounded-lg transition">Compartir</button>
         <p id="rt-wa-nota" class="hidden w-full text-xs text-slate-400">Guarda primero para enviarla</p>
       </div>`}
@@ -3786,7 +3948,7 @@ async function rtHoyNoSale(btn) {
 async function registrarRutaAdmin(rutaId, btn) {
   const f = $('rg-' + rutaId)?.value;
   if (!f) { alert('Elige la fecha de la ruta.'); return; }
-  if (!confirm('¿Registrar esta ruta como realizada el ' + f.split('-').reverse().join('/') + '? Se creará el viaje. El cobro del chofer no cambia: las rutas van incluidas en su base.')) return;
+  if (!confirm('¿Registrar esta ruta como realizada el ' + f.split('-').reverse().join('/') + '? Se creará el viaje. Si ese día hubo un reemplazo, se aplican su pago y el descuento.')) return;
   btn.disabled = true;
   const { error } = await db.rpc('admin_registrar_ruta', { p_ruta_id: rutaId, p_fecha: f });
   btn.disabled = false;
@@ -3819,7 +3981,7 @@ function pintarMapaEmpresa(emp) {
   const conPunto = (p) => p && p.lat != null && p.lng != null;
   const porId = new Map(adminEmp.pasajeros.map(p => [p.id, p]));
   const misPas = adminEmp.pasajeros.filter(p => p.empresa_id === emp.id);
-  const misRutas = adminEmp.rutas.filter(r => r.empresa_id === emp.id && armadaEmp(r));
+  const misRutas = rutasEmpHoy().filter(r => r.empresa_id === emp.id && armadaEmp(r));
   if (!misRutas.some(r => r.id === rutaSelEmp)) rutaSelEmp = null;
   $('em-compartir').classList.toggle('hidden', !misRutas.length);
   const conRutas = adminEmp.rutas.some(r => r.empresa_id === emp.id);   // el enlace sirve todos los días, aunque hoy no esté armada
@@ -3886,7 +4048,7 @@ function elegirRutaEmp(id) { rutaSelEmp = id; mostrarRutasEmp(); encuadrarMapaEm
 
 function renderEmpresa() {
   if (!adminEmp) return;
-  const { empresas, rutas, ejecs, pasajeros, errorRutas } = adminEmp;
+  const { empresas, ejecs, pasajeros, errorRutas } = adminEmp, rutas = rutasEmpHoy();
 
   $('tabs-empresa').innerHTML = empresas.map(e => {
     const act = e.id === empSel;
@@ -3924,7 +4086,7 @@ function renderEmpresa() {
             .concat(esHesperia(r.destino) && !saleDeHesperia(r.turno) ? ['<strong>Hesperia</strong>'] : []).join(' → ');
           const recorridoFinal = !armada ? `<span class="text-amber-300">${adminEmp.errorDia ? 'No se pudo leer la lista de hoy' : 'Sin armar hoy'}</span>`
             : saleDeHesperia(r.turno) ? '<strong>Hesperia</strong> → ' + recorrido : recorrido;
-          const chofer = r.conductores?.nombre ? esc(r.conductores.nombre) : '<span class="text-amber-300">Sin asignar</span>';
+          const chofer = r.conductores?.nombre ? esc(r.conductores.nombre) + (r.reemplazo ? ' <span class="text-xs text-slate-400">(solo hoy)</span>' : '') : '<span class="text-amber-300">Sin asignar</span>';
           const e = ejecs.find(x => x.ruta_id === r.id);
           const hoyTxt = !e ? '<span class="text-slate-500">Sin iniciar</span>'
             : !e.finalizada_en ? `<span class="text-xs px-2 py-0.5 rounded-full border ${OK}">En curso desde ${esc(horaLocal(e.iniciada_en))}</span>`
@@ -3941,7 +4103,7 @@ function renderEmpresa() {
                 <div class="mt-1 flex flex-wrap items-center gap-1">
                   <input type="date" id="rg-${esc(r.id)}" max="${hoy()}" value="${hoy()}" aria-label="Fecha de la ruta" class="bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-white">
                   <button type="button" onclick="registrarRutaAdmin('${esc(r.id)}', this)" class="btn-fila text-xs bg-sky-700 hover:bg-sky-600 disabled:opacity-50 text-white px-2 py-1 rounded transition">Registrar</button>
-                </div><p class="text-[11px] text-slate-500 mt-1">Cuenta como hecha. No cambia el cobro del chofer: va en su base.</p></details>` : ''}</td></tr>`;
+                </div><p class="text-[11px] text-slate-500 mt-1">Cuenta como hecha. Si ese día hubo un reemplazo, se aplican su pago y el descuento.</p></details>` : ''}</td></tr>`;
         }).join('');
 
   const filasPas = misPas.length
@@ -4819,7 +4981,7 @@ async function cargarNombresHist() {
 function filaHistHtml(r) {
   const antes = r.antes || {}, despues = r.despues || {};
   let detalle = '';
-  const valor = (k, v) => k === 'conductor_id' && v === null && r.tabla === 'viajes' ? 'De fuera' : valorHist(k, v);
+  const valor = (k, v) => k === 'conductor_id' && v === null && (r.tabla === 'viajes' || r.tabla === 'ruta_ejecuciones') ? 'De fuera' : valorHist(k, v);
   if (r.accion === 'Cambió') {
     const claves = [...new Set([...Object.keys(antes), ...Object.keys(despues)])].filter(campoVisible);
     detalle = claves.length ? claves.map(k => `<p class="text-slate-300 break-words">${esc(etiquetaHist(k))}: ${esc(valor(k, antes[k]))} → ${esc(valor(k, despues[k]))}</p>`).join('')
@@ -5045,7 +5207,7 @@ async function cargarEnVivo() {
   const ahora = minutosDe(new Date().toLocaleTimeString('en-GB', { timeZone: 'America/Caracas' }));
   const lejos = (r) => Math.abs(minutosDe(r.hora_inicio) - ahora);
   rutasEV.filter(r => !r.esViaje).sort((a, b) => lejos(b) - lejos(a)).forEach(r => { if (r.conductor_id) rutaDe[r.conductor_id] = r.id; });
-  (ej.data || []).forEach(e => { rutaDe[e.conductor_id] = e.ruta_id; });
+  (ej.data || []).forEach(e => { if (e.conductor_id) rutaDe[e.conductor_id] = e.ruta_id; });
   // un viaje ya iniciado y sin finalizar manda sobre la ruta
   rutasEV.filter(r => r.esViaje && r.iniciada_en && !r.finalizada_en).sort((a, b) => String(a.iniciada_en).localeCompare(String(b.iniciada_en)))
     .forEach(v => { if (v.conductor_id) rutaDe[v.conductor_id] = v.id; });
@@ -5102,19 +5264,20 @@ const chipRutaHtml = (accion, on, texto, color) => `<button type="button" onclic
 
 async function cargarRutasEV() {
   const entrada = entradaEV;
-  const [{ data }, emp, ausentes, pas] = await Promise.all([
+  const [{ data }, emp, ausentes, pas, cambios] = await Promise.all([
     db.from('rutas')
       .select('id, nombre, turno, hora_inicio, destino, empresa_id, conductor_id, conductores(nombre), ruta_paradas(orden, pasajero_id, pasajeros(nombre, lat, lng)), ruta_paradas_dia(orden, pasajero_id, pasajeros(nombre, lat, lng))')
       .eq('ruta_paradas_dia.fecha', hoy()).eq('activa', true).order('nombre').order('hora_inicio'),
     db.from('empresas').select('id, nombre, activa, opciones_panel, origen_predeterminado, origen_lat, origen_lng'),
     ausentesHoy(),
     db.from('pasajeros').select('nombre, empresa_id, lat, lng').eq('activo', true),
+    reemplazosDe(hoy()),
   ]);
   if (entrada !== entradaEV) return;
   empresasEV = emp.data || [];
   const nombreEmp = Object.fromEntries(empresasEV.map(e => [e.id, e.nombre]));
   Object.values(trazosEV).forEach(t => mapaEV.mapa.removeLayer(t.capa)); trazosEV = {};
-  const fijas = (data || []).map((r, i) => {
+  const fijas = conChoferDelDia(data || [], cambios).map((r, i) => {
     const lista = paradasDeHoy(r).filter(x => !ausentes(turnoRuta(r)).has(x.pasajero_id))
       .map(x => ({ nombre: x.pasajeros?.nombre, lat: x.pasajeros?.lat, lng: x.pasajeros?.lng }))
       .filter(p => p.lat != null && p.lng != null);
@@ -10142,10 +10305,11 @@ async function entrarRutaInd(id) {
   if (!mapaRI) mapaRI = crearMapa('mapa-ruta-ind');
   setTimeout(() => mapaRI.mapa.invalidateSize(), 80);
   salirRutaInd(true);
-  const [{ data: r, error }, ausentes] = await Promise.all([db.from('rutas')
+  const [{ data: fija, error }, ausentes, cambios] = await Promise.all([db.from('rutas')
     .select('id, nombre, turno, hora_inicio, destino, dias, conductor_id, empresas(nombre), conductores(nombre, telefono, vehiculos(placa, marca_modelo)), ruta_paradas(orden, pasajero_id, pasajeros(nombre, zona, direccion, lat, lng)), ruta_paradas_dia(orden, pasajero_id, pasajeros(nombre, zona, direccion, lat, lng))')
-    .eq('ruta_paradas_dia.fecha', hoy()).eq('id', id).maybeSingle(), ausentesHoy()]);
+    .eq('ruta_paradas_dia.fecha', hoy()).eq('id', id).maybeSingle(), ausentesHoy(), reemplazosDe(hoy())]);
   if (token !== tokenRI) return;                   // se cambió de pestaña mientras cargaba
+  const r = fija && conChoferDelDia([fija], cambios)[0];
   if (error || !r) { $('ri-titulo').textContent = 'No se pudo cargar la ruta'; $('ri-sub').textContent = error ? textoFallo(error) : ''; return; }
 
   const color = rutasEV.find(x => x.id === id)?.color || COLORES_RUTA[0];   // el mismo color del botón y del mapa general
@@ -10218,7 +10382,7 @@ async function cargarVivoRI(token) {
     tarjeta('Hoy', !e ? 'Sin iniciar' : !e.finalizada_en ? 'En curso' : 'Finalizada',
       !e ? '' : !e.finalizada_en ? 'desde ' + horaLocal(e.iniciada_en) : horaLocal(e.iniciada_en) + ' a ' + horaLocal(e.finalizada_en),
       !e ? 'text-slate-300' : !e.finalizada_en ? 'text-emerald-300' : 'text-white') +
-    tarjeta('Señal', !u ? 'Sin sesión' : activo ? 'En vivo' : 'Sin señal', u ? hace(u.actualizado_en) : 'El chofer no ha iniciado sesión',
+    tarjeta('Señal', !u ? 'Sin sesión' : activo ? 'En vivo' : 'Sin señal', u ? hace(u.actualizado_en) : r.deFuera ? 'Alguien de fuera: no usa la app' : 'El chofer no ha iniciado sesión',
       activo ? 'text-emerald-300' : 'text-amber-300') +
     tarjeta('Al Hesperia', km != null ? fmtKm(km) + ' km' : '-', u?.velocidad_kmh != null ? Math.round(u.velocidad_kmh) + ' km/h' : 'en línea recta');
 }
@@ -10419,6 +10583,7 @@ function enviarRutaWA(texto, tel) {
 }
 
 // Rutas por empresa: la lista que viaja hoy, con los datos ya cargados en adminEmp
+const rutasEmpHoy = () => adminEmp.rutasHoy || adminEmp.rutas;
 function datosRutaHoy(r) {
   const porId = new Map(adminEmp.pasajeros.map(p => [p.id, p]));
   const ids = adminEmp.delDia[r.id] || paradasEmp(r);
@@ -10432,12 +10597,12 @@ function rutasHoyAlDia() {
   return true;
 }
 function compartirRuta(id, alChofer) {
-  const r = adminEmp.rutas.find(x => x.id === id);
+  const r = rutasEmpHoy().find(x => x.id === id);
   if (!r || !rutasHoyAlDia()) return;
   enviarRutaWA(textoRutaWA(datosRutaHoy(r)), alChofer ? r.conductores?.telefono : '');
 }
 function compartirRutasEmpresa() {
-  const rutas = adminEmp.rutas.filter(r => r.empresa_id === empSel && armadaEmp(r));
+  const rutas = rutasEmpHoy().filter(r => r.empresa_id === empSel && armadaEmp(r));
   if (!rutas.length || !rutasHoyAlDia()) return;
   enviarRutaWA(textoRutasWA(adminEmp.empresas.find(e => e.id === empSel)?.nombre, adminEmp.fecha, rutas.map(datosRutaHoy)));
 }
@@ -10508,7 +10673,7 @@ function cambiarEnlaceEmpresa() {
 function compartirRutaTarde(alChofer) {
   const r = rt.rutas.find(x => x.id === rt.id);
   if (!r || rt.cambios || rt.cargando || rt.guardando || !rtSigueSiendoHoy()) return;
-  const chofer = rt.conductores.find(c => c.id === r.conductor_id);
+  const chofer = rtChoferDia(r);
   enviarRutaWA(textoRutaWA({ ruta: r.nombre, turno: r.turno, empresa: rt.empresas.find(e => e.id === r.empresa_id)?.nombre,
     fecha: rt.fecha, horaTexto: r.hora_inicio ? hora(r.hora_inicio) : '', chofer: chofer?.nombre,
     paradas: rtLista(r).filter(id => !rt.ausentes.has(id)).map(id => rt.pasajeros.find(p => p.id === id)).filter(Boolean) }),
