@@ -7993,7 +7993,26 @@ function fzListaHtml(rs, botones) {
       <p class="whitespace-nowrap text-slate-100">${usd(r.monto_usd)}</p></div>${botones ? botones(r) : ''}</li>`).join('')}</ul></section>`).join('')
     || '<p class="text-base sm:text-sm text-slate-400">Todavía no tiene servicios extra.</p>';
 }
-function fzDocHtml(f, rs, emp) {
+// Lo que incluyó la base, día por día (resumen_corte). Sin rutas no hace falta: los extras ya salen uno por uno
+function fzResumenHtml(s) {
+  const cols = [['manana', 'Mañana'], ['tarde', 'Tarde'], ['noche', 'Noche'], ['fijos', 'Servicio fijo'], ['extras', 'Extras']]
+    .map(([k, t]) => ({ k, t, n: (s?.dias || []).reduce((a, d) => a + Number(d[k] || 0), 0) })).filter(c => c.n);
+  if (!cols.some(c => c.k !== 'extras')) return '';
+  const dia = (f) => { const t = diaJornada(f).replace(/ .*/, ''); return t[0].toUpperCase() + t.slice(1) + ' ' + diaCorto(f); };
+  return `<div style="break-inside:avoid"><h4 style="margin-top:22px">Servicio realizado</h4>
+    <table><thead><tr><th>Día</th>${cols.map(c => `<th class="der">${c.t}</th>`).join('')}</tr></thead>
+      <tbody>${s.dias.map(d => `<tr><td>${esc(dia(d.fecha))}</td>${cols.map(c => `<td class="der">${Number(d[c.k] || 0) || '-'}</td>`).join('')}</tr>`).join('')}
+      <tr class="tot"><td>Total: ${s.dias.length} ${s.dias.length === 1 ? 'día' : 'días'}</td>${cols.map(c => `<td class="der">${c.n}</td>`).join('')}</tr></tbody></table>
+    ${s.sin_servicio?.length ? `<p style="margin-top:8px;font-size:.85rem">Días no trabajados: ${s.sin_servicio.map(f => esc(diaCorto(f))).join(', ')}</p>` : ''}
+    ${s.parcial ? `<p style="margin-top:8px;font-size:.85rem">El período no ha terminado: cuenta lo hecho hasta el ${esc(diaCorto(hoy()))}.</p>` : ''}</div>`;
+}
+// El resumen de una factura (la empresa lo recibe cuando está cerrada o pagada)
+async function fzLeerResumen(id) {
+  const { data, error } = await db.rpc('resumen_corte', { p_factura: id });
+  if (error) throw error;
+  return data;
+}
+function fzDocHtml(f, rs, emp, resumen) {
   const e = emp || {}, grupos = fzGrupos(rs);
   const fila = (t, v, clase = '') => `<tr class="${clase}"><td>${esc(t)}</td><td class="der">${usd(v)}</td></tr>`;
   return `
@@ -8013,10 +8032,11 @@ function fzDocHtml(f, rs, emp) {
       <thead><tr><th colspan="3">${esc(g.categoria)}</th></tr><tr><th>Fecha</th><th>Descripción</th><th class="der">Monto</th></tr></thead>
       <tbody>${g.filas.map(r => `<tr><td>${esc(fechaC(r.fecha))}</td><td>${esc(r.descripcion)}</td><td class="der">${usd(r.monto_usd)}</td></tr>`).join('')}
       <tr class="tot"><td colspan="2">Subtotal ${esc(g.categoria)}</td><td class="der">${usd(g.total)}</td></tr></tbody></table>`).join('')}
-    <table><tbody>${fila('Total servicios extra', fzExtras(rs), 'tot')}${fila('TOTAL', f.monto_usd, 'neto')}</tbody></table>`;
+    <table><tbody>${fila('Total servicios extra', fzExtras(rs), 'tot')}${fila('TOTAL', f.monto_usd, 'neto')}</tbody></table>
+    ${fzResumenHtml(resumen)}`;
 }
-function fzImprimir(f, rs, emp) {
-  $('factura-doc-g').innerHTML = fzDocHtml(f, rs, emp);
+function fzImprimir(f, rs, emp, resumen) {
+  $('factura-doc-g').innerHTML = fzDocHtml(f, rs, emp, resumen);
   marcarImpresion('factura-doc-g');
   window.print();
 }
@@ -8465,8 +8485,15 @@ function fzArchivo() {
   if (f?.archivo) fzVerArchivo(f.archivo, fzAvisar);
 }
 function fzPdf() {
-  const f = fzActual();
-  if (f && fz.renglones) fzImprimir(f, fz.renglones, fzEmpresa(f.empresa_id));
+  const f = fzActual(), rs = fz.renglones, sesion = sesionAdmin;
+  if (!f || !rs) return;
+  return fzHacer(async () => {
+    const s = await fzLeerResumen(f.id);
+    if (sesion !== sesionAdmin || fz.abierta !== f.id) return;
+    const n = Number(s?.faltan || 0);
+    if (n && !confirm((n === 1 ? 'Hay 1 ruta' : 'Hay ' + n + ' rutas') + ' de este período sin salida registrada y no se ' + (n === 1 ? 'contará' : 'contarán') + ' en la hoja. Si se ' + (n === 1 ? 'hizo' : 'hicieron') + ', regístral' + (n === 1 ? 'a' : 'as') + ' antes en Rutas.\n\n¿Imprimir así?')) return;
+    fzImprimir(f, rs, fzEmpresa(f.empresa_id), s);
+  }, 'msgAccion');
 }
 
 // Si la empresa no paga en dólares, lo que de verdad entra (nunca se muestra a la empresa)
@@ -8826,9 +8853,15 @@ async function cfDetalle(id) {
 async function cfPdf(id) {
   if (cf.ocupado) return;
   cf.ocupado = true; cfPintar();
-  const rs = await cfLeer(id), f = cf.lista.find(x => x.id === id);
-  cf.ocupado = false; cfPintar();
-  if (rs && f) fzImprimir(f, rs, empresaC);
+  const sesion = cf.sesion;
+  let s, fallo = '';
+  const [rs] = await Promise.all([cfLeer(id), fzLeerResumen(id).then(x => { s = x; }, e => { fallo = textoFallo(e) || 'revisa tu conexión.'; })]);
+  if (sesion !== cf.sesion) return;
+  const f = cf.lista.find(x => x.id === id);
+  cf.ocupado = false;
+  if (fallo && rs) cf.msg = 'El PDF salió sin el resumen de servicios: ' + fallo;
+  cfPintar();
+  if (rs && f) fzImprimir(f, rs, empresaC, s);
 }
 function cfArchivo(id) {
   const f = cf.lista.find(x => x.id === id);

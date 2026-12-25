@@ -437,6 +437,14 @@
       .map(v => ({ id: v.id, fecha: v.fecha, hora: v.hora, chofer: chofer(v.conductor_id).nombre, placa: chofer(v.conductor_id).placa, pasajeros: v.pasajeros, origen: v.origen,
         destino: v.destino, estado: v.estado, es_viaje_extra: v.es_viaje_extra, monto_cobro_usd: v.monto_cobro_usd })),
     cliente_viajes_hoy: () => [],
+    resumen_corte: ({ p_factura }) => {
+      const f = datos().facturas.find(x => x.id === p_factura), m = new Map();
+      if (!f) return null;
+      const sumar = (fecha, k) => { if (!m.has(fecha)) m.set(fecha, { fecha, manana: 0, tarde: 0, noche: 0, fijos: 0, extras: 0 }); m.get(fecha)[k]++; };
+      datos().viajes.filter(v => !v.es_viaje_extra && v.fecha >= f.desde && v.fecha <= f.hasta).forEach(v => sumar(v.fecha, v.turno === 'Tarde' ? 'tarde' : 'manana'));
+      datos().renglones.filter(r => r.factura_id === f.id).forEach(r => sumar(r.fecha, 'extras'));
+      return { dias: [...m.values()].sort((x, y) => x.fecha.localeCompare(y.fecha)), sin_servicio: datos().dias.map(d => d.fecha).filter(d => d >= f.desde && d <= f.hasta), faltan: null, parcial: f.hasta >= hoyF() };
+    },
     cliente_pasajeros: () => datos().pasajeros.map(p => ({ id: p.id, nombre: p.nombre,
       rutas: datos().rutas.filter(r => r.ids.includes(p.id)).map(r => r.turno === 'Tarde' ? 'Ruta de la tarde' : r.nombre).join(' · ') })),
     cliente_servicios_extra_historial: () => datos().hechos.map(s => ({ fecha: s.fecha, origen: s.origen, destino: s.destino, chofer: 'Carlos Demo', placa: 'DEMO-01',
