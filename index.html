@@ -466,12 +466,12 @@
       .fdoc.imprimir { overflow:visible; position:absolute; left:0; top:0; width:100%; border:0; border-radius:0; }
     }
     /* Bloques de facturas de empresas: fácil de tocar y de leer */
-    :is(#vs-bloque, #fz-bloque, #facturas-guardadas, #gan-bloque) :is(input:not([type="file"]), select) { min-height: 44px; }
-    @media (max-width: 639.98px) { #vs-bloque, #fz-bloque, #cf-bloque, #facturas-guardadas, #gan-bloque, :is(#vs-bloque, #fz-bloque, #cf-bloque, #facturas-guardadas, #gan-bloque) h4 { font-size: 1rem !important; } }
+    :is(#vs-bloque, #fz-bloque, #facturas-guardadas, #gan-bloque, #xl-bloque) :is(input:not([type="file"]), select) { min-height: 44px; }
+    @media (max-width: 639.98px) { #vs-bloque, #fz-bloque, #cf-bloque, #facturas-guardadas, #gan-bloque, #xl-bloque, :is(#vs-bloque, #fz-bloque, #cf-bloque, #facturas-guardadas, #gan-bloque) h4 { font-size: 1rem !important; } }
     /* Documento de una factura guardada: fuera de la pantalla; al imprimir sale solo él y puede ocupar varias páginas */
     #factura-doc-g { display: none; }
     @media print {
-      #vs-bloque, #fz-bloque, #cf-bloque, #facturas-guardadas, #gan-bloque { display: none !important; }   /* que no sumen hojas en blanco a los otros documentos */
+      #vs-bloque, #fz-bloque, #cf-bloque, #facturas-guardadas, #gan-bloque, #xl-bloque { display: none !important; }   /* que no sumen hojas en blanco a los otros documentos */
       body:has(> #factura-doc-g.imprimir) { min-height: 0; background: #fff !important; }
       body:has(> #factura-doc-g.imprimir) > :not(#factura-doc-g) { display: none !important; }
       #factura-doc-g.imprimir { display: block; position: static; }
@@ -1171,6 +1171,21 @@
               <tbody id="tabla-cuerpo"></tbody>
             </table>
           </div>
+          <details id="xl-bloque" class="hidden bg-slate-900 border border-slate-800 rounded-xl">
+            <summary class="cursor-pointer p-4 flex items-center justify-between gap-3 min-h-[44px]"><span class="font-semibold text-white">Bajar a Excel</span><span class="flecha text-sm text-slate-400"></span></summary>
+            <div class="px-4 pb-4 space-y-4 max-w-[40rem]">
+              <p class="text-base sm:text-sm text-slate-400">Tus viajes, cobros y pagos en un archivo para guardar o pasar a tu contador.</p>
+              <label class="block text-base sm:text-sm text-slate-300">Período
+                <select id="xl-periodo" onchange="xlElegir()" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white">
+                  <option value="mes">Este mes</option><option value="pasado">Mes pasado</option><option value="ano">Este año</option><option value="fechas">Elegir fechas</option></select></label>
+              <div id="xl-fechas" class="hidden grid grid-cols-2 gap-3">
+                <label class="block min-w-0 text-base sm:text-sm text-slate-300">Desde<input id="xl-desde" type="date" class="mt-1 w-full min-w-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white" /></label>
+                <label class="block min-w-0 text-base sm:text-sm text-slate-300">Hasta<input id="xl-hasta" type="date" class="mt-1 w-full min-w-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white" /></label>
+              </div>
+              <button type="button" id="xl-btn" onclick="xlBajar()" class="min-h-[44px] bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-sm transition">Bajar a Excel</button>
+              <p id="xl-msg" role="status" class="text-sm"></p>
+            </div>
+          </details>
         </div>
       </div>
 
@@ -2034,7 +2049,9 @@ async function irAQuincena() {
   await carga;
 }
 // Al salir no queda ninguna cifra del administrador en la pantalla
+let xlTurno = 0;   // si cierran sesión mientras se prepara el Excel, no se descarga
 function adminOlvidar() {
+  xlLimpiar();
   sesionAdmin++; prTurno++; pjTurno++; pj = { data: null, error: null };
   menuMonto = ''; pintarQueda();
   $('pestanas').innerHTML = ''; $('subsecciones').innerHTML = '';
@@ -2189,6 +2206,7 @@ async function mostrar(tab) {
   $('dn-admin').classList.toggle('hidden', tab !== 'adelantos');
   $('facturas-guardadas').classList.toggle('hidden', tab !== 'adelantos');
   $('gan-bloque').classList.toggle('hidden', tab !== 'adelantos');
+  $('xl-bloque').classList.toggle('hidden', tab !== 'adelantos');
   if (tab !== 'envivo') { salirRutaInd(); salirEnVivo(); }
   if (tab === 'envivo') return entrarEnVivo();
   if (tab === 'inicio') return cargarInicio();
@@ -10569,6 +10587,223 @@ async function ganCargar() {
   if (r.some(x => x.error)) return decir('No se pudieron cargar todos los datos. Vuelve a intentarlo.', 'text-rose-400');
   const [facturas, reales, empresas, pagos, renglones, renglonesPago, gastos] = r.map(x => x.data || []);
   $('gan-cuerpo').innerHTML = ganHtml(gananciaPorEmpresa({ desde, hasta, empresas, facturas, reales, renglones, pagos, renglonesPago, gastos }));
+}
+
+/* ---------- Bajar a Excel (solo admin) ---------- */
+// xl-puro: inicio (sin pantalla ni base: se puede probar solo)
+const xlNum = (v) => v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v);
+const xlRedondo = (n) => Math.round(n * 100) / 100;
+const xlSuma = (lista, f) => xlRedondo(lista.reduce((s, x) => s + (xlNum(f(x)) ?? 0), 0));
+const xlCelda = (v, e) => v == null ? null : { v, e };
+const xlDinero = (v) => xlCelda(xlNum(v), 3);
+const xlTasa = (v) => xlCelda(xlNum(v), 4);
+// 'AAAA-MM-DD' al número de día de Excel (contado desde el 30/12/1899)
+function xlFecha(t) {
+  if (!t) return null;
+  const [a, m, d] = String(t).slice(0, 10).split('-').map(Number);
+  return { v: Date.UTC(a, m - 1, d) / 86400000 + 25569, e: 2 };
+}
+// El período elegido, según el día de hoy ('AAAA-MM-DD')
+function xlRango(periodo, dia) {
+  const [a, m] = dia.split('-').map(Number), iso = (y, mes, d) => new Date(Date.UTC(y, mes, d)).toISOString().slice(0, 10);
+  if (periodo === 'ano') return [iso(a, 0, 1), iso(a, 11, 31)];
+  const mes = periodo === 'pasado' ? m - 2 : m - 1;
+  return [iso(a, mes, 1), iso(a, mes + 1, 0)];
+}
+// Hoja con encabezado en la primera fila; «sumar» son las columnas que llevan total
+function xlTabla(nombre, anchos, titulos, filas, sumar = []) {
+  const col = (i) => String.fromCharCode(65 + i), n = filas.length, todas = [titulos.map(t => ({ v: t, e: 1 })), ...filas];
+  if (!n) todas.push(['No hay nada en este período.']);
+  else if (sumar.length) {
+    const total = titulos.map((_, i) => sumar.includes(i)
+      ? { v: xlSuma(filas, f => f[i]?.v), e: 6, f: `SUM(${col(i)}2:${col(i)}${n + 1})` } : null);
+    total[0] = { v: 'Total', e: 5 };
+    todas.push([], total);   // con la fila en blanco, Excel no mete el total dentro del filtro
+  }
+  return { nombre, anchos, filas: todas, congelar: 1, filtro: `A1:${col(titulos.length - 1)}${n + 1}` };
+}
+function xlHojas(datos, desde, hasta) {
+  const empresa = new Map(datos.empresas.map(e => [e.id, e])), real = new Map(datos.reales.map(r => [r.factura_id, r]));
+  const orden = (...campos) => (a, b) => campos.reduce((r, c) => r || String(a[c] ?? '').localeCompare(String(b[c] ?? '')), 0);
+  const viajes = [...datos.viajes].sort(orden('fecha', 'hora')), gastos = [...datos.gastos].sort(orden('fecha'));
+  const cobros = [...datos.cobros].sort(orden('desde', 'hasta')), pagos = [...datos.pagos].sort(orden('desde', 'hasta'));
+  const enDolares = (f) => xlNum(real.get(f.id)?.real_usd) ?? xlNum(f.monto_usd);
+  const costo = (p) => xlNum(p.costo_real_usd) ?? xlNum(p.neto_usd);
+
+  const filasViajes = viajes.map(x => {
+    // Misma regla que el pago a choferes: lo que no es extra va en la base
+    const extra = !!x.es_viaje_extra || /evolve/i.test(x.empresas?.nombre || '');
+    return [xlFecha(x.fecha), x.hora ? String(x.hora).slice(0, 5) : null, x.empresas?.nombre, x.conductores?.nombre || 'De fuera',
+      x.origen, x.destino, xlNum(x.pasajeros) ?? x.pasajeros, xlNum(x.distancia_km), x.es_viaje_extra ? 'Servicio extra' : 'Ruta', x.estado,
+      extra ? xlDinero(x.monto_cobro_usd) : 'En la base', extra ? xlDinero(x.monto_pago_conductor_usd) : 'En la base', x.observaciones];
+  });
+  const formas = { dolares: 'En dólares', bcv: 'En bolívares (BCV dólar)', euro: 'En bolívares (BCV euro)' };
+  const filasCobros = cobros.map(f => {
+    const r = real.get(f.id), e = empresa.get(f.empresa_id), monto = xlNum(f.monto_usd), base = xlNum(f.base_usd);
+    return [e?.nombre, f.numero, xlFecha(f.desde), xlFecha(f.hasta), xlDinero(base),
+      xlDinero(monto == null || base == null ? null : xlRedondo(monto - base)), xlDinero(monto), f.pagada ? 'Pagada' : 'Por cobrar',
+      xlFecha(f.pagada_en), formas[r?.forma_pago || e?.forma_pago || 'dolares'], xlDinero(r?.total_bs), xlTasa(r?.tasa_cobro), xlTasa(r?.tasa_binance), xlDinero(enDolares(f))];
+  });
+  const filasPagos = pagos.map(p => [p.conductores?.nombre, xlFecha(p.desde), xlFecha(p.hasta), xlDinero(p.base_usd), xlDinero(p.extras_usd),
+    xlDinero(p.descuentos_usd), xlDinero(p.neto_usd), p.pagada ? 'Pagado' : 'Por pagar', xlFecha(p.pagada_en), xlDinero(p.total_bs),
+    xlTasa(p.tasa_bcv), xlTasa(p.tasa_binance), xlDinero(costo(p))]);
+  const filasGastos = gastos.map(g => [xlFecha(g.fecha), g.categoria, g.descripcion, empresa.get(g.empresa_id)?.nombre, xlDinero(g.monto_usd)]);
+
+  const par = (lista, factura, enReal) => [xlSuma(lista, factura), xlSuma(lista, enReal)];
+  const conceptos = [
+    ['Cobrado a empresas', par(cobros.filter(f => f.pagada), f => f.monto_usd, enDolares)],
+    ['Por cobrar a empresas', par(cobros.filter(f => !f.pagada), f => f.monto_usd, enDolares)],
+    ['Pagado a choferes', par(pagos.filter(p => p.pagada), p => p.neto_usd, costo)],
+    ['Por pagar a choferes', par(pagos.filter(p => !p.pagada), p => p.neto_usd, costo)],
+    ['Gastos operativos', par(gastos, g => g.monto_usd, g => g.monto_usd)],
+  ];
+  // La tabla empieza en la fila 5: los conceptos van de la 6 a la 10
+  const diferencia = (i, c) => {
+    const [a, b, d, e, g] = conceptos.map(x => x[1][i]);
+    return { v: xlRedondo(a + b - d - e - g), e: 6, f: `${c}6+${c}7-${c}8-${c}9-${c}10` };
+  };
+  const texto = (t) => t.split('-').reverse().join('/');
+  const resumen = {
+    nombre: 'Resumen', anchos: [30, 26, 26], congelar: 0, filtro: null,
+    filas: [[{ v: 'Fino Transportes', e: 7 }], ['Período', `Del ${texto(desde)} al ${texto(hasta)}`], ['Bajado el', xlFecha(datos.hoy)], [],
+      ['Concepto', 'Según factura (US$)', 'Real en dólares (US$)'].map(t => ({ v: t, e: 1 })),
+      ...conceptos.map(([t, [a, b]]) => [t, xlDinero(a), xlDinero(b)]),
+      [{ v: 'Diferencia', e: 5 }, diferencia(0, 'B'), diferencia(1, 'C')], [],
+      ['Real en dólares: lo que vale al cambio de Binance.'],
+      ['Una factura entra en el período en que termina su corte.'],
+      ['Solo cuenta facturas ya hechas. Puede no coincidir con «Te queda» del Inicio, que también calcula lo que aún no tiene factura.'],
+      ['Los viajes no se suman aquí: ya están dentro de las facturas.']],
+  };
+  return [resumen,
+    xlTabla('Viajes', [12, 8, 22, 22, 28, 28, 22, 8, 15, 13, 22, 22, 40],
+      ['Fecha', 'Hora', 'Empresa', 'Chofer', 'Origen', 'Destino', 'Pasajeros', 'Km', 'Tipo', 'Estado', 'Cobro a la empresa (US$)', 'Pago al chofer (US$)', 'Observaciones'], filasViajes),
+    xlTabla('Cobros a empresas', [22, 10, 12, 12, 13, 13, 13, 12, 14, 24, 15, 15, 15, 22],
+      ['Empresa', 'N.º', 'Desde', 'Hasta', 'Base (US$)', 'Extras (US$)', 'Total (US$)', 'Estado', 'Fecha de pago', 'Forma de pago', 'Total (Bs)', 'Tasa de cobro', 'Tasa Binance', 'Real en dólares (US$)'], filasCobros, [4, 5, 6, 13]),
+    xlTabla('Pagos a choferes', [24, 12, 12, 12, 12, 13, 12, 12, 14, 15, 12, 14, 22],
+      ['Chofer', 'Desde', 'Hasta', 'Base', 'Extras', 'Descuentos', 'Total', 'Estado', 'Fecha de pago', 'Total (Bs)', 'Tasa BCV', 'Tasa Binance', 'Costo real en dólares'], filasPagos, [3, 4, 5, 6, 12]),
+    xlTabla('Gastos', [12, 24, 44, 22, 14], ['Fecha', 'Categoría', 'Descripción', 'Empresa', 'Monto (US$)'], filasGastos, [4]),
+  ];
+}
+// Un ZIP sin comprimir: cada parte con su CRC32 y, al final, el directorio
+function xlZip(partes) {
+  const tabla = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
+  const crc32 = (b) => { let c = 0xFFFFFFFF; for (const x of b) c = tabla[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  // campos = [valor, bytes], en orden y con el byte menor primero
+  const bloque = (campos) => {
+    const b = new Uint8Array(campos.reduce((s, c) => s + c[1], 0));
+    let i = 0;
+    for (const [v, n] of campos) for (let k = 0; k < n; k++) b[i++] = (v >>> (8 * k)) & 255;
+    return b;
+  };
+  const cod = new TextEncoder(), archivos = [], indice = [];
+  let pos = 0, largo = 0;
+  for (const [nombre, xml] of partes) {
+    const n = cod.encode(nombre), d = cod.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' + xml);
+    // versión, bandera UTF-8, método 0, hora, fecha, CRC, tamaños y largo del nombre
+    const comun = [[20, 2], [0x0800, 2], [0, 2], [0, 2], [0x21, 2], [crc32(d), 4], [d.length, 4], [d.length, 4], [n.length, 2], [0, 2]];
+    const local = bloque([[0x04034b50, 4], ...comun]);
+    const central = bloque([[0x02014b50, 4], [20, 2], ...comun, [0, 2], [0, 2], [0, 2], [0, 4], [pos, 4]]);
+    archivos.push(local, n, d); indice.push(central, n);
+    pos += local.length + n.length + d.length; largo += central.length + n.length;
+  }
+  const fin = bloque([[0x06054b50, 4], [0, 2], [0, 2], [partes.length, 2], [partes.length, 2], [largo, 4], [pos, 4], [0, 2]]);
+  const todo = new Uint8Array(pos + largo + fin.length);
+  let i = 0;
+  for (const b of [...archivos, ...indice, fin]) { todo.set(b, i); i += b.length; }
+  return todo;
+}
+// hojas = [{ nombre, anchos, filas, congelar, filtro }]; cada celda es un texto, un número, null o { v, e: estilo, f: fórmula }
+function xlLibro(hojas) {
+  const limpio = (t) => String(t).replace(/[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, '').slice(0, 32767)
+    .replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const celda = (c, ref) => {
+    if (c == null || c === '') return '';
+    const { v, e = 0, f } = typeof c === 'object' ? c : { v: c };
+    const at = `r="${ref}"${e ? ` s="${e}"` : ''}`;
+    if (typeof v === 'number') return `<c ${at}>${f ? `<f>${f}</f>` : ''}<v>${v}</v></c>`;
+    return `<c ${at} t="inlineStr"><is><t xml:space="preserve">${limpio(v)}</t></is></c>`;
+  };
+  const ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
+  const rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const tipo = 'application/vnd.openxmlformats-officedocument.spreadsheetml.';
+  const hoja = (h) => `<worksheet ${ns}><sheetViews><sheetView workbookViewId="0">${h.congelar
+      ? `<pane ySplit="${h.congelar}" topLeftCell="A${h.congelar + 1}" activePane="bottomLeft" state="frozen"/>` : ''}</sheetView></sheetViews>`
+    + `<cols>${h.anchos.map((a, i) => `<col min="${i + 1}" max="${i + 1}" width="${a}" customWidth="1"/>`).join('')}</cols>`
+    + `<sheetData>${h.filas.map((f, i) => `<row r="${i + 1}">${f.map((c, j) => celda(c, String.fromCharCode(65 + j) + (i + 1))).join('')}</row>`).join('')}</sheetData>`
+    + `${h.filtro ? `<autoFilter ref="${h.filtro}"/>` : ''}</worksheet>`;
+  const nombres = hojas.map((h, i) => h.filtro ? `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${limpio(h.nombre)}'!${h.filtro.replace(/([A-Z]+)(\d+)/g, '$$$1$$$2')}</definedName>` : '').join('');
+  // Estilos: 0 normal, 1 encabezado, 2 fecha, 3 dinero, 4 tasa, 5 negrita, 6 dinero en negrita, 7 título
+  const fuente = (extra, tam = 11, color = '') => `<font>${extra}<sz val="${tam}"/>${color}<name val="Calibri"/></font>`;
+  const xf = (num, letra, fondo = 0) => `<xf numFmtId="${num}" fontId="${letra}" fillId="${fondo}" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1"/>`;
+  const estilos = `<styleSheet ${ns}><numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0.0000"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy"/></numFmts>`
+    + `<fonts count="4">${fuente('')}${fuente('<b/>', 11, '<color rgb="FFFFFFFF"/>')}${fuente('<b/>')}${fuente('<b/>', 14)}</fonts>`
+    + '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0F5A33"/><bgColor indexed="64"/></patternFill></fill></fills>'
+    + '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
+    + '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+    + `<cellXfs count="8">${xf(0, 0)}${xf(0, 1, 2)}${xf(165, 0)}${xf(4, 0)}${xf(164, 0)}${xf(0, 2)}${xf(4, 2)}${xf(0, 3)}</cellXfs>`
+    + '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+  return xlZip([
+    ['[Content_Types].xml', '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'
+      + `<Override PartName="/xl/workbook.xml" ContentType="${tipo}sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="${tipo}styles+xml"/>`
+      + hojas.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="${tipo}worksheet+xml"/>`).join('') + '</Types>'],
+    ['_rels/.rels', `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ['xl/workbook.xml', `<workbook ${ns} xmlns:r="${rel}"><bookViews><workbookView/></bookViews><sheets>`
+      + hojas.map((h, i) => `<sheet name="${limpio(h.nombre)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')
+      + `</sheets>${nombres ? `<definedNames>${nombres}</definedNames>` : ''}</workbook>`],
+    ['xl/_rels/workbook.xml.rels', '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+      + hojas.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${rel}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')
+      + `<Relationship Id="rId${hojas.length + 1}" Type="${rel}/styles" Target="styles.xml"/></Relationships>`],
+    ['xl/styles.xml', estilos],
+    ...hojas.map((h, i) => [`xl/worksheets/sheet${i + 1}.xml`, hoja(h)]),
+  ]);
+}
+// xl-puro: fin
+
+function xlElegir() { $('xl-fechas').classList.toggle('hidden', $('xl-periodo').value !== 'fechas'); }
+function xlOcupado(si) { $('xl-btn').disabled = si; $('xl-btn').textContent = si ? 'Preparando…' : 'Bajar a Excel'; }
+function xlLimpiar() {
+  xlTurno++;
+  $('xl-bloque').open = false; $('xl-periodo').value = 'mes'; $('xl-desde').value = ''; $('xl-hasta').value = ''; $('xl-msg').textContent = '';
+  xlElegir(); xlOcupado(false);
+}
+// Todo o nada: si falla una lectura, lanza y no se arma el archivo
+async function xlLeer(desde, hasta) {
+  const bien = (r) => { if (r.error) throw r.error; return r.data || []; };
+  const [viajes, cobros, pagos, gastos, empresas] = (await Promise.all([
+    todasLasFilas(() => db.from('viajes').select('fecha, hora, origen, destino, pasajeros, distancia_km, monto_cobro_usd, monto_pago_conductor_usd, es_viaje_extra, estado, observaciones, empresas(nombre), conductores(nombre)')
+      .gte('fecha', desde).lte('fecha', hasta)),
+    todasLasFilas(() => db.from('facturas_empresas').select(FZ_COLUMNAS).eq('visible_cliente', true).gte('hasta', desde).lte('hasta', hasta)),   // los borradores no entran
+    todasLasFilas(() => db.from('facturas_conductores').select(PG_COLUMNAS).gte('hasta', desde).lte('hasta', hasta)),
+    todasLasFilas(() => db.from('gastos_operativos').select('fecha, categoria, descripcion, monto_usd, empresa_id').gte('fecha', desde).lte('fecha', hasta)),
+    todasLasFilas(() => db.from('empresas').select('id, nombre, forma_pago')),
+  ])).map(bien);
+  const reales = cobros.length ? bien(await db.from('facturas_empresas_real').select(FZ_REAL).in('factura_id', cobros.map(f => f.id))) : [];
+  return { viajes, cobros, reales, pagos, gastos, empresas, hoy: hoy() };
+}
+async function xlBajar() {
+  if ($('xl-btn').disabled) return;
+  const decir = (t, bien) => mensajeForm('xl-msg', t, bien), periodo = $('xl-periodo').value;
+  const [desde, hasta] = periodo === 'fechas' ? [$('xl-desde').value, $('xl-hasta').value] : xlRango(periodo, hoy());
+  if (!desde || !hasta) return decir('Elige las dos fechas: «Desde» y «Hasta».', false);
+  if (desde > hasta) return decir('Revisa las fechas: «Desde» no puede ser posterior a «Hasta».', false);
+  const turno = ++xlTurno;
+  xlOcupado(true); decir('', true);
+  try {
+    const datos = await xlLeer(desde, hasta);
+    if (turno !== xlTurno) return;
+    if (![datos.viajes, datos.cobros, datos.pagos, datos.gastos].some(l => l.length)) return decir('No hay viajes ni pagos en esas fechas.', false);
+    const url = URL.createObjectURL(new Blob([xlLibro(xlHojas(datos, desde, hasta))], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = `fino-viajes-y-pagos-${desde}-a-${hasta}.xlsx`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    decir('Listo. Guárdalo en un lugar privado: tiene tus cuentas.', true);
+  } catch (e) {
+    console.warn('Excel:', e);
+    if (turno === xlTurno) decir('No se descargó nada. ' + (e?.code ? textoFallo(e) : 'Revisa tu conexión y prueba de nuevo.'), false);
+  } finally {
+    if (turno === xlTurno) xlOcupado(false);
+  }
 }
 
 /* ---------- Pagos guardados a choferes: por pagar / pagados ---------- */
