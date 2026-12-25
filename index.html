@@ -859,6 +859,13 @@
           </section>
         </div>
 
+        <div id="p-posibles" class="hidden">
+          <section class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4" aria-label="Posibles clientes">
+            <p class="text-base sm:text-sm text-slate-300">Empresas a las que quieres ofrecerles el servicio. Aquí ves a quién toca escribirle.</p>
+            <div id="pc-cuerpo" class="space-y-4"></div>
+          </section>
+        </div>
+
         <div id="p-fijos" class="hidden">
           <section class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4" aria-label="Servicios fijos">
             <p class="text-base sm:text-sm text-slate-300">Viajes que se repiten todas las semanas. Se crean solos el día antes, a las 5 de la tarde.</p>
@@ -877,7 +884,7 @@
           <section class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3" aria-labelledby="hist-titulo">
             <h3 id="hist-titulo" class="font-semibold text-white">Historial de cambios</h3>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <label class="text-xs text-slate-400">Tipo<select id="hist-tipo" onchange="cargarHistorial()" class="mt-1 block w-full min-h-[44px] sm:min-h-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm"><option value="">Todos</option><option value="viajes">Viajes</option><option value="facturas_conductores">Pagos a choferes</option><option value="facturas_empresas">Facturas de empresas</option><option value="facturas_empresas_renglones">Viajes de las facturas</option><option value="pagos_empresa">Comprobantes de empresas</option><option value="metodos_pago">Métodos de pago</option><option value="servicios_fijos">Servicios fijos</option><option value="facturas_conductores_renglones">Viajes de pagos a choferes</option><option value="empresas">Empresas</option><option value="conductores">Choferes</option><option value="adelantos_conductores">Adelantos y descuentos</option><option value="gastos_operativos">Gastos operativos</option><option value="vehiculos">Vehículos</option><option value="cambios_aceite">Cambios de aceite</option><option value="dias_no_trabajados">Días no trabajados</option><option value="tarifas_extra_cliente">Tarifas de clientes</option><option value="pasajeros">Pasajeros</option><option value="rutas">Rutas</option><option value="perfiles">Usuarios</option><option value="copia">Copias</option></select></label>
+              <label class="text-xs text-slate-400">Tipo<select id="hist-tipo" onchange="cargarHistorial()" class="mt-1 block w-full min-h-[44px] sm:min-h-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm"><option value="">Todos</option><option value="viajes">Viajes</option><option value="facturas_conductores">Pagos a choferes</option><option value="facturas_empresas">Facturas de empresas</option><option value="facturas_empresas_renglones">Viajes de las facturas</option><option value="pagos_empresa">Comprobantes de empresas</option><option value="metodos_pago">Métodos de pago</option><option value="servicios_fijos">Servicios fijos</option><option value="facturas_conductores_renglones">Viajes de pagos a choferes</option><option value="empresas">Empresas</option><option value="posibles_clientes">Posibles clientes</option><option value="conductores">Choferes</option><option value="adelantos_conductores">Adelantos y descuentos</option><option value="gastos_operativos">Gastos operativos</option><option value="vehiculos">Vehículos</option><option value="cambios_aceite">Cambios de aceite</option><option value="dias_no_trabajados">Días no trabajados</option><option value="tarifas_extra_cliente">Tarifas de clientes</option><option value="pasajeros">Pasajeros</option><option value="rutas">Rutas</option><option value="perfiles">Usuarios</option><option value="copia">Copias</option></select></label>
               <label class="text-xs text-slate-400">Desde<input id="hist-desde" type="date" onchange="cargarHistorial()" class="mt-1 block w-full min-h-[44px] sm:min-h-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm" /></label>
               <label class="text-xs text-slate-400">Hasta<input id="hist-hasta" type="date" onchange="cargarHistorial()" class="mt-1 block w-full min-h-[44px] sm:min-h-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm" /></label>
             </div>
@@ -1926,7 +1933,7 @@ const SECCIONES = {
 
 const TABS = [
   ['inicio', 'Inicio'], ['viajes', 'Viajes'], ['rutas', 'Rutas por empresa'], ['tarde', 'Tarde y noche'], ['fijos', 'Servicios fijos'], ['envivo', 'En vivo'], ['solicitudes', 'Solicitudes'],
-  ['pasajeros', 'Pasajeros'], ['empresas', 'Empresas'], ['conductores', 'Choferes'],
+  ['pasajeros', 'Pasajeros'], ['empresas', 'Empresas'], ['posibles', 'Posibles clientes'], ['conductores', 'Choferes'],
   ['vehiculos', 'Vehículos'], ['gastos', 'Extras'], ['operativos', 'Gastos operativos'], ['adelantos', 'Facturas y pagos'], ['metodos', 'Métodos de pago'], ['seguridad', 'Seguridad'],
 ];
 const ICONOS = {
@@ -1954,7 +1961,7 @@ const GRUPOS_MENU = [
   ['viajes', 'Rutas y viajes', ['rutas', 'tarde', 'fijos', 'viajes', 'solicitudes']],
   ['pagos', 'Facturas y pagos', ['adelantos', 'gastos', 'metodos']],
   ['gastos', 'Gastos', ['operativos']],
-  ['pasajeros', 'Pasajeros', ['pasajeros', 'empresas']],
+  ['pasajeros', 'Pasajeros y empresas', ['pasajeros', 'empresas', 'posibles']],
   ['carros', 'Choferes y carros', ['conductores', 'vehiculos']],
   ['seguridad', 'Seguridad', ['seguridad']],
 ];
@@ -2012,6 +2019,7 @@ function adminOlvidar() {
   $('kpis').innerHTML = '<p class="p-4 text-slate-400">Cargando…</p>';
   cerrarEnlaceEmpresa();
   mpLimpiar();
+  pcLimpiar();
   sfLimpiar();
   qvLimpiar();
   tlLimpiar();
@@ -2146,6 +2154,7 @@ async function mostrar(tab) {
   $('p-seguridad').classList.toggle('hidden', tab !== 'seguridad');
   $('p-metodos').classList.toggle('hidden', tab !== 'metodos');
   $('p-fijos').classList.toggle('hidden', tab !== 'fijos');
+  $('p-posibles').classList.toggle('hidden', tab !== 'posibles');
   $('ext-bloque').classList.add('hidden');   // solo en Pasajeros, y cuando hay filas
   $('tl-bloque').classList.toggle('hidden', tab !== 'pasajeros');
   $('p-extras-empresas').classList.toggle('hidden', tab !== 'gastos');
@@ -2170,6 +2179,7 @@ async function mostrar(tab) {
   if (tab === 'seguridad') return cargarSeguridad();
   if (tab === 'metodos') return mpEntrar();
   if (tab === 'fijos') return sfEntrar();
+  if (tab === 'posibles') return pcEntrar();
   if (tab === 'gastos') { cargarExtrasEmpresas(); cargarPreciosExtra(); cargarHistorialExtrasAdmin(); return; }   // sin await: los tres bloques cargan a la vez
   limpiarForm();
   if (tab === 'pasajeros') cargarExternosAdmin();
@@ -2430,7 +2440,7 @@ async function cargarPorResolver() {
   if (!$('pr-lista')) return;
   const turno = ++prTurno;
   const hace6 = new Date(hoy() + 'T00:00:00Z'); hace6.setUTCDate(hace6.getUTCDate() - 6);
-  const [sol, sp, ru, ss, fa, ej, ve, dn, ext, cop, err, disp, plv, vps, comp, deb, hoyR] = await Promise.all([
+  const [sol, sp, ru, ss, fa, ej, ve, dn, ext, cop, err, disp, plv, vps, comp, deb, hoyR, pos] = await Promise.all([
     // los servicios ya terminados se cuentan en "sin precio", no dos veces
     db.from('solicitudes').select('id', { count: 'exact', head: true }).eq('estado', 'Pendiente').is('servicio_finalizado_en', null),
     db.from('solicitudes').select('id', { count: 'exact', head: true }).eq('tipo', 'servicio_extra').not('servicio_finalizado_en', 'is', null).is('viaje_id', null),
@@ -2449,6 +2459,7 @@ async function cargarPorResolver() {
     db.from('pagos_empresa').select('id, factura_id, empresa_id, creado_en').eq('estado', 'Por revisar').order('creado_en'),
     db.from('facturas_empresas').select('id, empresa_id, monto_usd').eq('pagada', false).eq('visible_cliente', true),   // los borradores no cuentan
     db.rpc('admin_estado_rutas'),
+    db.from('posibles_clientes').select('nombre').eq('estado', 'Abierto').lte('proximo', hoy()).order('proximo'),
   ]);
   if (turno !== prTurno) return;   // ya hay una carga más nueva
   const emp = comp.data?.length || deb.data?.length ? await db.from('empresas').select('id, nombre') : { data: [] };
@@ -2490,6 +2501,9 @@ async function cargarPorResolver() {
     items.push(punto('dias', pl(porDecidir.length, 'día no trabajado por decidir', 'días no trabajados por decidir'), partes.join(' · '), 'Decidir', '', { partes }));
   }
   if (ext.count) items.push(punto('personas', pl(ext.count, 'persona por enlazar', 'personas por enlazar'), 'Se anotan en la página de su empresa; sin enlace no salen como pasajeros en las rutas.', 'Enlazar', 'verExternos()'));
+  const porEscribir = (pos.data || []).map(x => x.nombre);
+  if (porEscribir.length) items.push(punto('posibles-clientes', porEscribir.length === 1 ? 'Toca escribirle a 1 posible cliente' : 'Toca escribirles a ' + porEscribir.length + ' posibles clientes',
+    porEscribir.slice(0, 3).join(', ') + (porEscribir.length > 3 ? ' y ' + (porEscribir.length - 3) + ' más' : ''), 'Ver lista', "mostrar('posibles')"));
   const sinCopia = cop.error ? null : diasSinCopia(cop.data?.[0]);
   if (sinCopia !== null && sinCopia > 7) items.push(punto('copia', 'Copia de seguridad pendiente', sinCopia === Infinity ? 'Todavía no has descargado ninguna.' : 'Última: hace ' + sinCopia + ' días', 'Descargar', "mostrar('seguridad')"));
   if (err.count) items.push(punto('fallos', pl(err.count, 'fallo del panel sin revisar', 'fallos del panel sin revisar'), 'Errores que les salieron a quienes usan el panel.', 'Ver', "mostrar('seguridad')"));
@@ -2526,7 +2540,7 @@ async function cargarPorResolver() {
   const tarde = ponerClaves(hoyR.data || []).filter(r => vaTarde(r) && !r.en_camino);
   items.unshift(...tarde.map(r => punto(r.clave, nomRuta({ nombre: r.ruta, turno: r.turno }) + ' va tarde: ' + r.minutos_tarde + ' min',
     [r.empresa, (r.conductor || 'El chofer') + ' no la ha iniciado y era a las ' + hora(r.hora_inicio)].filter(Boolean).join(' · ') + '.', '', '')));
-  const fallo = [sol, sp, ru, ss, fa, ej, ve, dn, ext, cop, err, disp, plv, vps, comp, deb, hoyR, emp].some(q => q.error);
+  const fallo = [sol, sp, ru, ss, fa, ej, ve, dn, ext, cop, err, disp, plv, vps, comp, deb, hoyR, emp, pos].some(q => q.error);
   prItems = items; prCargado = true; prFallo = fallo;
   $('pr-cuenta').textContent = items.length || '';
   if ($('menu-cuenta')) $('menu-cuenta').textContent = items.length || '';
@@ -4963,6 +4977,7 @@ const CAMPOS_HIST = {
   titular: 'Titular', documento: 'Cédula o RIF', banco: 'Banco', cuenta: 'Cuenta', correo: 'Correo', nota: 'Nota', empresa_ids: 'Empresas que lo ven', metodo: 'Método', referencia: 'Referencia',
   zona: 'Zona', direccion: 'Dirección', lat: 'Latitud', lng: 'Longitud', turno: 'Turno', conductor_habitual_id: 'Chofer habitual', hora_inicio: 'Hora de salida', dias: 'Días', rol: 'Tipo de usuario', notas: 'Notas',
   dia: 'Día', mensaje: 'Nota', num_pasajeros: 'Número de pasajeros', quitado: 'Quitado',
+  contacto: 'Persona', proximo: 'Cuándo escribirle', veces: 'Veces que se le escribió', ultimo: 'Última vez',
 };
 const UUID_HIST = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 const CON_NOMBRE = { conductor_id: 'conductores', vehiculo_id: 'vehiculos', vehiculo_asignado_id: 'vehiculos', empresa_id: 'empresas', conductor_habitual_id: 'conductores' };
@@ -9105,6 +9120,185 @@ function mpPintar() {
     : `<p role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(mp.msg)}</p>
     ${mp.form ? mpFormHtml() : `<button type="button" id="mp-nuevo" class="${FZ_AZUL}" onclick="mpNuevo()" ${mp.ocupado ? 'disabled' : ''}>Agregar método de pago</button>`}
     ${mp.lista.length ? `<ul class="divide-y divide-slate-800">${mp.lista.map(mpFilaHtml).join('')}</ul>` : '<p class="text-base sm:text-sm text-slate-400">Todavía no hay métodos de pago. Agrega el primero.</p>'}`), mp.enfocar);
+}
+
+/* ---------- Posibles clientes (solo administrador): a quién escribirle y cuándo. El panel no envía nada ---------- */
+const PC_COLUMNAS = 'id, nombre, contacto, telefono, nota, proximo, veces, ultimo, estado';
+const PC_NADA = () => ({ lista: null, falla: '', msg: '', irEmpresas: false, form: null, ocupado: false, enfocar: '', mas: '', preguntas: {}, verCerrados: false });
+const pc = { turno: 0, sesion: 0, ...PC_NADA() };
+function pcLimpiar() { pc.turno++; pc.sesion++; Object.assign(pc, PC_NADA()); $('pc-cuerpo').innerHTML = ''; }
+// la pregunta «¿Le escribiste?» y el formulario se conservan: al volver de WhatsApp se puede repintar
+function pcEntrar() { if (!pc.ocupado) Object.assign(pc, { msg: '', irEmpresas: false, mas: '' }); return pcCargar(); }
+async function pcCargar() {
+  const turno = ++pc.turno;
+  pc.falla = ''; pcPintar();
+  let r;
+  try { r = await db.from('posibles_clientes').select(PC_COLUMNAS); }
+  catch (e) { r = { error: e }; }
+  if (turno !== pc.turno) return;
+  if (r.error) pc.falla = textoFallo(r.error) || 'Revisa tu conexión.';
+  else pc.lista = r.data || [];
+  pcPintar();
+}
+// Una sola operación a la vez; al terminar se vuelve a leer lo que quedó
+async function pcHacer(tarea, decir = (t) => { pc.msg = t; }) {
+  if (pc.ocupado) return;
+  const sesion = pc.sesion;
+  Object.assign(pc, { ocupado: true, msg: '', irEmpresas: false }); pcPintar();
+  let falla = '';
+  try { const r = await tarea(); if (r?.error) throw r.error; }
+  catch (e) { falla = 'No se pudo: ' + (textoFallo(e) || 'revisa tu conexión.'); }
+  if (sesion !== pc.sesion) return;
+  if (falla) decir(falla);
+  await pcCargar();
+  if (sesion !== pc.sesion) return;
+  pc.ocupado = false; pcPintar();
+  if (!falla) cargarPorResolver();
+  return !falla;
+}
+const pcDia = (f) => diaJornada(f) + '/' + f.slice(5, 7);   // «lunes 4/01»
+// En 3 días, 1 semana o 1 mes; sábado y domingo pasan al lunes
+function pcFecha(cuanto) {
+  let f = planSumar(hoy(), cuanto === '3d' ? 3 : 7);
+  if (cuanto === '1m') {
+    const [a, m, d] = hoy().split('-').map(Number);
+    f = new Date(Date.UTC(a, m, Math.min(d, new Date(Date.UTC(a, m + 1, 0)).getUTCDate()))).toISOString().slice(0, 10);
+  }
+  const dia = new Date(f + 'T12:00:00Z').getUTCDay();
+  return planSumar(f, dia === 6 ? 2 : dia === 0 ? 1 : 0);
+}
+function pcTexto(x) {
+  const persona = limpioWA(x.contacto), hola = 'Hola' + (persona ? ' ' + persona : ''), empresa = limpioWA(x.nombre);
+  if (!x.veces) return `${hola}, le saluda Fino Transportes. Llevamos al personal de empresas en Carabobo con rutas fijas, chofer fijo y un panel donde se ve por dónde va la unidad. ¿Le puedo mostrar en 15 minutos cómo sería para ${empresa}?`;
+  if (x.veces === 1) return `${hola}, le escribo de nuevo por el transporte del personal de ${empresa}. Puedo pasar por allá o hacerlo por videollamada, lo que le quede más cómodo. ¿Qué día le conviene?`;
+  return `${hola}, ¿cómo está? Le escribe Fino Transportes. Si en algún momento necesita cotizar una ruta para ${empresa}, aquí estamos a la orden.`;
+}
+const pcBuscar = (id) => pc.lista?.find(y => y.id === id);
+// Se llama directo desde el clic: sin await antes de abrir WhatsApp
+function pcEscribir(id) {
+  const x = pcBuscar(id);
+  if (!x || pc.ocupado) return;
+  enviarRutaWA(pcTexto(x), x.telefono || '');
+  pc.preguntas[id] = { otra: false, fecha: '', msg: '' };
+  Object.assign(pc, { mas: '', msg: '', irEmpresas: false, enfocar: 'pc-3d-' + id });
+  pcPintar();
+}
+function pcNoEscribi(id) { if (pc.ocupado) return; delete pc.preguntas[id]; pc.enfocar = 'pc-wa-' + id; pcPintar(); }
+function pcOtra(id) { if (pc.ocupado) return; pc.preguntas[id].otra = true; pc.enfocar = 'pc-fecha-' + id; pcPintar(); }
+function pcAnotar(id, proximo) {
+  const x = pcBuscar(id);
+  if (!x) return;
+  return pcHacer(async () => {
+    const r = await db.from('posibles_clientes').update({ veces: (Number(x.veces) || 0) + 1, ultimo: hoy(), proximo }).eq('id', id);
+    if (!r.error) { delete pc.preguntas[id]; pc.msg = 'Listo. Te toca escribirle el ' + pcDia(proximo) + '.'; pc.enfocar = 'pc-wa-' + id; }
+    return r;
+  });
+}
+const pcElegir = (id, cuanto) => pcAnotar(id, pcFecha(cuanto));
+function pcGuardarFecha(id) {
+  const q = pc.preguntas[id];
+  if (!q || pc.ocupado) return;
+  if (!q.fecha || q.fecha < planSumar(hoy(), 1)) { q.msg = 'Elige una fecha desde mañana.'; return pcPintar(); }
+  q.msg = '';
+  return pcAnotar(id, q.fecha);
+}
+function pcMas(id) { pc.mas = pc.mas === id ? '' : id; pc.enfocar = 'pc-mas-' + id; pcPintar(); }
+function pcNuevo(id) {
+  if (pc.ocupado) return;
+  const x = pcBuscar(id);
+  pc.form = { id: x?.id || null, nombre: x?.nombre || '', contacto: x?.contacto || '', telefono: x?.telefono || '', proximo: x ? x.proximo || '' : hoy(), nota: x?.nota || '', msg: '' };
+  Object.assign(pc, { msg: '', irEmpresas: false, mas: '', enfocar: 'pc-nombre' });
+  pcPintar();
+  $('pc-nombre')?.scrollIntoView?.({ block: 'center' });   // al editar una fila de abajo, el formulario queda arriba
+}
+function pcCancelar() { if (pc.ocupado) return; pc.enfocar = pc.form?.id ? 'pc-mas-' + pc.form.id : 'pc-nuevo'; pc.form = null; pcPintar(); }
+async function pcGuardar(ev) {
+  ev?.preventDefault();
+  const v = pc.form;
+  if (!v || pc.ocupado) return;
+  const decir = (t) => { v.msg = t; pcPintar(); };
+  const limpio = (k) => String(v[k] || '').trim();
+  const igual = (s) => normTxt(s).replace(/\s+/g, ' ').trim();
+  if (!limpio('nombre')) return decir('Escribe el nombre de la empresa.');
+  if (limpio('telefono') && !telWhatsApp(v.telefono)) return decir('Revisa el número. Por ejemplo: 0412 1234567.');
+  if ((pc.lista || []).some(x => x.id !== v.id && igual(x.nombre) === igual(v.nombre))) return decir('Ya tienes esa empresa en la lista.');
+  const datos = { nombre: limpio('nombre'), contacto: limpio('contacto') || null, telefono: limpio('telefono') || null, proximo: v.proximo || null, nota: limpio('nota') || null };
+  v.msg = '';
+  await pcHacer(async () => {
+    const t = db.from('posibles_clientes');
+    const r = v.id ? await t.update(datos).eq('id', v.id) : await t.insert({ ...datos, estado: 'Abierto', veces: 0 });
+    if (!r.error) { pc.form = null; pc.msg = 'Guardado.'; pc.enfocar = v.id ? 'pc-mas-' + v.id : 'pc-nuevo'; }
+    return r;
+  }, (t) => { v.msg = t; });
+}
+// Cliente, Descartado o de vuelta a la lista
+function pcEstado(id, estado) {
+  if (!pcBuscar(id)) return;
+  return pcHacer(async () => {
+    const r = await db.from('posibles_clientes').update({ estado, proximo: estado === 'Abierto' ? hoy() : null }).eq('id', id);
+    if (r.error) return r;
+    delete pc.preguntas[id];
+    if (pc.form?.id === id) pc.form = null;
+    pc.mas = '';
+    pc.irEmpresas = estado === 'Cliente';
+    pc.msg = estado === 'Cliente' ? '¡Bien! Ahora créala en Empresas.' : estado === 'Descartado' ? 'Guardado. La encuentras al final de la lista.' : 'Volvió a la lista.';
+    pc.enfocar = estado === 'Cliente' ? 'pc-ir' : estado === 'Abierto' ? 'pc-wa-' + id : 'pc-nuevo';
+    return r;
+  });
+}
+async function pcBorrar(id) {
+  const x = pcBuscar(id);
+  if (!x || pc.ocupado || !confirm('¿Borrar «' + x.nombre + '»? No se puede deshacer.')) return;
+  await pcHacer(async () => {
+    const r = await db.from('posibles_clientes').delete().eq('id', id);
+    if (!r.error) { delete pc.preguntas[id]; if (pc.form?.id === id) pc.form = null; Object.assign(pc, { mas: '', msg: 'Borrado.', enfocar: 'pc-nuevo' }); }
+    return r;
+  });
+}
+function pcFormHtml() {
+  const v = pc.form, off = pc.ocupado ? 'disabled' : '';
+  const campo = (k, texto, mas) => `<label class="block text-base sm:text-sm text-slate-300">${texto}<input id="pc-${k}" value="${esc(v[k])}" oninput="pc.form.${k}=this.value" autocomplete="off" class="${FZ_CAMPO}" ${mas}></label>`;
+  return `<form onsubmit="pcGuardar(event)" novalidate class="border-t border-slate-800 pt-3 space-y-3">
+    <h4 class="font-semibold text-white">${v.id ? 'Editar empresa' : 'Agregar empresa'}</h4>
+    ${campo('nombre', 'Empresa', 'maxlength="80"')}
+    ${campo('contacto', 'Persona con quien hablas (opcional)', 'maxlength="80"')}
+    ${campo('telefono', 'WhatsApp (opcional)', 'type="tel" inputmode="tel" maxlength="30"')}
+    ${campo('proximo', '¿Cuándo le escribes?', 'type="date"')}
+    <label class="block text-base sm:text-sm text-slate-300">Nota (opcional)<textarea id="pc-nota" oninput="pc.form.nota=this.value" maxlength="500" rows="2" autocomplete="off" placeholder="Por ejemplo: 40 personas, turno de noche" class="${FZ_CAMPO}">${esc(v.nota)}</textarea></label>
+    <p role="alert" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(v.msg)}</p>
+    <div class="flex flex-wrap gap-2"><button type="submit" class="${FZ_AZUL}" ${off}>${pc.ocupado ? 'Guardando…' : 'Guardar'}</button><button type="button" class="${FZ_GRIS}" onclick="pcCancelar()" ${off}>Cancelar</button></div>
+  </form>`;
+}
+function pcFilaHtml(x) {
+  const id = esc(x.id), q = pc.preguntas[x.id], off = pc.ocupado ? 'disabled' : '', toca = !!x.proximo && x.proximo <= hoy();
+  const boton = (clase, k, accion, texto, mas = '') => `<button type="button" id="pc-${k}-${id}" class="${clase}" onclick="${accion}" ${mas} ${off}>${texto}</button>`;
+  const linea = (t, color = 'text-slate-400') => `<p class="text-base sm:text-sm ${color} break-words">${t}</p>`;
+  const cuando = !x.proximo ? 'Sin fecha' : x.proximo === hoy() ? 'Escribirle hoy' : toca ? 'Atrasado desde el ' + diaCorto(x.proximo) : 'Escribirle el ' + pcDia(x.proximo);
+  const tel = telWhatsApp(x.telefono);
+  const acciones = q ? `<div class="space-y-2"><p class="text-base sm:text-sm text-slate-100 font-semibold">¿Le escribiste? Elige cuándo volver a escribirle</p>
+      <div class="flex flex-wrap gap-2">${boton(FZ_AZUL, '3d', `pcElegir('${id}', '3d')`, 'En 3 días')}${boton(FZ_AZUL, '7d', `pcElegir('${id}', '7d')`, 'En 1 semana')}${boton(FZ_AZUL, '1m', `pcElegir('${id}', '1m')`, 'En 1 mes')}${boton(FZ_GRIS, 'otra', `pcOtra('${id}')`, 'Otra fecha')}${boton(FZ_GRIS, 'no', `pcNoEscribi('${id}')`, 'No le escribí')}</div>
+      ${!q.otra ? '' : `<div class="flex flex-wrap items-end gap-2"><label class="block text-base sm:text-sm text-slate-300">¿Qué día?<input id="pc-fecha-${id}" type="date" min="${planSumar(hoy(), 1)}" value="${esc(q.fecha)}" oninput="pc.preguntas['${id}'].fecha=this.value" class="${FZ_CAMPO}"></label>${boton(FZ_AZUL, 'guardar', `pcGuardarFecha('${id}')`, 'Guardar')}</div>
+      <p role="alert" class="text-base sm:text-sm text-amber-300 empty:hidden">${esc(q.msg)}</p>`}</div>`
+    : `<div class="flex flex-wrap gap-2">${boton(toca ? FZ_AZUL : FZ_GRIS, 'wa', `pcEscribir('${id}')`, 'Escribirle por WhatsApp')}${boton(FZ_GRIS, 'mas', `pcMas('${id}')`, 'Más', `aria-expanded="${pc.mas === x.id}" aria-label="Más opciones de ${esc(x.nombre)}"`)}</div>
+      ${pc.mas !== x.id ? '' : `<div class="flex flex-wrap gap-2">${tel ? `<a id="pc-llamar-${id}" href="tel:+${tel}" class="${FZ_GRIS} inline-flex items-center">Llamar</a>` : ''}${boton(FZ_GRIS, 'editar', `pcNuevo('${id}')`, 'Editar')}${boton(FZ_GRIS, 'cliente', `pcEstado('${id}', 'Cliente')`, 'Ya es cliente')}${boton(FZ_GRIS, 'descartar', `pcEstado('${id}', 'Descartado')`, 'No le interesó')}${boton(FZ_ROJO, 'borrar', `pcBorrar('${id}')`, 'Borrar')}</div>`}`;
+  return `<li class="py-3 space-y-2"><div><p class="text-slate-100 font-semibold break-words">${esc(x.nombre)}</p>
+      ${x.contacto ? linea(esc(x.contacto)) : ''}${linea(cuando, toca ? 'text-amber-300' : 'text-slate-400')}
+      ${x.veces > 0 ? linea(`Le escribiste ${x.veces === 1 ? '1 vez' : esc(x.veces) + ' veces'}${x.ultimo ? ', la última el ' + diaCorto(x.ultimo) : ''}`) : ''}${x.nota ? linea(esc(x.nota)) : ''}</div>
+    ${acciones}</li>`;
+}
+function pcPintar() {
+  const reintentar = `<p role="alert" class="text-base sm:text-sm text-rose-400 break-words">No se pudieron cargar los posibles clientes. ${esc(pc.falla)}</p><button type="button" class="${FZ_AZUL}" onclick="pcCargar()">Reintentar</button>`;
+  const porNombre = (a, b) => a.nombre.localeCompare(b.nombre, 'es');
+  const abiertos = (pc.lista || []).filter(x => x.estado === 'Abierto').sort((a, b) => (a.proximo || '9999').localeCompare(b.proximo || '9999') || porNombre(a, b));
+  const cerrados = (pc.lista || []).filter(x => x.estado !== 'Abierto').sort(porNombre);
+  pc.enfocar = pintarConFoco($('pc-cuerpo'), (pc.falla ? reintentar : '') + (!pc.lista ? (pc.falla ? '' : '<p class="text-base sm:text-sm text-slate-400">Cargando…</p>')
+    : `<p role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(pc.msg)}</p>
+    ${pc.irEmpresas ? `<button type="button" id="pc-ir" class="${FZ_AZUL}" onclick="mostrar('empresas')">Ir a Empresas</button>` : ''}
+    ${pc.form ? pcFormHtml() : `<button type="button" id="pc-nuevo" class="${FZ_AZUL}" onclick="pcNuevo()" ${pc.ocupado ? 'disabled' : ''}>Agregar empresa</button>`}
+    ${abiertos.length ? `<ul class="divide-y divide-slate-800">${abiertos.map(pcFilaHtml).join('')}</ul>` : cerrados.length ? '' : '<p class="text-base sm:text-sm text-slate-400">Todavía no hay empresas. Agrega la primera.</p>'}
+    ${!cerrados.length ? '' : `<details ${pc.verCerrados ? 'open' : ''} ontoggle="pc.verCerrados=this.open"><summary class="cursor-pointer min-h-[44px] py-3 text-base sm:text-sm text-slate-300">Ya son clientes o no les interesó (${cerrados.length})</summary>
+      <ul class="divide-y divide-slate-800">${cerrados.map(x => `<li class="py-3 space-y-2"><div><p class="text-slate-100 font-semibold break-words">${esc(x.nombre)}</p><p class="text-base sm:text-sm text-slate-400">${x.estado === 'Cliente' ? 'Ya es cliente' : 'No le interesó'}</p></div>
+        <button type="button" id="pc-volver-${esc(x.id)}" class="${FZ_GRIS}" onclick="pcEstado('${esc(x.id)}', 'Abierto')" aria-label="Volver a la lista ${esc(x.nombre)}" ${pc.ocupado ? 'disabled' : ''}>Volver a la lista</button></li>`).join('')}</ul></details>`}`), pc.enfocar);
 }
 
 /* ---------- Servicios fijos (solo administrador): viajes que se repiten cada semana ---------- */
