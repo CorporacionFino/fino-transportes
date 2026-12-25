@@ -6,10 +6,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex" />
   <meta name="referrer" content="no-referrer" />
+  <meta name="theme-color" content="#0F5A33" />
+  <meta name="color-scheme" content="light" />
+  <link rel="preconnect" href="https://tiotentonmwnnqkmpccm.supabase.co" crossorigin />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <title>Fino Transportes — Tu transporte</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
-  <script src="mapa-base.js"></script>
+  <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
+  <script defer src="mapa-base.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     * { box-sizing: border-box; }
@@ -20,19 +24,22 @@
     header div { display: flex; align-items: center; gap: .75rem; font-size: 1.25rem; font-weight: 700; }
     header img { width: 44px; height: 44px; object-fit: contain; background: #fff; }
     main { padding-top: 1.25rem; padding-bottom: 2rem; }
-    h1 { font-size: 1.75rem; line-height: 1.2; margin: 0 0 .5rem; }
+    h1 { font-size: 1.75rem; line-height: 1.2; margin: 0 0 .5rem; text-wrap: balance; }
     p { margin: 0 0 .75rem; }
     #aviso { font-weight: 600; }
     #mapa { height: 320px; margin: 1rem 0; border: 1px solid #c9d1cc; }
     dl { margin: 1rem 0 0; }
     dl div { display: flex; justify-content: space-between; gap: 1rem; padding: .6rem 0; border-top: 1px solid #d8ded9; }
     dt { color: #4a534d; }
-    dd { margin: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+    dd { margin: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
     #actualizado { color: #4a534d; margin-top: .75rem; }
-    .boton { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; margin-top: 1rem; padding: .5rem 1rem; border: 2px solid #0F5A33; border-radius: 4px; font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
+    .boton { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; margin-top: 1rem; padding: .5rem 1rem; border: 2px solid #0F5A33; border-radius: 4px; font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; touch-action: manipulation; }
     button.boton { background: #0F5A33; color: #fff; }
     a.boton { background: #fff; color: #0F5A33; }
     button.boton.otro { background: #fff; color: #0F5A33; }
+    @media (hover: hover) { a.boton:hover, button.boton.otro:hover:enabled { background: #E3EFE7; } button.boton:not(.otro):hover:enabled { background: #0A4527; } }
+    a.boton:active, button.boton.otro:active:enabled { background: #CFE3D6; }
+    button.boton:not(.otro):active:enabled { background: #0A4527; }
     .boton:disabled { opacity: .6; cursor: default; }
     label { display: block; font-weight: 600; margin-bottom: .35rem; }
     input { width: 100%; min-width: 0; min-height: 48px; padding: .5rem .75rem; border: 2px solid #4a534d; border-radius: 4px; font: inherit; color: inherit; }
@@ -52,25 +59,25 @@
   </style>
 </head>
 <body>
-  <header><div><img src="logo.jpg" alt="" /><span>Fino Transportes</span></div></header>
+  <header><div><img src="logo.jpg" alt="" width="44" height="44" /><span translate="no">Fino Transportes</span></div></header>
   <main>
     <h1 id="titular" aria-live="polite">Cargando tu transporte…</h1>
-    <p id="detalle"></p>
-    <p id="aviso" hidden></p>
+    <p id="detalle" aria-live="polite"></p>
+    <p id="aviso" role="status" hidden></p>
     <button type="button" id="reintentar" class="boton" hidden>Reintentar</button>
     <form id="preguntar" novalidate hidden>
       <label for="nombre">Tu nombre</label>
-      <input type="text" id="nombre" autocomplete="given-name" autocapitalize="words" maxlength="60" enterkeyhint="go" aria-describedby="falla" />
+      <input type="text" id="nombre" name="nombre" autocomplete="name" spellcheck="false" autocapitalize="words" maxlength="60" enterkeyhint="go" aria-describedby="falla" />
       <p id="falla" role="alert"></p>
       <button type="submit" id="ver" class="boton">Ver mi transporte</button>
     </form>
-    <div id="mapa" hidden></div>
+    <div id="mapa" role="region" aria-label="Mapa: por dónde va tu transporte" hidden></div>
     <dl>
-      <div id="fila-nombre" hidden><dt>Nombre</dt><dd id="v-nombre"></dd></div>
-      <div id="fila-ruta" hidden><dt>Ruta</dt><dd id="ruta"></dd></div>
+      <div id="fila-nombre" hidden><dt>Nombre</dt><dd id="v-nombre" translate="no"></dd></div>
+      <div id="fila-ruta" hidden><dt>Ruta</dt><dd id="ruta" translate="no"></dd></div>
       <div id="fila-hora" hidden><dt>Hora de salida</dt><dd id="hora"></dd></div>
-      <div id="fila-chofer" hidden><dt>Chofer</dt><dd id="chofer"></dd></div>
-      <div id="fila-placa" hidden><dt>Placa</dt><dd id="placa"></dd></div>
+      <div id="fila-chofer" hidden><dt>Chofer</dt><dd id="chofer" translate="no"></dd></div>
+      <div id="fila-placa" hidden><dt>Placa</dt><dd id="placa" translate="no"></dd></div>
     </dl>
     <p id="actualizado" hidden></p>
     <section id="viaje" aria-labelledby="viaje-titulo" hidden>
@@ -102,13 +109,13 @@
     // '07:50' → '7:50 am'
     function hora12(h) {
       const [hh, mm] = String(h || '').split(':').map(Number);
-      return Number.isFinite(hh) && Number.isFinite(mm) ? `${hh % 12 || 12}:${String(mm).padStart(2, '0')} ${hh < 12 ? 'am' : 'pm'}` : '';
+      return Number.isFinite(hh) && Number.isFinite(mm) ? `${hh % 12 || 12}:${String(mm).padStart(2, '0')}\u00a0${hh < 12 ? 'am' : 'pm'}` : '';
     }
     const ahoraCaracas = () => new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Caracas', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
     const num = (v) => v != null && Number.isFinite(Number(v));
     function distancia(metros) {
-      if (metros < 975) return Math.max(50, Math.round(metros / 50) * 50) + ' m';
-      return (metros / 1000).toLocaleString('es-VE', { maximumFractionDigits: 1 }) + ' km';
+      if (metros < 975) return Math.max(50, Math.round(metros / 50) * 50) + '\u00a0m';
+      return (metros / 1000).toLocaleString('es-VE', { maximumFractionDigits: 1 }) + '\u00a0km';
     }
 
     // Titular, detalle y si toca el mapa. «llego»: en esta visita el carro ya estuvo en la parada
@@ -153,8 +160,9 @@
         const aqui = [Number(d.lat), Number(d.lng)], alli = num(d.parada_lat) && num(d.parada_lng) ? [Number(d.parada_lat), Number(d.parada_lng)] : null;
         $('mapa').hidden = false;
         if (!mapa) {
-          mapa = L.map('mapa', { zoomAnimation: !reducir, fadeAnimation: !reducir, markerZoomAnimation: !reducir });
+          mapa = L.map('mapa', { zoomControl: false, zoomAnimation: !reducir, fadeAnimation: !reducir, markerZoomAnimation: !reducir });
           mapa.setView(alli || aqui, 15);
+          L.control.zoom({ zoomInTitle: 'Acercar', zoomOutTitle: 'Alejar' }).addTo(mapa);
           window.capaCalles().addTo(mapa);
         }
         if (carro) {
@@ -432,6 +440,8 @@
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) clearTimeout(reloj); else consultar();
     });
+    // el mapa se descarga aparte para no frenar el texto: si llegó después de los datos, se pide otra vez
+    window.addEventListener('load', () => { if (hayDatos && !carro) consultar(); });
     setInterval(hace, 1000);
     empezar();
   })();
