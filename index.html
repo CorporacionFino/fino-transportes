@@ -13152,7 +13152,7 @@ async function cargarRutaSiguiente() {
     return `<div class="px-4 py-3 space-y-1">
       <p class="text-slate-100">${esc(nombreTurno({ nombre: r.ruta, turno: r.turno }))} <span class="text-xs text-slate-400">sale a las ${esc(hora(r.hora_inicio))} · ${viajan.length} pasajero${viajan.length === 1 ? '' : 's'}</span>${cambiada(r) ? ' <span class="text-xs text-amber-300">(la oficina cargó una lista para ese día)</span>' : ''}</p>
       <ol class="text-sm space-y-0.5">${g.map(p => p.ausente
-        ? '<li class="text-slate-500 line-through">' + esc(p.pasajero) + ' <span class="no-underline text-amber-300 text-xs" style="text-decoration:none;display:inline-block">no viaja (avisó la empresa)</span></li>'
+        ? '<li class="text-slate-500 line-through">' + esc(p.pasajero) + ' <span class="no-underline text-amber-300 text-xs" style="text-decoration:none;display:inline-block">no viaja (ya avisó)</span></li>'
         : '<li class="text-slate-200">' + esc(p.pasajero) + ' <span class="text-xs text-slate-400">· ' + esc(p.direccion || '') + (p.zona ? ' · ' + esc(p.zona) : '') + '</span></li>').join('')}</ol></div>`;
   }).join('');
   box.classList.remove('hidden');

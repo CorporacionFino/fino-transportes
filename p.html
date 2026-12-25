@@ -40,6 +40,12 @@
     .boton:focus-visible, input:focus-visible { outline: 3px solid #1A1F1C; outline-offset: 2px; }
     #falla { color: #a3231b; font-weight: 600; margin: .5rem 0 0; }
     #falla:empty { margin: 0; }
+    #viaje { margin-top: 1.25rem; padding-top: 1rem; border-top: 2px solid #0F5A33; }
+    #viaje h2 { font-size: 1.25rem; line-height: 1.25; margin: 0 0 .25rem; }
+    #viaje p { margin: 0; }
+    #viaje .no { font-weight: 700; color: #a3231b; }
+    #viaje .boton { margin-top: .75rem; }
+    #viaje-falla:not(:empty) { color: #a3231b; font-weight: 600; margin-top: .5rem; }
     .carro { background: #0F5A33; border: 3px solid #fff; border-radius: 50%; outline: 2px solid #0F5A33; }
     .parada { background: #fff; border: 5px solid #1A1F1C; border-radius: 50%; }
     .leaflet-tooltip.rotulo { box-shadow: none; border: 1px solid #1A1F1C; color: #1A1F1C; font: 700 .95rem 'Hanken Grotesk', system-ui, sans-serif; }
@@ -67,6 +73,12 @@
       <div id="fila-placa" hidden><dt>Placa</dt><dd id="placa"></dd></div>
     </dl>
     <p id="actualizado" hidden></p>
+    <section id="viaje" aria-labelledby="viaje-titulo" hidden>
+      <h2 id="viaje-titulo"></h2>
+      <p id="viaje-estado" role="status"></p>
+      <p id="viaje-falla" role="alert"></p>
+      <button type="button" id="viaje-boton" class="boton otro"></button>
+    </section>
     <button type="button" id="cambiar" class="boton otro" hidden>No soy yo, cambiar nombre</button>
     <a id="mensaje" class="boton" href="https://wa.me/584128809811" target="_blank" rel="noopener">Enviar un mensaje a la oficina</a>
   </main>
@@ -83,6 +95,7 @@
     let mapa = null, carro = null, parada = null;
     // Enlace de empresa: código, nombre escrito, cada cuánto preguntar y la ruta en la que ya estuvo «llegando»
     let codigo = '', nombre = '', espera = CADA, llegoEn = '', corte = null;
+    let proximo = null, avisando = false;   // su próximo viaje: si va o avisó que no
 
     const poner = (id, texto) => { if ($(id).textContent !== texto) $(id).textContent = texto; };
 
@@ -169,8 +182,54 @@
       hace();
     }
 
+    /* ---------- «No voy» / «Sí voy» a su próximo viaje ---------- */
+    const FALLAS = {
+      cambio: 'Ese viaje ya salió o cambió. Escríbele a la oficina.',
+      empresa: 'Tu empresa avisó que no vas. Si vas, escríbele a la oficina.',
+      muchos: 'Ya lo cambiaste varias veces. Escríbele a la oficina.',
+    };
+    function pintarViaje(a, falla) {
+      proximo = a || null;
+      $('viaje').hidden = !a;
+      if (!a) return;
+      poner('viaje-titulo', `Tu próximo viaje: ${a.cuando}, ${hora12(a.hora)}`);
+      poner('viaje-estado', a.va ? 'Te esperamos. Si no vas, avísalo aquí.'
+        : a.puede_volver ? 'Avisaste que no vas.' : 'Tu empresa avisó que no vas. Si vas, escríbele a la oficina.');
+      $('viaje-estado').className = a.va ? '' : 'no';
+      poner('viaje-falla', falla || '');
+      poner('viaje-boton', a.va ? 'No voy' : 'Sí voy');
+      $('viaje-boton').hidden = !a.va && !a.puede_volver;
+      $('viaje-boton').disabled = false;
+    }
+    async function avisar() {
+      if (!proximo || avisando) return;
+      const a = proximo;
+      descartar();
+      avisando = true;   // mientras se guarda no se consulta: una respuesta vieja taparía el cambio
+      const g = gen;
+      $('viaje-boton').disabled = true;
+      poner('viaje-boton', 'Guardando…');
+      poner('viaje-falla', '');
+      const control = corte = new AbortController(), limite = setTimeout(() => control.abort(), 10000);
+      try {
+        const d = await pedir('pasajero_avisar', { p_codigo: codigo, p_nombre: nombre, p_fecha: a.fecha, p_turno: a.turno, p_va: !a.va }, control);
+        if (g !== gen) return;
+        if (d === null) { recordar(''); return sinEnlace(); }
+        recibirEmpresa(d);
+        if (d.falla) { if (proximo) poner('viaje-falla', FALLAS[d.falla] || ''); else { poner('aviso', FALLAS[d.falla] || ''); $('aviso').hidden = false; } }
+      } catch (e) {
+        if (g === gen) pintarViaje(a, 'No se guardó. Revisa tu internet y prueba de nuevo.');
+      } finally {
+        clearTimeout(limite);
+        avisando = false;
+        if (g !== gen) consultar();
+        else if (!detenido && !document.hidden) reloj = setTimeout(consultar, espera);
+      }
+    }
+
     function sinEnlace() {
       detenido = true;
+      pintarViaje(null);
       quitarMapa();
       $('aviso').hidden = $('reintentar').hidden = $('cambiar').hidden = $('preguntar').hidden = true;
       pintar('Este enlace ya no sirve', codigo ? 'Pide el nuevo a la oficina.' : 'Vale solo por un día. Pide uno nuevo a la oficina.');
@@ -193,6 +252,7 @@
     // Muestra el formulario y deja de preguntar hasta que lo envíen
     function formulario(mensaje, delCampo = true) {
       detenido = true;
+      pintarViaje(null);
       hayDatos = false;
       llegoEn = '';
       clearTimeout(reloj);
@@ -237,7 +297,10 @@
       $('cambiar').hidden = false;
       botonVer(false);
       falla('');
-      if (!ok) return pintar('Hoy no tienes transporte anotado', 'Si hoy te toca viajar, escríbele a la oficina.', { nombre });
+      const a = d.aviso;
+      pintarViaje(a);
+      if (!ok) return a && !a.va && a.cuando === 'hoy' ? pintar('Hoy no vas', '', { nombre })
+        : pintar('Hoy no tienes transporte anotado', a?.cuando === 'hoy' ? '' : 'Si hoy te toca viajar, escríbele a la oficina.', { nombre });
       const v = vistaEmpresa(d);
       pintar(v.titulo, v.detalle, {
         nombre,
@@ -248,23 +311,27 @@
       });
     }
 
+    async function pedir(funcion, datos, control) {
+      const res = await fetch(SUPABASE_URL + '/rest/v1/rpc/' + funcion, {
+        method: 'POST',
+        headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify(datos),
+        credentials: 'omit',
+        cache: 'no-store',
+        signal: control.signal,
+      });
+      if (!res.ok) throw new Error();
+      return res.json();
+    }
+
     async function consultar() {
       clearTimeout(reloj);
-      if (ocupado || detenido || document.hidden) return;
+      if (ocupado || avisando || detenido || document.hidden) return;
       ocupado = true;
       const g = gen;
       const control = corte = new AbortController(), limite = setTimeout(() => control.abort(), 10000);   // AbortSignal.timeout no existe en iPhone con iOS 15
       try {
-        const res = await fetch(SUPABASE_URL + '/rest/v1/rpc/' + (codigo ? 'pasajero_buscar' : 'pasajero_seguir'), {
-          method: 'POST',
-          headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
-          body: JSON.stringify(codigo ? { p_codigo: codigo, p_nombre: nombre } : { p_token: token }),
-          credentials: 'omit',
-          cache: 'no-store',
-          signal: control.signal,
-        });
-        if (!res.ok) throw new Error();
-        const d = await res.json();
+        const d = await (codigo ? pedir('pasajero_buscar', { p_codigo: codigo, p_nombre: nombre }, control) : pedir('pasajero_seguir', { p_token: token }, control));
         if (g !== gen) return;
         if (d === null) { if (codigo) recordar(''); return sinEnlace(); }
         if (codigo) return recibirEmpresa(d);
@@ -311,6 +378,7 @@
       espera = codigo ? 15000 : CADA;
       detenido = hayDatos = llego = false;
       quitarMapa();
+      pintarViaje(null);
       $('aviso').hidden = $('reintentar').hidden = $('cambiar').hidden = $('preguntar').hidden = true;
       $('nombre').value = '';
       botonVer(false);
@@ -342,6 +410,7 @@
       formulario('');
       $('nombre').focus();
     });
+    $('viaje-boton').addEventListener('click', avisar);
     $('reintentar').addEventListener('click', consultar);
     window.addEventListener('hashchange', empezar);
     document.addEventListener('visibilitychange', () => {
