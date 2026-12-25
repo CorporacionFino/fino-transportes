@@ -2182,11 +2182,13 @@ async function mostrar(tab) {
 /* ---------- Inicio: rutas de hoy de todas las empresas ---------- */
 let relojRutasHoy = null;
 const estadoViaje = (e) => `<span class="text-xs px-2 py-0.5 rounded-full border ${{ Completado: OK, Pendiente: WARN }[e] || 'border-slate-700 text-slate-300'}">${esc(e)}</span>`;
+// Minutos que lleva sin salir (los da la base solo entre 10 y 60 después de la hora)
+const vaTarde = (r) => r.estado === 'por_iniciar' && r.minutos_tarde != null;
 function insigniaRutaHoyA(r) {
   const NEUTRO = 'border-slate-700 text-slate-300';
   const op = {
     programada: [NEUTRO, 'Aún no sale'],
-    por_iniciar: [WARN, 'Por iniciar (aún sin salida)'],
+    por_iniciar: vaTarde(r) ? [BAD, 'Va tarde: ' + r.minutos_tarde + ' min'] : [WARN, 'Por iniciar (aún sin salida)'],
     no_iniciada: [BAD, 'Sin salida registrada'],
     en_curso: [OK, 'En curso desde las ' + horaLocal(r.iniciada_en)],
     finalizada: [OK, 'Finalizada · ' + horaLocal(r.iniciada_en) + ' a ' + horaLocal(r.finalizada_en)],
@@ -2256,13 +2258,16 @@ function detalleRuta(r) {
   const abrir = !esDiaria(r.turno) ? "mostrar('rutas')" : r.turno === 'Tarde' ? "rt.turno='Tarde';mostrar('tarde')" : "rt.turno='Noche';mostrar('tarde')";
   const abierto = !!r.ruta_id && rzEs(r.ruta_id, hoy());
   const cambiable = !!r.ruta_id && !r.iniciada_en && r.estado !== 'no_opera_hoy';
+  const tel = vaTarde(r) ? telWhatsApp(r.telefono) : '';   // si va tarde, lo primero es llamar
   return `<dl class="tar-datos">${dato('Hora', esc(hora(r.hora_inicio)))}${dato('Empresa', esc(r.empresa || '-'))}
     ${dato('Chofer', r.conductor ? esc(r.conductor) : '<span class="text-amber-300">Sin chofer asignado</span>')}
     ${dato('Pasajeros', esc(r.pasajeros))}${dato('No viajan hoy', aus ? '<span class="text-amber-300">' + aus + '</span>' : 'Ninguno')}
     ${dato('Estado', insigniaRutaHoyA(r))}</dl>
+    ${vaTarde(r) && r.en_camino ? '<p class="text-slate-200">Avisó que ya va en camino.</p>' : ''}
     ${abRutaHtml(r)}
-    <div class="flex flex-wrap gap-2"><button type="button" data-f="mapa" onclick="mostrar('envivo')" class="${boton} bg-blue-600 hover:bg-blue-500">Ver en el mapa</button>
-    <button type="button" data-f="rutas" onclick="${abrir}" class="${boton} bg-slate-700 hover:bg-slate-600">Abrir rutas</button>
+    <div class="flex flex-wrap gap-2">${tel ? `<a href="tel:+${tel}" data-f="llamar" class="${boton} inline-flex items-center bg-blue-600 hover:bg-blue-500">Llamar a ${esc(r.conductor)}</a>` : ''}
+    <button type="button" data-f="mapa" onclick="mostrar('envivo')" class="${boton} ${tel ? 'bg-slate-700 hover:bg-slate-600' : 'bg-blue-600 hover:bg-blue-500'}">Ver en el mapa</button>
+    ${tel ? '' : `<button type="button" data-f="rutas" onclick="${abrir}" class="${boton} bg-slate-700 hover:bg-slate-600">Abrir rutas</button>`}
     ${cambiable && !abierto ? rzBotonHtml(r.ruta_id, hoy(), 'Cambiar chofer solo hoy') : ''}</div>
     ${abierto ? '<div id="rz-caja" class="w-full min-w-0"></div>' : ''}`;
 }
@@ -2425,7 +2430,7 @@ async function cargarPorResolver() {
   if (!$('pr-lista')) return;
   const turno = ++prTurno;
   const hace6 = new Date(hoy() + 'T00:00:00Z'); hace6.setUTCDate(hace6.getUTCDate() - 6);
-  const [sol, sp, ru, ss, fa, ej, ve, dn, ext, cop, err, disp, plv, vps, comp, deb] = await Promise.all([
+  const [sol, sp, ru, ss, fa, ej, ve, dn, ext, cop, err, disp, plv, vps, comp, deb, hoyR] = await Promise.all([
     // los servicios ya terminados se cuentan en "sin precio", no dos veces
     db.from('solicitudes').select('id', { count: 'exact', head: true }).eq('estado', 'Pendiente').is('servicio_finalizado_en', null),
     db.from('solicitudes').select('id', { count: 'exact', head: true }).eq('tipo', 'servicio_extra').not('servicio_finalizado_en', 'is', null).is('viaje_id', null),
@@ -2443,6 +2448,7 @@ async function cargarPorResolver() {
     db.rpc('viajes_por_sumar'),
     db.from('pagos_empresa').select('id, factura_id, empresa_id, creado_en').eq('estado', 'Por revisar').order('creado_en'),
     db.from('facturas_empresas').select('id, empresa_id, monto_usd').eq('pagada', false).eq('visible_cliente', true),   // los borradores no cuentan
+    db.rpc('admin_estado_rutas'),
   ]);
   if (turno !== prTurno) return;   // ya hay una carga más nueva
   const emp = comp.data?.length || deb.data?.length ? await db.from('empresas').select('id, nombre') : { data: [] };
@@ -2516,7 +2522,11 @@ async function cargarPorResolver() {
     const partes = camino.map(r => r.conductor || 'Sin nombre');
     items.unshift(punto('camino', camino.length + ' choferes ya van en camino', partes.join(', '), '', '', { ss: true, partes }));
   }
-  const fallo = [sol, sp, ru, ss, fa, ej, ve, dn, ext, cop, err, disp, plv, vps, comp, deb, emp].some(q => q.error);
+  // van tarde y nadie avisó: arriba de todo; al tocar se abre la ruta, con el botón de llamar
+  const tarde = ponerClaves(hoyR.data || []).filter(r => vaTarde(r) && !r.en_camino);
+  items.unshift(...tarde.map(r => punto(r.clave, nomRuta({ nombre: r.ruta, turno: r.turno }) + ' va tarde: ' + r.minutos_tarde + ' min',
+    [r.empresa, (r.conductor || 'El chofer') + ' no la ha iniciado y era a las ' + hora(r.hora_inicio)].filter(Boolean).join(' · ') + '.', '', '')));
+  const fallo = [sol, sp, ru, ss, fa, ej, ve, dn, ext, cop, err, disp, plv, vps, comp, deb, hoyR, emp].some(q => q.error);
   prItems = items; prCargado = true; prFallo = fallo;
   $('pr-cuenta').textContent = items.length || '';
   if ($('menu-cuenta')) $('menu-cuenta').textContent = items.length || '';
@@ -2534,8 +2544,10 @@ async function cargarRutasHoyAdmin() {
   if (error) { pintarSi('rh-lista', `<li class="px-4 py-3 text-rose-400">No se pudieron cargar las rutas de hoy: ${esc(textoFallo(error))}</li>`); return; }
   const filas = rhFilas = ponerClaves(data || []);
   const cuenta = (e) => filas.filter(r => r.estado === e).length;
+  const nTarde = filas.filter(vaTarde).length;
   const partes = [['en_curso', 'en curso'], ['finalizada', 'finalizadas'], ['no_iniciada', 'sin salida'], ['por_iniciar', 'por iniciar'], ['programada', 'por salir']]
-    .map(([e, t]) => [cuenta(e), t]).filter(([n]) => n);
+    .map(([e, t]) => [cuenta(e) - (e === 'por_iniciar' ? nTarde : 0), t]).filter(([n]) => n);
+  if (nTarde) partes.unshift([nTarde, nTarde === 1 ? 'va tarde' : 'van tarde']);
   $('rh-resumen').textContent = partes.map(([n, t]) => n + ' ' + (n === 1 ? t.replace('finalizadas', 'finalizada') : t)).join(' · ');
   pintarSi('rh-lista', filas.length ? filas.map(r => `<li><button type="button" class="tar-it" data-clave="${esc(r.clave)}" onclick="elegirPunto(this.dataset.clave)">
       <span class="tar-t text-slate-100">${esc(hora(r.hora_inicio))} · ${esc(nombreTurno({ nombre: r.ruta, turno: r.turno }))}</span>
