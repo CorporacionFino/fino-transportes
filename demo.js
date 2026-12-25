@@ -212,7 +212,7 @@
     const cambios = [{ id: 'ace-1', vehiculo_id: 'veh-1', fecha: habil(hoy, -30), km: 45000, tipo_aceite: '15W-40 semisintético', filtro_aceite: true, intervalo_km: 5000, taller: 'Taller Demo', notas: null, creado_en: iso(habil(hoy, -30), '10:00') }];
 
     return D = { choferes, vehiculos, pasajeros, rutas, ejecuciones, empresa, dias, hechos, solicitudes, mensajes, viajes, facturas, renglones,
-      actual, pasado, adelantos, misPagos, cambios, avisosRuta: [], ubicaciones: [],
+      actual, pasado, adelantos, misPagos, cambios, avisosRuta: [], ubicaciones: [], abordajes: [],
       metodos: [
         { id: 'mp-1', tipo: 'Transferencia', nombre: 'Banco de Ejemplo', titular: 'Transporte Demo', documento: 'J-00000000-0', banco: 'Banco de Ejemplo', cuenta: '0000-0000-00-0000000000', empresa_ids: null, activo: true, orden: 1 },
         { id: 'mp-2', tipo: 'Pago móvil', nombre: 'Pago móvil de ejemplo', titular: 'Transporte Demo', documento: 'J-00000000-0', banco: 'Banco de Ejemplo', telefono: TEL, empresa_ids: null, activo: true, orden: 2 },
@@ -376,6 +376,20 @@
     return a;
   };
   const extrasChofer = () => datos().solicitudes.filter(s => s.tipo === 'servicio_extra' && s.estado !== 'Rechazada' && s.fecha >= hoyF());
+  // A quién puede marcar el chofer: su ruta y sus extras en curso
+  const marcaDe = (id, pasajero) => datos().abordajes.find(a => a.id === id && a.pasajero_id === pasajero);
+  const abordajes = () => {
+    if (VER !== 'chofer') return [];
+    const fila = (rutaId, solicitudId, pasajero_id, orden) => {
+      const m = marcaDe(rutaId || solicitudId, pasajero_id);
+      return { ruta_id: rutaId, solicitud_id: solicitudId, pasajero_id, orden, estado: m ? m.estado : null, marcado_en: m ? m.marcado_en : null };
+    };
+    const rutas = enCurso().filter(e => e.conductor_id === CARLOS).flatMap(e => filasRuta(hoyF()).filter(x => x.ruta_id === e.ruta_id && !x.ausente)
+      .map(x => fila(x.ruta_id, null, x.pasajero_id, x.orden)));
+    const extras = extrasChofer().filter(s => s.aceptada_por === 'usr-chofer' && s.servicio_iniciado_en && !s.servicio_finalizado_en)
+      .flatMap(s => (s.pasajero_ids || []).map((id, i) => fila(null, s.id, id, i + 1)));
+    return [...rutas, ...extras];
+  };
   const cobroChofer = () => {
     const d = datos(), a = d.actual;
     const filas = [];
@@ -501,8 +515,17 @@
     registrar_cambio_aceite_chofer: (a) => {
       const d = datos(), v = d.vehiculos[0];
       d.cambios.unshift({ id: nuevoId('ace'), vehiculo_id: v.id, fecha: a.p_fecha, km: a.p_km, tipo_aceite: a.p_tipo, filtro_aceite: a.p_filtro, intervalo_km: a.p_intervalo, taller: a.p_taller, notas: a.p_notas, creado_en: ahoraIso() });
-      Object.assign(v, { kilometraje_actual: Math.max(v.kilometraje_actual, a.p_km), proximo_cambio_aceite_km: a.p_km + a.p_intervalo });
+      Object.assign(v, { kilometraje_actual: a.p_corregir ? a.p_km : Math.max(v.kilometraje_actual, a.p_km), proximo_cambio_aceite_km: a.p_km + a.p_intervalo });
       return null;
+    },
+    chofer_abordajes: () => abordajes(),
+    chofer_marcar_abordaje: ({ p_ruta, p_solicitud, p_pasajero, p_estado }) => {
+      const l = datos().abordajes, id = p_ruta || p_solicitud, i = l.indexOf(marcaDe(id, p_pasajero));
+      if (i >= 0) l.splice(i, 1);
+      if (!p_estado) return null;
+      const marcado_en = ahoraIso();
+      l.push({ id, pasajero_id: p_pasajero, estado: p_estado, marcado_en });
+      return marcado_en;
     },
     enviar_mensaje_servicio: ({ p_solicitud, p_texto }) => {
       datos().mensajes.push({ id: nuevoId('msj'), solicitud_id: p_solicitud, autor: UID, autor_rol: esChofer ? 'conductor' : 'cliente',

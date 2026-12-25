@@ -677,6 +677,13 @@
 
         <!-- Viajes -->
         <div id="p-viajes" class="hidden space-y-4">
+          <details id="qv-bloque" ontoggle="if (this.open) qvCargar()" class="bg-slate-900 border border-slate-800 rounded-xl">
+            <summary class="cursor-pointer p-4 flex items-center justify-between gap-3 min-h-[44px]"><span class="font-semibold text-white">Quién se montó</span><span class="flecha text-sm text-slate-400"></span></summary>
+            <div class="px-4 pb-4 space-y-3">
+              <label class="block text-base sm:text-sm text-slate-300">Día<input id="qv-fecha" type="date" onchange="qvCargar()" class="mt-1 block w-full sm:w-auto min-h-[44px] bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white" /></label>
+              <div id="qv-cuerpo" class="space-y-4"></div>
+            </div>
+          </details>
           <form id="form-viaje" novalidate onsubmit="guardarViaje(event)" class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4">
             <div class="flex items-center justify-between gap-3">
               <div>
@@ -852,6 +859,13 @@
           </section>
         </div>
 
+        <div id="p-fijos" class="hidden">
+          <section class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4" aria-label="Servicios fijos">
+            <p class="text-base sm:text-sm text-slate-300">Viajes que se repiten todas las semanas. Se crean solos el día antes, a las 5 de la tarde.</p>
+            <div id="sf-cuerpo" class="space-y-4"></div>
+          </section>
+        </div>
+
         <div id="p-seguridad" class="hidden space-y-4">
           <section class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3" aria-labelledby="copia-titulo">
             <h3 id="copia-titulo" class="font-semibold text-white">Copia de seguridad</h3>
@@ -863,7 +877,7 @@
           <section class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3" aria-labelledby="hist-titulo">
             <h3 id="hist-titulo" class="font-semibold text-white">Historial de cambios</h3>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <label class="text-xs text-slate-400">Tipo<select id="hist-tipo" onchange="cargarHistorial()" class="mt-1 block w-full min-h-[44px] sm:min-h-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm"><option value="">Todos</option><option value="viajes">Viajes</option><option value="facturas_conductores">Pagos a choferes</option><option value="facturas_empresas">Facturas de empresas</option><option value="facturas_empresas_renglones">Viajes de las facturas</option><option value="pagos_empresa">Comprobantes de empresas</option><option value="metodos_pago">Métodos de pago</option><option value="facturas_conductores_renglones">Viajes de pagos a choferes</option><option value="empresas">Empresas</option><option value="conductores">Choferes</option><option value="adelantos_conductores">Adelantos y descuentos</option><option value="gastos_operativos">Gastos operativos</option><option value="vehiculos">Vehículos</option><option value="cambios_aceite">Cambios de aceite</option><option value="dias_no_trabajados">Días no trabajados</option><option value="tarifas_extra_cliente">Tarifas de clientes</option><option value="pasajeros">Pasajeros</option><option value="rutas">Rutas</option><option value="perfiles">Usuarios</option><option value="copia">Copias</option></select></label>
+              <label class="text-xs text-slate-400">Tipo<select id="hist-tipo" onchange="cargarHistorial()" class="mt-1 block w-full min-h-[44px] sm:min-h-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm"><option value="">Todos</option><option value="viajes">Viajes</option><option value="facturas_conductores">Pagos a choferes</option><option value="facturas_empresas">Facturas de empresas</option><option value="facturas_empresas_renglones">Viajes de las facturas</option><option value="pagos_empresa">Comprobantes de empresas</option><option value="metodos_pago">Métodos de pago</option><option value="servicios_fijos">Servicios fijos</option><option value="facturas_conductores_renglones">Viajes de pagos a choferes</option><option value="empresas">Empresas</option><option value="conductores">Choferes</option><option value="adelantos_conductores">Adelantos y descuentos</option><option value="gastos_operativos">Gastos operativos</option><option value="vehiculos">Vehículos</option><option value="cambios_aceite">Cambios de aceite</option><option value="dias_no_trabajados">Días no trabajados</option><option value="tarifas_extra_cliente">Tarifas de clientes</option><option value="pasajeros">Pasajeros</option><option value="rutas">Rutas</option><option value="perfiles">Usuarios</option><option value="copia">Copias</option></select></label>
               <label class="text-xs text-slate-400">Desde<input id="hist-desde" type="date" onchange="cargarHistorial()" class="mt-1 block w-full min-h-[44px] sm:min-h-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm" /></label>
               <label class="text-xs text-slate-400">Hasta<input id="hist-hasta" type="date" onchange="cargarHistorial()" class="mt-1 block w-full min-h-[44px] sm:min-h-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm" /></label>
             </div>
@@ -977,11 +991,11 @@
               <form id="form-aceite" novalidate onsubmit="guardarCambioAceite(event)" class="hidden px-4 py-4 border-b border-slate-800 space-y-3">
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   <div><label for="ac-fecha" class="text-xs text-slate-400">Fecha</label><input id="ac-fecha" type="date" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
-                  <div><label for="ac-km" class="text-xs text-slate-400">Kilometraje al cambiar</label><input id="ac-km" type="number" min="0" step="1" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
+                  <div><label for="ac-km" class="text-xs text-slate-400">Kilometraje del carro hoy</label><input id="ac-km" type="number" min="0" step="1" oninput="aceiteEscribe()" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
                   <div><label for="ac-tipo" class="text-xs text-slate-400">Tipo de aceite</label>
                     <select id="ac-tipo" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
                       <option>Mineral 20W-50</option><option>Semisintético 15W-40</option><option>Semisintético 10W-40</option><option>Sintético 5W-30</option><option>Sintético 5W-40</option><option>Otro</option></select></div>
-                  <div><label for="ac-intervalo" class="text-xs text-slate-400">Próximo cambio en (km)</label><input id="ac-intervalo" type="number" min="1" step="100" value="5000" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
+                  <div><label for="ac-proximo" class="text-xs text-slate-400">¿A qué kilometraje toca el próximo?</label><input id="ac-proximo" type="number" min="1" step="1" oninput="aceiteEscribe(true)" aria-describedby="ac-ayuda" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /><p id="ac-ayuda" class="text-xs text-slate-400"></p></div>
                   <div class="sm:col-span-2"><label for="ac-taller" class="text-xs text-slate-400">Taller (opcional)</label><input id="ac-taller" type="text" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
                   <div class="sm:col-span-2"><label for="ac-notas" class="text-xs text-slate-400">Notas (opcional)</label><input id="ac-notas" type="text" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
                 </div>
@@ -1592,7 +1606,7 @@ function hayAlgoAMedias() {
 function anotarTocado(e) {
   const el = e.target;
   // los buscadores y filtros no son un formulario a medias
-  if (el?.dataset && el.type !== 'search' && !/^(hist|crud|pu)-/.test(el.id || '')) el.dataset.tocado = '1';
+  if (el?.dataset && el.type !== 'search' && !/^(hist|crud|pu|qv)-/.test(el.id || '')) el.dataset.tocado = '1';
 }
 function volvioLaRed() {
   pintarRed(false);
@@ -1903,7 +1917,7 @@ const SECCIONES = {
 };
 
 const TABS = [
-  ['inicio', 'Inicio'], ['viajes', 'Viajes'], ['rutas', 'Rutas por empresa'], ['tarde', 'Tarde y noche'], ['envivo', 'En vivo'], ['solicitudes', 'Solicitudes'],
+  ['inicio', 'Inicio'], ['viajes', 'Viajes'], ['rutas', 'Rutas por empresa'], ['tarde', 'Tarde y noche'], ['fijos', 'Servicios fijos'], ['envivo', 'En vivo'], ['solicitudes', 'Solicitudes'],
   ['pasajeros', 'Pasajeros'], ['empresas', 'Empresas'], ['conductores', 'Choferes'],
   ['vehiculos', 'Vehículos'], ['gastos', 'Extras'], ['operativos', 'Gastos operativos'], ['adelantos', 'Facturas y pagos'], ['metodos', 'Métodos de pago'], ['seguridad', 'Seguridad'],
 ];
@@ -1929,7 +1943,7 @@ const conIcono = (k, texto) => `<span class="con-ico"><svg class="ico" viewBox="
 const GRUPOS_MENU = [
   ['hoy', 'Hoy', ['inicio']],
   ['mapa', 'Mapa', ['envivo']],
-  ['viajes', 'Rutas y viajes', ['rutas', 'tarde', 'viajes', 'solicitudes']],
+  ['viajes', 'Rutas y viajes', ['rutas', 'tarde', 'fijos', 'viajes', 'solicitudes']],
   ['pagos', 'Facturas y pagos', ['adelantos', 'gastos', 'metodos']],
   ['gastos', 'Gastos', ['operativos']],
   ['pasajeros', 'Pasajeros', ['pasajeros', 'empresas']],
@@ -1990,6 +2004,8 @@ function adminOlvidar() {
   $('kpis').innerHTML = '<p class="p-4 text-slate-400">Cargando…</p>';
   cerrarEnlaceEmpresa();
   mpLimpiar();
+  sfLimpiar();
+  qvLimpiar();
 }
 // Con un borrador sin guardar se vuelve a él tal como estaba
 function armarTarde() { if (!rt.cambios) rt.turno = 'Tarde'; return mostrar('tarde'); }
@@ -2119,6 +2135,7 @@ async function mostrar(tab) {
   $('p-crud').classList.toggle('hidden', !esCrud);
   $('p-seguridad').classList.toggle('hidden', tab !== 'seguridad');
   $('p-metodos').classList.toggle('hidden', tab !== 'metodos');
+  $('p-fijos').classList.toggle('hidden', tab !== 'fijos');
   $('ext-bloque').classList.add('hidden');   // solo en Pasajeros, y cuando hay filas
   $('p-extras-empresas').classList.toggle('hidden', tab !== 'gastos');
   $('p-extras-precio').classList.toggle('hidden', tab !== 'gastos');
@@ -2141,6 +2158,7 @@ async function mostrar(tab) {
   if (tab === 'solicitudes') return cargarSolicitudes();
   if (tab === 'seguridad') return cargarSeguridad();
   if (tab === 'metodos') return mpEntrar();
+  if (tab === 'fijos') return sfEntrar();
   if (tab === 'gastos') { cargarExtrasEmpresas(); cargarPreciosExtra(); cargarHistorialExtrasAdmin(); return; }   // sin await: los tres bloques cargan a la vez
   limpiarForm();
   if (tab === 'pasajeros') cargarExternosAdmin();
@@ -2229,6 +2247,7 @@ function detalleRuta(r) {
     ${dato('Chofer', r.conductor ? esc(r.conductor) : '<span class="text-amber-300">Sin chofer asignado</span>')}
     ${dato('Pasajeros', esc(r.pasajeros))}${dato('No viajan hoy', aus ? '<span class="text-amber-300">' + aus + '</span>' : 'Ninguno')}
     ${dato('Estado', insigniaRutaHoyA(r))}</dl>
+    ${abRutaHtml(r)}
     <div class="flex flex-wrap gap-2"><button type="button" data-f="mapa" onclick="mostrar('envivo')" class="${boton} bg-blue-600 hover:bg-blue-500">Ver en el mapa</button>
     <button type="button" data-f="rutas" onclick="${abrir}" class="${boton} bg-slate-700 hover:bg-slate-600">Abrir rutas</button></div>`;
 }
@@ -2290,6 +2309,7 @@ function elegirPunto(clave, delUsuario = true) {
   }
   pintarDetalle();
   marcarElegido();
+  abCargar();   // sin await: quién se montó llega después
   if (!delUsuario) return;
   $('tar').classList.add('ver');   // en pantalla angosta: solo el detalle
   if (!enAncho()) $('tar-titulo').focus({ preventScroll: true });
@@ -2499,6 +2519,60 @@ async function cargarRutasHoyAdmin() {
       <span class="tar-l text-xs text-slate-400">${esc(r.empresa || '-')} · ${r.conductor ? esc(r.conductor) : '<span class="text-amber-300">Sin chofer asignado</span>'}</span>
       ${insigniaRutaHoyA(r)}</button></li>`).join('') : '<li class="px-4 py-4 text-slate-400">No hay rutas activas.</li>');
   if (tar.dentro) { pintarDetalle(); marcarElegido(); }
+  abCargar();
+}
+
+/* ---------- Quién se montó (solo administrador) ---------- */
+// filas de admin_abordajes: una por persona, ya ordenadas. No afirma que alguien no viajó: solo si el chofer lo marcó
+function quienHtml(filas, conTitulo = true) {
+  const grupos = new Map();
+  filas.forEach(f => { const k = f.ejecucion_id || f.solicitud_id; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(f); });
+  return [...grupos.values()].map(g => {
+    const s = g[0], titulo = [s.empresa, s.servicio, s.turno, s.conductor].filter(Boolean).join(' · ');
+    return `<div class="space-y-1">${conTitulo ? `<p class="font-semibold text-slate-100 break-words">${esc(titulo)}</p>` : ''}
+      <ul class="text-base sm:text-sm">${g.map(p => `<li class="flex justify-between gap-3 py-1"><span class="min-w-0 break-words text-slate-200">${esc(p.pasajero)}</span>${
+        p.estado === 'subio' ? `<span class="whitespace-nowrap text-emerald-300">${esc(horaLocal(p.marcado_en))}</span>`
+          : p.estado === 'no_salio' ? '<span class="whitespace-nowrap text-amber-300">No salió</span>'
+          : '<span class="whitespace-nowrap text-slate-400">Sin marcar</span>'}</li>`).join('')}</ul></div>`;
+  }).join('');
+}
+async function leerAbordajes(fecha) {
+  try { const r = await db.rpc('admin_abordajes', { p_fecha: fecha }); return r.error ? null : r.data || []; }
+  catch (e) { return null; }
+}
+let qvTurno = 0, abTurno = 0, ab = { fecha: '', filas: null, falla: false };   // ab: última lectura de hoy, para el detalle
+function qvLimpiar() {
+  qvTurno++; abTurno++; ab = { fecha: '', filas: null, falla: false };
+  $('qv-cuerpo').innerHTML = ''; $('qv-fecha').value = ''; $('qv-bloque').open = false;
+}
+async function qvCargar() {
+  const turno = ++qvTurno, caja = $('qv-cuerpo');
+  const fecha = $('qv-fecha').value || ($('qv-fecha').value = hoy());
+  caja.innerHTML = '<p class="text-base sm:text-sm text-slate-400">Cargando…</p>';
+  const filas = await leerAbordajes(fecha);
+  if (turno !== qvTurno) return;
+  caja.innerHTML = !filas ? `<p role="alert" class="text-base sm:text-sm text-rose-400">No se pudo cargar. Revisa tu conexión.</p><button type="button" class="${FZ_AZUL}" onclick="qvCargar()">Reintentar</button>`
+    : filas.length ? quienHtml(filas) : '<p class="text-base sm:text-sm text-slate-400">Ese día no hay marcas de los choferes.</p>';
+}
+// La parte del detalle de una ruta de hoy que ya salió
+function abRutaHtml(r) {
+  if (!r.iniciada_en || !r.ruta_id) return '';
+  const filas = ab.fecha === hoy() ? ab.filas : null;
+  const suyas = (filas || []).filter(f => f.ruta_id === r.ruta_id);
+  const cuerpo = filas ? (suyas.length ? quienHtml(suyas, false) : '<p class="text-slate-400">No hay personas anotadas en esta ruta.</p>')
+    : ab.falla ? '<p class="text-rose-400">No se pudo cargar.</p><button type="button" data-f="quien" class="min-h-[44px] text-sm px-4 py-2 rounded-lg text-white bg-slate-700 hover:bg-slate-600" onclick="abCargar()">Reintentar</button>'
+    : '<p class="text-slate-400">Cargando…</p>';
+  return `<div class="space-y-2"><h4 class="font-semibold text-white">Quién se montó</h4>${cuerpo}</div>`;
+}
+async function abCargar() {
+  const clave = tar.clave, r = rhFilas.find(x => x.clave === clave);
+  if (!r?.iniciada_en || !r.ruta_id) return;
+  const turno = ++abTurno, sesion = sesionAdmin, fecha = hoy();
+  const filas = await leerAbordajes(fecha);
+  if (turno !== abTurno || sesion !== sesionAdmin) return;
+  if (filas) ab = { fecha, filas, falla: false };
+  else ab.falla = true;   // si ya había una lectura, se queda a la vista
+  if (tar.clave === clave) pintarDetalle();
 }
 
 /* ---------- Inicio: «Listos para…», revisión de la próxima jornada ---------- */
@@ -3992,6 +4066,7 @@ async function entrarViajes() {
   actualizarForm();
   ajustarMapaViaje();
   cargarExtrasSemana();   // sin await: carga a la vez que la tabla
+  if ($('qv-bloque').open) qvCargar();
   await cargarViajes();
 }
 
@@ -4622,6 +4697,7 @@ const CAMPOS_HIST = {
   fecha_pago: 'Se paga en la quincena del', pago_resuelto: 'Pago resuelto aparte', cobro_resuelto: 'Cobro resuelto aparte',
   titular: 'Titular', documento: 'Cédula o RIF', banco: 'Banco', cuenta: 'Cuenta', correo: 'Correo', nota: 'Nota', empresa_ids: 'Empresas que lo ven', metodo: 'Método', referencia: 'Referencia',
   zona: 'Zona', direccion: 'Dirección', lat: 'Latitud', lng: 'Longitud', turno: 'Turno', conductor_habitual_id: 'Chofer habitual', hora_inicio: 'Hora de salida', dias: 'Días', rol: 'Tipo de usuario', notas: 'Notas',
+  dia: 'Día', mensaje: 'Nota', num_pasajeros: 'Número de pasajeros', quitado: 'Quitado',
 };
 const UUID_HIST = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 const CON_NOMBRE = { conductor_id: 'conductores', vehiculo_id: 'vehiculos', vehiculo_asignado_id: 'vehiculos', empresa_id: 'empresas', conductor_habitual_id: 'conductores' };
@@ -4632,6 +4708,7 @@ function valorHist(k, v) {
   if (v === null || v === undefined || v === '') return 'sin dato';
   if (k === 'archivo' || k === 'comprobante') return 'archivo adjunto';   // la ruta interna no dice nada
   if (k === 'forma_pago') return { dolares: 'En dólares', bcv: 'En bolívares (BCV dólar)', euro: 'En bolívares (BCV euro)' }[v] || String(v);
+  if (k === 'dia') return PLAN_DIAS[v - 1] || String(v);
   if (k in CON_NOMBRE) return histNombres?.[CON_NOMBRE[k]]?.[v] || 'otro';
   if (typeof v === 'boolean') return v ? 'sí' : 'no';
   if (k.endsWith('_usd') && Number.isFinite(Number(v))) return usd(v);
@@ -6407,12 +6484,13 @@ function itemSolicitud(s, conEmpresa = false) {
       : s.turno ? [['Turno', esc(textoSoloTurno(s.turno))]] : []);
   if (s.mensaje) datos.push(['Mensaje', esc(s.mensaje)]);
   const cambiable = !conEmpresa && puedeCambiarExtraC(s);
+  const cancelFijo = !!s.servicio_fijo_id && s.estado === 'Rechazada';   // viaje de un servicio fijo que se pausó o cambió
   return `<li class="py-4 space-y-2">
-    <div class="flex flex-wrap items-center gap-2"><span class="font-semibold text-slate-100">${conEmpresa ? esc(s.empresas?.nombre || '') : esc(SOL_TIPO[s.tipo] || s.tipo)}</span>${conEmpresa ? `<span class="text-sm text-slate-300">${esc(SOL_TIPO[s.tipo] || s.tipo)}</span>` : ''}${s.respuesta === CANCELADA_C ? '<span class="text-xs px-2 py-0.5 rounded-full border border-slate-700 text-slate-300">Cancelada</span>' : s.respuesta === AUTO_C ? `<span class="text-xs px-2 py-0.5 rounded-full border ${OK}">Registrado</span>` : insigniaSol(s.estado)}<span class="sm:ml-auto text-xs text-slate-400">${conEmpresa ? 'Recibida' : 'Enviada'} ${esc(fechaHoraC(s.creado_en))}</span></div>
+    <div class="flex flex-wrap items-center gap-2"><span class="font-semibold text-slate-100">${conEmpresa ? esc(s.empresas?.nombre || '') : esc(SOL_TIPO[s.tipo] || s.tipo)}</span>${conEmpresa ? `<span class="text-sm text-slate-300">${esc(SOL_TIPO[s.tipo] || s.tipo)}</span>` : ''}${s.respuesta === CANCELADA_C || cancelFijo ? '<span class="text-xs px-2 py-0.5 rounded-full border border-slate-700 text-slate-300">Cancelada</span>' : s.respuesta === AUTO_C ? `<span class="text-xs px-2 py-0.5 rounded-full border ${OK}">Registrado</span>` : insigniaSol(s.estado)}<span class="sm:ml-auto text-xs text-slate-400">${conEmpresa ? 'Recibida' : 'Enviada'} ${esc(fechaHoraC(s.creado_en))}</span></div>
     ${datos.length ? `<dl class="sol-datos">${datos.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>` : ''}
     ${s.tipo === 'servicio_extra' && s.modificada_en && s.respuesta !== CANCELADA_C ? `<p class="text-xs text-slate-400">Modificada ${esc(cuandoCambio(s.modificada_en))}</p>` : ''}
     ${conEmpresa && s.tipo === 'aviso_pasajero' && s.pasajero_id ? `<p class="text-xs text-slate-400" data-aviso-rutas="${esc(s.id)}" data-turno="${esc(s.turno || '')}">Buscando su ruta…</p>` : ''}
-    ${s.respuesta && s.respuesta !== CANCELADA_C && s.respuesta !== AUTO_C ? `<p class="text-sm"><span class="text-slate-400">Respuesta:</span> ${esc(s.respuesta)}</p>` : ''}${aceptacionExtraHtml(s, conEmpresa)}${!conEmpresa && s.tipo === 'aviso_pasajero' && (s.estado === 'Pendiente' || (s.respuesta === AUTO_C && s.fecha >= hoy())) ? `<div class="pt-1"><button type="button" onclick="cancelarAvisoC('${esc(s.id)}')" class="btn-fila btn-fila text-xs text-rose-300 hover:text-rose-200 underline">Cancelar este aviso</button></div>` : ''}${cambiable ? `<div class="pt-1 flex flex-wrap items-center gap-3"><button type="button" onclick="modificarExtraC('${esc(s.id)}')" class="min-h-[44px] sm:min-h-[28px] text-sm bg-slate-700 hover:bg-slate-600 text-white px-4 py-1.5 rounded-lg transition">Modificar</button><button type="button" onclick="cancelarExtraC('${esc(s.id)}', this)" class="btn-fila min-h-[44px] sm:min-h-[28px] text-xs text-rose-300 hover:text-rose-200 underline">Cancelar solicitud</button></div>` : ''}</li>`;
+    ${s.respuesta && s.respuesta !== CANCELADA_C && s.respuesta !== AUTO_C ? `<p class="text-sm"><span class="text-slate-400">${cancelFijo ? 'Motivo:' : 'Respuesta:'}</span> ${esc(s.respuesta)}</p>` : ''}${aceptacionExtraHtml(s, conEmpresa)}${!conEmpresa && s.tipo === 'aviso_pasajero' && (s.estado === 'Pendiente' || (s.respuesta === AUTO_C && s.fecha >= hoy())) ? `<div class="pt-1"><button type="button" onclick="cancelarAvisoC('${esc(s.id)}')" class="btn-fila btn-fila text-xs text-rose-300 hover:text-rose-200 underline">Cancelar este aviso</button></div>` : ''}${cambiable ? `<div class="pt-1 flex flex-wrap items-center gap-3"><button type="button" onclick="modificarExtraC('${esc(s.id)}')" class="min-h-[44px] sm:min-h-[28px] text-sm bg-slate-700 hover:bg-slate-600 text-white px-4 py-1.5 rounded-lg transition">Modificar</button><button type="button" onclick="cancelarExtraC('${esc(s.id)}', this)" class="btn-fila min-h-[44px] sm:min-h-[28px] text-xs text-rose-300 hover:text-rose-200 underline">Cancelar solicitud</button></div>` : ''}</li>`;
 }
 
 // «a las 5:40 pm», con la fecha delante si el cambio no fue hoy
@@ -8730,6 +8808,214 @@ function mpPintar() {
     ${mp.lista.length ? `<ul class="divide-y divide-slate-800">${mp.lista.map(mpFilaHtml).join('')}</ul>` : '<p class="text-base sm:text-sm text-slate-400">Todavía no hay métodos de pago. Agrega el primero.</p>'}`), mp.enfocar);
 }
 
+/* ---------- Servicios fijos (solo administrador): viajes que se repiten cada semana ---------- */
+// La base guarda una fila por día; aquí se juntan las que solo cambian de día
+const SF_COLUMNAS = ['empresa_id', 'hora', 'origen', 'origen_lat', 'origen_lng', 'destino', 'destino_lat', 'destino_lng', 'pasajero_id', 'mensaje', 'num_pasajeros', 'conductor_id', 'desde', 'activo', 'pago_chofer_usd'];
+function sfAgrupar(filas) {
+  const grupos = [];
+  filas.forEach(f => {
+    const clave = JSON.stringify(SF_COLUMNAS.map(c => String(f[c] ?? '')));
+    let g = grupos.find(x => x.clave === clave && !x.porDia.has(f.dia));
+    if (!g) grupos.push(g = { ...f, clave, porDia: new Map() });
+    g.porDia.set(f.dia, f.id);
+  });
+  return grupos.map(({ clave, porDia, id, dia, ...g }) => {
+    const dias = [...porDia.keys()].sort((a, b) => a - b);
+    return { ...g, dias, ids: dias.map(d => porDia.get(d)) };
+  });
+}
+// Vacío: null. Punto: { lat, lng }. No se entiende: false
+function sfPunto(texto) {
+  let t = String(texto ?? '').trim();
+  if (!t) return null;
+  try { t = decodeURIComponent(t); } catch (e) { /* queda como está */ }
+  const n = '(-?\\d+(?:\\.\\d+)?)', par = n + '\\s*,\\s*\\+?' + n;
+  // en un enlace largo el sitio es !3d!4d; @ es solo el centro del mapa
+  const m = t.match(new RegExp('!3d' + n + '!4d' + n))
+    || t.match(new RegExp('(?:[?&](?:q|query|destination)=)\\s*' + par))
+    || t.match(new RegExp('@' + par))
+    || t.match(new RegExp('^\\(?\\s*' + par + '\\s*\\)?$'));
+  if (!m) return false;
+  const lat = Number(m[1]), lng = Number(m[2]);
+  return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : false;
+}
+const sfDiasTxt = (dias) => {
+  const n = dias.map((d, i) => i ? PLAN_DIAS[d - 1].toLowerCase() : PLAN_DIAS[d - 1]);
+  return n.length > 1 ? n.slice(0, -1).join(', ') + ' y ' + n[n.length - 1] : n[0] || '';
+};
+const sfPuntoTxt = (lat, lng) => lat == null || lng == null ? '' : lat + ', ' + lng;
+const SF_NADA = () => ({ lista: null, empresas: [], choferes: [], pasajeros: [], falla: '', msg: '', form: null, ocupado: false, enfocar: '' });
+const sf = { turno: 0, sesion: 0, ...SF_NADA() };
+function sfLimpiar() { sf.turno++; sf.sesion++; Object.assign(sf, SF_NADA()); $('sf-cuerpo').innerHTML = ''; }
+function sfEntrar() { if (!sf.ocupado) sf.msg = ''; return sfCargar(); }
+async function sfCargar() {
+  const turno = ++sf.turno;
+  sf.falla = ''; sfPintar();
+  let r;
+  try {
+    r = await Promise.all([
+      db.from('servicios_fijos').select('id, empresa_id, dia, hora, origen, origen_lat, origen_lng, destino, destino_lat, destino_lng, pasajero_id, mensaje, num_pasajeros, conductor_id, desde, activo, pago_chofer_usd').eq('quitado', false).order('hora').order('dia'),
+      db.from('empresas').select('id, nombre, activa').order('nombre'),
+      db.from('conductores').select('id, nombre, activo, perfil_id').order('nombre'),
+      db.from('pasajeros').select('id, nombre, empresa_id').order('nombre'),
+    ]);
+  } catch (err) { r = [{ error: err }]; }
+  if (turno !== sf.turno) return;
+  const error = r.find(x => x.error)?.error;
+  if (error) sf.falla = textoFallo(error) || 'Revisa tu conexión.';
+  else [sf.lista, sf.empresas, sf.choferes, sf.pasajeros] = r.map(x => x.data || []);
+  sfPintar();
+}
+// Una sola operación a la vez; al terminar se vuelve a leer lo que quedó
+async function sfHacer(tarea, decir = (t) => { sf.msg = t; }) {
+  if (sf.ocupado) return;
+  const sesion = sf.sesion;
+  sf.ocupado = true; sf.msg = ''; sfPintar();
+  let falla = '';
+  try { const r = await tarea(); if (r?.error) throw r.error; }
+  catch (e) { falla = 'No se pudo: ' + (textoFallo(e) || 'revisa tu conexión.'); }
+  if (sesion !== sf.sesion) return;
+  if (falla) decir(falla);
+  await sfCargar();
+  if (sesion !== sf.sesion) return;
+  sf.ocupado = false; sfPintar();
+  return !falla;
+}
+const sfRespuesta = (r) => (Array.isArray(r.data) ? r.data[0] : r.data) || {};
+const sfGrupo = (id) => sfAgrupar(sf.lista || []).find(g => g.ids[0] === id);
+function sfNuevo(id) {
+  if (sf.ocupado) return;
+  const g = id ? sfGrupo(id) : null;
+  if (id && !g) return;
+  const x = g || {};
+  const oPunto = sfPuntoTxt(x.origen_lat, x.origen_lng), dPunto = x.pasajero_id ? '' : sfPuntoTxt(x.destino_lat, x.destino_lng);
+  sf.form = { ids: g ? [...g.ids] : null, empresa: x.empresa_id || '', dias: [...(x.dias || [])], hora: String(x.hora || '').slice(0, 5), conductor: x.conductor_id || '',
+    origen: x.origen || '', sitio: x.pasajero_id || '', destino: x.destino || '', oPunto, dPunto, num: String(x.num_pasajeros || 1),
+    pago: Number(x.pago_chofer_usd) > 0 ? String(x.pago_chofer_usd).replace('.', ',') : '', mensaje: x.mensaje || '', desde: x.desde || hoy(), mas: false, msg: '',
+    antes: g ? { origen: x.origen || '', destino: x.destino || '', oPunto, dPunto, pasajero: x.pasajero_id || '' } : null };
+  sf.msg = ''; sf.enfocar = g ? 'sf-hora' : 'sf-empresa'; sfPintar();
+  $('sf-form')?.scrollIntoView({ block: 'start' });
+}
+function sfCancelar() { if (sf.ocupado) return; sf.enfocar = sf.form?.ids ? 'sf-editar-' + sf.form.ids[0] : 'sf-nuevo'; sf.form = null; sfPintar(); }
+function sfEmpresa(id) { sf.form.empresa = id; sf.form.sitio = ''; sfPintar(); }
+function sfSitio(id) { sf.form.sitio = id; sfPintar(); }
+function sfDia(d, si) { sf.form.dias = sf.form.dias.filter(x => x !== d).concat(si ? [d] : []); }
+async function sfGuardar(ev) {
+  ev?.preventDefault();
+  const v = sf.form;
+  if (!v || sf.ocupado) return;
+  const decir = (t) => { v.msg = t; sfPintar(); };
+  const origen = v.origen.trim(), antes = v.antes;
+  if (!v.empresa) return decir('Elige la empresa.');
+  if (!v.dias.length) return decir('Marca al menos un día.');
+  if (!v.hora) return decir('Escribe la hora.');
+  if (!origen) return decir('Escribe dónde lo busca.');
+  const persona = v.sitio ? sf.pasajeros.find(p => p.id === v.sitio) : null;
+  const mismaPersona = !!v.sitio && antes?.pasajero === v.sitio;
+  const destino = v.sitio ? (mismaPersona ? antes.destino : persona ? 'Casa de ' + persona.nombre : '') : v.destino.trim();
+  if (!destino) return decir('Escribe a dónde lo lleva.');
+  const num = Number(v.num);
+  if (!Number.isInteger(num) || num < 1 || num > 60) return decir('El número de pasajeros va de 1 a 60.');
+  const pago = v.pago.trim() ? fzMonto(v.pago) : 0;
+  if (!(pago >= 0)) return decir('Revisa el pago al chofer.');
+  const po = sfPunto(v.oPunto), pd = v.sitio ? null : sfPunto(v.dPunto);
+  if (po === false || pd === false) {
+    v.mas = true; sf.enfocar = po === false ? 'sf-opunto' : 'sf-dpunto';
+    return decir('No entiendo ese punto del mapa. Pega los números, por ejemplo 10.18000, -68.00000.');
+  }
+  if (antes) {
+    const viejo = (cambio, punto, punto0) => cambio && !!punto.trim() && punto === punto0;
+    const dudoso = viejo(origen !== antes.origen.trim(), v.oPunto, antes.oPunto) ? 'sf-opunto'
+      : !v.sitio && viejo(destino !== antes.destino.trim(), v.dPunto, antes.dPunto) ? 'sf-dpunto' : '';
+    if (dudoso && !confirm('Cambiaste el sitio pero el punto del mapa es el de antes. ¿El punto sigue siendo el correcto?')) {
+      v.mas = true; sf.enfocar = dudoso; sfPintar(); return;
+    }
+  }
+  const datos = { p_ids: v.ids, p_empresa: v.empresa, p_dias: [...v.dias].sort((a, b) => a - b), p_hora: v.hora, p_origen: origen, p_destino: destino,
+    p_mensaje: v.mensaje.trim() || null, p_num: num, p_conductor: v.conductor || null, p_pago: pago, p_desde: v.ids ? null : v.desde || hoy(),
+    p_origen_lat: po?.lat ?? null, p_origen_lng: po?.lng ?? null, p_destino_lat: pd?.lat ?? null, p_destino_lng: pd?.lng ?? null, p_pasajero: v.sitio || null };
+  v.msg = '';
+  await sfHacer(async () => {
+    const r = await db.rpc('admin_guardar_fijo', datos);
+    if (!r.error) {
+      const d = sfRespuesta(r);
+      sf.form = null; sf.enfocar = 'sf-nuevo';
+      sf.msg = 'Guardado.' + (d.viajes ? ' También cambió el viaje que ya estaba creado.' : '') + (d.cancelados ? ' Se canceló el viaje del día que quitaste.' : '');
+    }
+    return r;
+  }, (t) => { v.msg = t; });
+}
+async function sfPausar(id) {
+  const g = sfGrupo(id);
+  if (!g || sf.ocupado) return;
+  if (g.activo && !confirm('¿Pausar este servicio? Se cancela el viaje que ya esté creado y no se crean más hasta que lo reanudes.')) return;
+  sf.enfocar = 'sf-pausar-' + id;
+  await sfHacer(async () => {
+    const r = await db.rpc('admin_pausar_fijo', { p_ids: g.ids, p_activo: !g.activo });
+    if (!r.error) sf.msg = !g.activo ? 'Listo. Vuelve desde el próximo día que toque.' : 'En pausa.' + (sfRespuesta(r).cancelados ? ' Se canceló el viaje que ya estaba creado.' : '');
+    return r;
+  });
+}
+function sfFormHtml() {
+  const v = sf.form, off = sf.ocupado ? 'disabled' : '';
+  const rotulo = 'block text-base sm:text-sm text-slate-300';
+  const campo = (k, id, texto, mas = '', tipo = 'text') => `<label class="${rotulo}">${texto}<input id="sf-${id}" type="${tipo}" value="${esc(v[k])}" oninput="sf.form.${k}=this.value" autocomplete="off" class="${FZ_CAMPO}" ${mas}></label>`;
+  const opcion = (valor, texto, elegido) => `<option value="${esc(valor)}" ${valor === elegido ? 'selected' : ''}>${esc(texto)}</option>`;
+  const empresas = sf.empresas.filter(e => e.activa !== false || e.id === v.empresa);
+  const choferes = sf.choferes.filter(c => (c.activo && c.perfil_id) || c.id === v.conductor);
+  if (v.conductor && !choferes.some(c => c.id === v.conductor)) choferes.push({ id: v.conductor, nombre: 'Chofer actual' });
+  const personas = sf.pasajeros.filter(p => p.empresa_id === v.empresa || p.id === v.sitio);
+  if (v.sitio && !personas.some(p => p.id === v.sitio)) personas.push({ id: v.sitio, nombre: 'la persona de antes' });
+  const punto = (k, id, texto) => `${campo(k, id, texto, 'aria-describedby="sf-ayuda-punto"')}`;
+  return `<form id="sf-form" onsubmit="sfGuardar(event)" novalidate class="border-t border-slate-800 pt-3 space-y-3" style="scroll-margin-top:6rem">
+    <h4 class="font-semibold text-white">${v.ids ? 'Editar servicio fijo' : 'Agregar servicio fijo'}</h4>
+    ${v.ids ? `<p class="${rotulo}">Empresa: <span class="text-slate-100">${esc(sf.empresas.find(e => e.id === v.empresa)?.nombre || 'Empresa')}</span></p>`
+      : `<label class="${rotulo}">Empresa<select id="sf-empresa" onchange="sfEmpresa(this.value)" class="${FZ_CAMPO}">${opcion('', 'Elige la empresa', v.empresa)}${empresas.map(e => opcion(e.id, e.nombre, v.empresa)).join('')}</select></label>`}
+    <fieldset><legend class="${rotulo}">Días</legend><div class="flex flex-wrap gap-x-5">${[1, 2, 3, 4, 5].map(d => `<label class="flex items-center gap-2 min-h-[44px] text-base sm:text-sm text-slate-100"><input type="checkbox" id="sf-dia-${d}" ${v.dias.includes(d) ? 'checked' : ''} onchange="sfDia(${d}, this.checked)">${PLAN_DIAS[d - 1]}</label>`).join('')}</div></fieldset>
+    ${campo('hora', 'hora', 'Hora', '', 'time')}
+    <label class="${rotulo}">Chofer<select id="sf-chofer" onchange="sf.form.conductor=this.value" class="${FZ_CAMPO}">${opcion('', 'Sin chofer: lo toma el primero que lo acepte', v.conductor)}${choferes.map(c => opcion(c.id, c.nombre, v.conductor)).join('')}</select></label>
+    ${campo('origen', 'origen', '¿Dónde lo busca?', 'maxlength="200"')}
+    <label class="${rotulo}">¿A dónde lo lleva?<select id="sf-sitio" onchange="sfSitio(this.value)" class="${FZ_CAMPO}">${opcion('', 'Otro sitio', v.sitio)}${personas.map(p => opcion(p.id, 'Casa de ' + p.nombre, v.sitio)).join('')}</select></label>
+    ${v.sitio ? '' : campo('destino', 'destino', 'Escribe el sitio', 'maxlength="200"')}
+    <details ${v.mas ? 'open' : ''} ontoggle="if (sf.form) sf.form.mas = this.open">
+      <summary id="sf-mas" class="cursor-pointer min-h-[44px] py-3 text-base sm:text-sm text-slate-100">Más datos</summary>
+      <div class="space-y-3">
+        <p id="sf-ayuda-punto" class="text-base sm:text-sm text-slate-400">En Google Maps deja el dedo sobre el sitio y copia los números. Ejemplo: 10.18000, -68.00000</p>
+        ${punto('oPunto', 'opunto', 'Punto del mapa donde lo busca')}
+        ${v.sitio ? '' : punto('dPunto', 'dpunto', 'Punto del mapa a donde lo lleva')}
+        ${campo('num', 'num', 'Pasajeros', 'min="1" max="60" step="1"', 'number')}
+        ${campo('pago', 'pago', 'Pago al chofer en $', 'inputmode="decimal"')}
+        <label class="${rotulo}">Nota para el chofer<textarea id="sf-mensaje" oninput="sf.form.mensaje=this.value" maxlength="1000" rows="2" class="${FZ_CAMPO}">${esc(v.mensaje)}</textarea></label>
+        ${v.ids ? '' : campo('desde', 'desde', 'Empieza el', '', 'date')}
+      </div>
+    </details>
+    <p role="alert" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(v.msg)}</p>
+    <div class="flex flex-wrap gap-2"><button type="submit" class="${FZ_AZUL}" ${off}>${sf.ocupado ? 'Guardando…' : 'Guardar'}</button><button type="button" class="${FZ_GRIS}" onclick="sfCancelar()" ${off}>Cancelar</button></div>
+  </form>`;
+}
+function sfFilaHtml(g) {
+  const id = esc(g.ids[0]), linea = 'text-base sm:text-sm break-words';
+  const chofer = g.conductor_id ? sf.choferes.find(c => c.id === g.conductor_id)?.nombre || 'Chofer' : '';
+  const titulo = sfDiasTxt(g.dias) + ' · ' + hora(g.hora);
+  const boton = (k, accion, texto) => `<button type="button" id="sf-${k}-${id}" class="${FZ_GRIS}" onclick="${accion}" aria-label="${texto} ${esc(titulo)}" ${sf.ocupado ? 'disabled' : ''}>${texto}</button>`;
+  return `<li class="py-3 space-y-2"><div><p class="text-slate-100 font-semibold break-words">${esc(titulo)}</p>
+      <p class="${linea} text-slate-200">${esc(g.origen)} → ${esc(g.destino)}</p>
+      <p class="${linea} text-slate-400">${esc(sf.empresas.find(e => e.id === g.empresa_id)?.nombre || 'Empresa')}</p>
+      ${chofer ? `<p class="${linea} text-slate-400">${esc(chofer)}</p>` : `<p class="${linea} text-amber-300">Sin chofer: lo toma el primero que lo acepte</p>`}
+      ${Number(g.pago_chofer_usd) > 0 ? `<p class="${linea} text-slate-400">Al chofer: ${usd(g.pago_chofer_usd)}</p>` : ''}
+      ${g.desde > hoy() ? `<p class="${linea} text-slate-400">Desde el ${esc(fechaC(g.desde))}</p>` : ''}
+      ${g.activo ? '' : `<p class="${linea} text-amber-300">En pausa</p>`}</div>
+    <div class="flex flex-wrap gap-2">${boton('editar', `sfNuevo('${id}')`, 'Editar')}${boton('pausar', `sfPausar('${id}')`, g.activo ? 'Pausar' : 'Reanudar')}</div></li>`;
+}
+function sfPintar() {
+  const reintentar = `<p role="alert" class="text-base sm:text-sm text-rose-400 break-words">No se pudieron cargar los servicios fijos. ${esc(sf.falla)}</p><button type="button" class="${FZ_AZUL}" onclick="sfCargar()">Reintentar</button>`;
+  const grupos = sfAgrupar(sf.lista || []);
+  sf.enfocar = pintarConFoco($('sf-cuerpo'), (sf.falla ? reintentar : '') + (!sf.lista ? (sf.falla ? '' : '<p class="text-base sm:text-sm text-slate-400">Cargando…</p>')
+    : `<p role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(sf.msg)}</p>
+    ${sf.form ? sfFormHtml() : `<button type="button" id="sf-nuevo" class="${FZ_AZUL}" onclick="sfNuevo()" ${sf.ocupado ? 'disabled' : ''}>Agregar servicio fijo</button>`}
+    ${grupos.length ? `<ul class="divide-y divide-slate-800">${grupos.map(sfFilaHtml).join('')}</ul>` : '<p class="text-base sm:text-sm text-slate-400">Todavía no hay servicios fijos.</p>'}`), sf.enfocar);
+}
+
 /* ---------- Cuánto deja cada empresa (solo administrador) ---------- */
 // Cada renglón cuenta una vez, por su fecha. Una base fija solo entra si el período completo de su factura cae dentro de las fechas
 function gananciaPorEmpresa({ desde, hasta, empresas, facturas, reales, renglones, pagos, renglonesPago, gastos = [] }) {
@@ -9673,8 +9959,36 @@ function alternarFormAceite() {
   if (!abrir) return;
   const v = garaje.vehiculos.find(x => x.id === garaje.sel);
   $('ac-fecha').value = hoy();
-  $('ac-km').value = v ? v.kilometraje_actual : '';
+  const dudoso = !!v && kmDudoso(v), km = v && !dudoso ? v.kilometraje_actual ?? '' : '';
+  acProximoTocado = false;
+  $('ac-km').value = km;
+  $('ac-proximo').value = km === '' ? '' : Number(km) + ACEITE_CADA;
+  $('ac-ayuda').textContent = dudoso ? 'El kilometraje guardado parece equivocado. Mira el tablero y escríbelo de nuevo.' : aceiteAyuda(parseInt(km, 10), parseInt($('ac-proximo').value, 10));
   $('ac-msg').textContent = '';
+}
+
+/* Se pregunta a qué kilometraje toca el próximo cambio; el intervalo sale de la resta */
+const ACEITE_CADA = 5000;
+let acProximoTocado = false;   // mientras no lo escriba, se propone solo
+function aceiteAyuda(km, proximo) {
+  if (!(km >= 0) || !(proximo > 0)) return '';
+  const d = proximo - km;
+  return d <= 0 ? 'Tiene que ser mayor que el kilometraje de hoy.'
+    : d > KM_DUDOSO ? 'Son ' + num(d) + ' km de diferencia: revisa los dos números.' : 'Faltan ' + num(d) + ' km';
+}
+function aceiteError(fecha, km, proximo) {
+  if (!fecha || !(km >= 0) || !(proximo > 0)) return 'Revisa la fecha y los dos kilometrajes.';
+  if (proximo - km <= 0) return 'El próximo cambio tiene que ser mayor que el kilometraje de hoy.';
+  if (proximo - km > KM_DUDOSO) return 'Hay demasiados kilómetros entre los dos números. Revísalos.';
+  return '';
+}
+// Un número menor que el guardado solo corrige el carro si es un cambio de hoy, no uno viejo
+const aceiteBaja = (fecha, km, actual, dia) => fecha >= dia && km < Number(actual || 0);
+function aceiteEscribe(esProximo) {
+  if (esProximo) acProximoTocado = true;
+  const km = parseInt($('ac-km').value, 10);
+  if (!acProximoTocado) $('ac-proximo').value = km >= 0 ? km + ACEITE_CADA : '';
+  $('ac-ayuda').textContent = aceiteAyuda(km, parseInt($('ac-proximo').value, 10));
 }
 
 async function guardarCambioAceite(ev) {
@@ -9682,16 +9996,20 @@ async function guardarCambioAceite(ev) {
   const v = garaje.vehiculos.find(x => x.id === garaje.sel);
   const msg = (t, c) => { const m = $('ac-msg'); m.className = 'text-sm ' + (c || 'text-slate-300'); m.textContent = t; };
   if (!v) { msg('Elige primero un vehículo.', 'text-rose-300'); return; }
-  const km = parseInt($('ac-km').value, 10), intervalo = parseInt($('ac-intervalo').value, 10);
+  const km = parseInt($('ac-km').value, 10), proximo = parseInt($('ac-proximo').value, 10);
   const fecha = $('ac-fecha').value;
-  if (!fecha || !(km >= 0) || !(intervalo > 0)) { msg('Revisa la fecha, el kilometraje y el intervalo.', 'text-rose-300'); return; }
+  const mal = aceiteError(fecha, km, proximo);
+  if (mal) { msg(mal, 'text-rose-300'); return; }
+  const intervalo = proximo - km;
+  const corregir = aceiteBaja(fecha, km, v.kilometraje_actual, hoy());
+  if (corregir && !confirm('El panel tenía ' + num(v.kilometraje_actual) + ' km y escribiste ' + num(km) + '. ¿El número de ' + num(v.kilometraje_actual) + ' estaba mal? Acepta para corregirlo.')) return;
   const tipo = $('ac-tipo').value, filtro = $('ac-filtro').checked;
   const btn = $('btn-guardar-aceite'); btn.disabled = true;
   try {
     if (garajeSoloLectura) {                       // chofer: solo su vehículo (lo valida la base de datos)
       const { error } = await db.rpc('registrar_cambio_aceite_chofer', {
         p_fecha: fecha, p_km: km, p_tipo: tipo, p_filtro: filtro, p_intervalo: intervalo,
-        p_taller: $('ac-taller').value.trim() || null, p_notas: $('ac-notas').value.trim() || null });
+        p_taller: $('ac-taller').value.trim() || null, p_notas: $('ac-notas').value.trim() || null, p_corregir: corregir });
       if (error) { msg('No se guardó: ' + textoFallo(error), 'text-rose-300'); return; }
       $('form-aceite').classList.add('hidden');
       ['ac-taller', 'ac-notas'].forEach(id => { $(id).value = ''; });
@@ -9703,7 +10021,7 @@ async function guardarCambioAceite(ev) {
       taller: $('ac-taller').value.trim() || null, notas: $('ac-notas').value.trim() || null });
     if (error) { msg('No se guardó: ' + textoFallo(error), 'text-rose-300'); return; }
     const { error: e2 } = await db.from('vehiculos').update({
-      kilometraje_actual: Math.max(Number(v.kilometraje_actual || 0), km), proximo_cambio_aceite_km: km + intervalo }).eq('id', v.id);
+      kilometraje_actual: corregir ? km : Math.max(Number(v.kilometraje_actual || 0), km), proximo_cambio_aceite_km: km + intervalo }).eq('id', v.id);
     const aviso = e2 ? ' Pero no se pudo actualizar el próximo cambio del vehículo: ' + textoFallo(e2) : '';
     $('form-aceite').classList.add('hidden');
     ['ac-taller', 'ac-notas'].forEach(id => { $(id).value = ''; });
@@ -10267,8 +10585,97 @@ function caminoHtml(rutaId, a, cls, enMapa) {
     <button type="button" onclick="yaLlegue('${esc(rutaId)}')"${llegando ? ' disabled' : ''} class="${cls} min-h-[44px] bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white transition">${llegando === rutaId ? 'Enviando…' : 'Ya llegué'}</button>`;
 }
 
+/* ---------- «Ya se montó»: el chofer marca a quien sube (rutas y extras en curso) ---------- */
+var marcas = new Map();   // «ruta|pasajero» o «solicitud|pasajero» -> { id, esRuta, pasajero, orden, estado, en, quiere, enviando, error, aviso }
+var marcasVersion = 0, marcasSesion = 0;   // una lectura pedida antes de un toque no pisa lo que se tocó
+const claveMarca = (id, pasajero) => id + '|' + pasajero;
+const seMonto = (m) => m?.estado === 'subio' && !m.error;
+const sinRed = (e) => /fetch|network|load failed/i.test(e?.message || '');
+const rutaEnCurso = (rutaId) => ejecsChofer.some(e => e.ruta_id === rutaId && !e.finalizada_en);
+const marcables = (g) => g.filter(p => !p.ausente && p.pasajero_id != null);
+const sinMarcar = (g) => marcables(g).filter(p => !seMonto(marcas.get(claveMarca(g[0].ruta_id, p.pasajero_id))));
+const textoSinMarcar = (nombres) => 'No marcaste a: ' + nombres.join(', ') + '. ¿Finalizar igual? Queda anotado que no los marcaste.';
+function marcasLimpiar() { marcas = new Map(); marcasVersion++; marcasSesion++; }
+async function cargarMarcas() {
+  marcasReintentar();
+  const version = marcasVersion;
+  let r;
+  try { r = await db.rpc('chofer_abordajes'); } catch (e) { return; }
+  if (r.error || version !== marcasVersion) return;   // sin conexión: queda lo que había
+  const nuevas = new Map();
+  (r.data || []).forEach(f => {
+    const id = f.ruta_id || f.solicitud_id;
+    nuevas.set(claveMarca(id, f.pasajero_id), { id, esRuta: !!f.ruta_id, pasajero: f.pasajero_id, orden: f.orden, estado: f.estado, en: f.marcado_en, enviando: false, error: '' });
+  });
+  marcas.forEach((m, k) => {   // las que se están enviando o fallaron siguen siendo las mismas
+    if (!m.enviando && !m.error) return;
+    m.orden = nuevas.get(k)?.orden ?? m.orden;
+    nuevas.set(k, m);
+  });
+  const firma = (l) => JSON.stringify([...l].map(([k, m]) => [k, m.orden, m.estado, m.en, m.error, m.aviso || '']).sort());
+  const igual = firma(marcas) === firma(nuevas);
+  marcas = nuevas;
+  if (!igual) pintarMarcas();   // sin cambios no se repinta: no se mueve el foco cada minuto
+}
+async function marcar(id, esRuta, pasajero, estado) {
+  const k = claveMarca(id, pasajero);
+  let m = marcas.get(k);
+  if (!m) marcas.set(k, m = { id, esRuta, pasajero, estado: null, en: null, enviando: false, error: '' });
+  if (m.enviando) return;
+  // tras un fallo de conexión se vuelve a lo último confirmado, no al intento
+  const antes = m.error ? m.antes : { estado: m.estado, en: m.en };
+  Object.assign(m, { antes, quiere: estado, estado, en: estado ? new Date().toISOString() : null, enviando: true, error: '', aviso: '' });
+  marcasVersion++;
+  pintarMarcas();
+  let r;
+  try { r = await db.rpc('chofer_marcar_abordaje', { p_ruta: esRuta ? id : null, p_solicitud: esRuta ? null : id, p_pasajero: pasajero, p_estado: estado }); }
+  catch (e) { r = { error: e }; }
+  if (marcas.get(k) !== m) return;   // cambió la sesión
+  m.enviando = false;
+  marcasVersion++;
+  if (!r.error) { if (estado && r.data) m.en = r.data; }
+  else if (sinRed(r.error)) m.error = 'No se guardó. Revisa tu conexión.';
+  else Object.assign(m, antes, { aviso: textoFallo(r.error) || 'No se guardó.' });
+  pintarMarcas();
+}
+function marcasReintentar() {
+  marcas.forEach(m => { if (m.error && !m.enviando) marcar(m.id, m.esRuta, m.pasajero, m.quiere); });
+}
+window.addEventListener('online', marcasReintentar);
+async function marcarTodos(rutaId) {
+  const sesion = marcasSesion, g = rutasChofer.find(x => x[0].ruta_id === rutaId);
+  for (const p of g ? sinMarcar(g) : []) {
+    if (sesion !== marcasSesion) return;
+    await marcar(rutaId, true, p.pasajero_id, 'subio');
+  }
+}
+// El botón o el estado de una persona
+function marcaHtml(id, esRuta, pasajero, nombre) {
+  const k = claveMarca(id, pasajero), m = marcas.get(k);
+  const boton = (estado, texto, clase) => `<button type="button" data-marca="${esc(k)}" onclick="marcar('${esc(id)}', ${esRuta}, '${esc(pasajero)}', ${estado ? "'" + estado + "'" : 'null'})" aria-label="${texto}: ${esc(nombre)}"${m?.enviando ? ' disabled' : ''} class="min-h-[44px] disabled:opacity-50 ${clase}">${texto}</button>`;
+  if (m?.error) return `<div class="flex flex-wrap items-center justify-between gap-2"><p role="alert" class="text-base sm:text-sm text-rose-400">${esc(m.error)}</p>${boton(m.quiere, 'Reintentar', 'px-4 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-base sm:text-sm')}</div>`;
+  const aviso = m?.aviso ? `<p role="alert" class="text-base sm:text-sm text-rose-400 break-words">${esc(m.aviso)}</p>` : '';
+  if (seMonto(m)) return aviso + `<div class="flex items-center justify-between gap-3"><p class="text-base sm:text-sm text-emerald-300">Se montó a las ${esc(horaLocal(m.en))}</p>${boton(null, 'Deshacer', 'px-2 text-base sm:text-sm text-slate-300 underline')}</div>`;
+  return aviso
+    + boton('subio','Ya se montó', 'w-full sm:w-auto px-4 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-base font-semibold');
+}
+// Repinta solo las listas (el mapa no se toca) y deja el foco en la misma persona
+function pintarMarcas() {
+  const clave = document.activeElement?.dataset?.marca;
+  pintarOrden();
+  (extraFilas || []).forEach(s => {
+    const caja = $('extra-lista').querySelector?.('[data-extra-pas="' + String(s.id).replace(/[^\w-]/g, '') + '"]');
+    if (caja) caja.innerHTML = extraMarcasHtml(extraPas[s.id] || [], s);
+  });
+  if (!clave) return;
+  const b = document.querySelector('[data-marca="' + String(clave).replace(/[^\w|-]/g, '') + '"]');
+  b?.focus({ preventScroll: true });
+}
+
 async function finalizarRuta(ejecId, btn) {
-  if (!confirm('¿Finalizar la ruta? Se guardará la hora de llegada.')) return;
+  const rutaId = ejecsChofer.find(e => e.id === ejecId)?.ruta_id, g = rutasChofer.find(x => x[0].ruta_id === rutaId);
+  const faltan = g ? sinMarcar(g).map(p => p.pasajero) : [];
+  if (!confirm(faltan.length ? textoSinMarcar(faltan) : '¿Finalizar la ruta? Se guardará la hora de llegada.')) return;
   btn.disabled = true;
   const { error } = await db.rpc('finalizar_ruta', { p_ejecucion_id: ejecId });
   if (error) { msgRuta(textoFallo(error)); btn.disabled = false; return; }
@@ -10542,21 +10949,30 @@ function elegirPersonaHtml(p, o) {
 }
 function listaRutaHtml(g, o) {
   const r = g[0], viajan = g.filter(p => !p.ausente);
+  const marcando = !o && rutaEnCurso(r.ruta_id);
+  // con la ruta en curso, cada persona lleva debajo «Ya se montó»; en la mañana, a quien ya subió no hace falta ir
+  const persona = (p) => {
+    const conMarca = marcando && p.pasajero_id != null, montado = conMarca && seMonto(marcas.get(claveMarca(r.ruta_id, p.pasajero_id)));
+    const fila = `<div class="flex items-start gap-3">
+          <span class="mt-0.5 w-6 h-6 shrink-0 rounded-full ${montado ? 'bg-emerald-600 text-white' : 'bg-slate-700'} text-xs flex items-center justify-center">${montado ? '✓' : viajan.indexOf(p) + 1}</span>
+          <div><p class="text-slate-100">${esc(p.pasajero)}</p><p class="text-xs text-slate-400">${esc(p.direccion)} · ${esc(p.zona)}</p></div>
+        </div>
+        ${montado && !saleDeHesperia(r.turno) ? '' : p.lat != null && p.lng != null
+          ? `<a href="${enlaceLlegar(p.lat, p.lng)}" target="_blank" rel="noopener" class="inline-flex items-center shrink-0 min-h-[44px] sm:min-h-0 text-sm sm:text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition whitespace-nowrap">Cómo llegar</a>`
+          : '<span class="text-xs text-amber-300 whitespace-nowrap">Sin punto</span>'}`;
+    return conMarca
+      ? `<li class="px-4 py-3 space-y-2"><div class="flex items-center justify-between gap-3">${fila}</div>${marcaHtml(r.ruta_id, true, p.pasajero_id, p.pasajero)}</li>`
+      : `<li class="px-4 py-3 flex items-center justify-between gap-3">
+        ${fila}
+      </li>`;
+  };
   return     (saleDeHesperia(r.turno) ? `<li class="px-4 py-3 flex items-center gap-3 bg-slate-950/40"><span class="mt-0.5 w-6 h-6 shrink-0 rounded-full bg-emerald-600 text-white text-xs flex items-center justify-center">H</span><div><p class="text-slate-100">Hesperia</p><p class="text-xs text-slate-400">Punto de salida</p></div></li>` : '')
     + g.map(p => o && !p.ausente ? elegirPersonaHtml(p, o) : p.ausente ? `<li class="px-4 py-3 flex items-center justify-between gap-3 bg-slate-950/40">
         <div class="flex items-start gap-3">
           <span class="mt-0.5 w-6 h-6 shrink-0 rounded-full bg-slate-800 text-slate-500 text-xs flex items-center justify-center">–</span>
           <div><p class="text-slate-500 line-through">${esc(p.pasajero)}</p><p class="text-xs text-amber-300">No viaja hoy (avisó la empresa)</p></div>
         </div></li>`
-      : `<li class="px-4 py-3 flex items-center justify-between gap-3">
-        <div class="flex items-start gap-3">
-          <span class="mt-0.5 w-6 h-6 shrink-0 rounded-full bg-slate-700 text-xs flex items-center justify-center">${viajan.indexOf(p) + 1}</span>
-          <div><p class="text-slate-100">${esc(p.pasajero)}</p><p class="text-xs text-slate-400">${esc(p.direccion)} · ${esc(p.zona)}</p></div>
-        </div>
-        ${p.lat != null && p.lng != null
-          ? `<a href="${enlaceLlegar(p.lat, p.lng)}" target="_blank" rel="noopener" class="inline-flex items-center shrink-0 min-h-[44px] sm:min-h-0 text-sm sm:text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition whitespace-nowrap">Cómo llegar</a>`
-          : '<span class="text-xs text-amber-300 whitespace-nowrap">Sin punto</span>'}
-      </li>`).join('')
+      : persona(p)).join('')
     + (!saleDeHesperia(r.turno) && esHesperia(r.destino) ? `<li class="px-4 py-3 flex items-center justify-between gap-3 bg-slate-950/40">
         <div class="flex items-start gap-3">
           <span class="mt-0.5 w-6 h-6 shrink-0 rounded-full bg-emerald-600 text-white text-xs flex items-center justify-center">${viajan.length + 1}</span>
@@ -10571,9 +10987,15 @@ function pintarOrden() {
   const o = ordenChofer, manana = !saleDeHesperia(g[0].turno);
   const boton = 'min-h-[44px] text-base sm:text-sm px-4 py-2 rounded-lg disabled:opacity-50 transition';
   $('mr-lista').innerHTML = listaRutaHtml(g, o);
+  let montados = '';
+  if (!o && rutaEnCurso(g[0].ruta_id) && marcables(g).length) {
+    const total = marcables(g).length, faltan = sinMarcar(g).length;
+    montados = `<div class="px-4 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2"><p role="status" class="text-base text-slate-100">${total - faltan} de ${total} se montaron</p>${
+      !manana && faltan >= 2 ? `<button type="button" id="mr-todos" onclick="marcarTodos('${esc(g[0].ruta_id)}')" class="${boton} w-full sm:w-auto bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">Se montaron todos</button>` : ''}</div>`;
+  }
   $('mr-orden').innerHTML = o
     ? `<p class="px-4 py-3 border-b border-slate-800 text-base sm:text-sm text-slate-200">Toca a las personas en el orden en que las vas a ${manana ? 'buscar' : 'llevar'}. Las que no toques van después.</p>`
-    : puedeOrdenar(g) ? `<div class="px-4 py-3 border-b border-slate-800"><button type="button" id="mr-elegir" onclick="ordenEmpezar()" class="${boton} w-full sm:w-auto bg-slate-700 hover:bg-slate-600 text-white">Elegir a quién ${manana ? 'busco' : 'llevo'} primero</button></div>` : '';
+    : montados + (puedeOrdenar(g) ? `<div class="px-4 py-3 border-b border-slate-800"><button type="button" id="mr-elegir" onclick="ordenEmpezar()" class="${boton} w-full sm:w-auto bg-slate-700 hover:bg-slate-600 text-white">Elegir a quién ${manana ? 'busco' : 'llevo'} primero</button></div>` : '');
   $('mr-orden-pie').innerHTML = !o ? '' : `<div class="px-4 py-3 border-t border-slate-800 space-y-2">
     ${o.error ? `<p role="alert" class="text-base sm:text-sm text-rose-400 break-words">${esc(o.error)}</p>` : ''}
     <div class="flex flex-wrap gap-2">
@@ -10816,6 +11238,7 @@ function detenerExtras() {
   extraUid = null; extraPrimera = true; extraNuevos = new Set(); extraVistosMem = new Set();
   extraEnCurso = null; gpsEjecs = []; gpsSabido = false; extraPas = {}; extraMios = [];
   inicioRuta = null; inicioExtra = null; rutasEstado = null; extraFilas = null; avisosRutaChofer = new Map(); ordenChofer = null;
+  marcasLimpiar();
   if ($('ahora-toca')) $('ahora-toca').innerHTML = $('ahora-toca')._html = '';
   chatNotifInit = false; chatNotifUltimo = 0;
   const b = $('bloque-extras');
@@ -11030,9 +11453,18 @@ function pasajerosExtraHtml(paradas, mio, terminado, servicio) {
   if (!paradas.length) return '';
   if (!mio) return `<ul class="text-sm text-slate-200">${paradas.map(p => `<li>${esc(p.nombre)}${p.zona ? ' <span class="text-xs text-slate-400">· ' + esc(p.zona) + '</span>' : ''}</li>`).join('')}</ul>`;
   const mapa = terminado ? null : enlaceParadasExtra(recorridoExtra(servicio, paradas));
-  return `<ol class="list-decimal pl-5 text-sm text-slate-200 space-y-1">${paradas.map(p => `<li>${esc(p.nombre)}<span class="block text-xs text-slate-400">${esc([p.direccion, p.zona].filter(Boolean).join(' · '))}</span></li>`).join('')}</ol>`
+  const enCurso = !terminado && !!servicio?.servicio_iniciado_en;
+  const lista = enCurso ? `<div data-extra-pas="${esc(servicio.id)}">${extraMarcasHtml(paradas, servicio)}</div>` : extraListaHtml(paradas);
+  return lista
     + (mapa ? `<a href="${esc(mapa)}" target="_blank" rel="noopener" class="inline-flex items-center min-h-[44px] mt-2 text-sm bg-slate-700 hover:bg-slate-600 text-white px-4 rounded-lg transition">Abrir ruta en Google Maps</a>` : '');
 }
+const extraListaHtml = (paradas, debajo = () => '') => `<ol class="list-decimal pl-5 text-sm text-slate-200 space-y-1">${paradas.map(p => `<li>${esc(p.nombre)}<span class="block text-xs text-slate-400">${esc([p.direccion, p.zona].filter(Boolean).join(' · '))}</span>${debajo(p)}</li>`).join('')}</ol>`;
+// La base no da el id del pasajero en las paradas: se cruza por el orden con las marcas
+const marcaDeParada = (solicitudId, orden) => [...marcas.values()].find(m => !m.esRuta && m.id === solicitudId && m.orden === orden && m.pasajero != null);
+const extraMarcasHtml = (paradas, s) => extraListaHtml(paradas, (p) => {
+  const m = marcaDeParada(s.id, p.orden);
+  return m ? `<div class="py-1 space-y-1">${marcaHtml(s.id, false, m.pasajero, p.nombre)}</div>` : '';
+});
 const tarjetaExtraVacia = (titulo, texto = '') => `<li class="bg-slate-900 border border-slate-800 rounded-xl p-3 space-y-1"><p class="font-semibold text-white">${titulo}</p>${texto ? `<p class="text-sm text-slate-400">${texto}</p>` : ''}</li>`;
 var kmTimer = null;
 function iniciarExtras(uid) {
@@ -11082,9 +11514,10 @@ function pintarInicioExtra(mostrar) {
 async function servicioExtraIniciarFinalizar(btn, iniciar) {
   const id = btn.dataset.iniciarExtra || btn.dataset.finalizarExtra;
   if (extraOcupado) return;
+  const faltan = iniciar ? [] : (extraPas[id] || []).filter(p => { const m = marcaDeParada(id, p.orden); return m && !seMonto(m); }).map(p => p.nombre);
   if (!confirm(iniciar
     ? '¿Iniciar el servicio? Se encenderá tu ubicación en vivo. Se finaliza solo al cumplir 1 hora.'
-    : '¿Finalizar el servicio? Se guardará la hora de llegada y se apagará tu ubicación.')) return;
+    : faltan.length ? textoSinMarcar(faltan) : '¿Finalizar el servicio? Se guardará la hora de llegada y se apagará tu ubicación.')) return;
   btn.disabled = true;
   extraOcupado = true;
   let error, pos = null;
@@ -11271,6 +11704,7 @@ async function cargarExtras() {
     $('extra-aviso').innerHTML = porAceptar ? `<div class="bg-slate-900 border border-slate-800 rounded-xl p-4" style="border-left:4px solid var(--ambar)">
         <p class="font-semibold text-amber-300">${porAceptar} servicio${porAceptar > 1 ? 's' : ''} extra por aceptar</p></div>` : '';
     pintarPermisoExtra(!n);
+    cargarMarcas();   // sin await: al llegar repinta solo los nombres
     $('extra-lista').innerHTML = !n ? tarjetaExtraVacia('No hay servicios extra por ahora', 'Cuando una empresa pida uno, aparecerá aquí para que lo aceptes.') : filas.map(s => {
       const ruta = (s.origen || s.destino) ? `${esc(s.origen || '-')} → ${esc(s.destino || '-')}` : '';
       const ok = s.estado === 'Aprobada';
@@ -11537,6 +11971,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) revi
 async function refrescarMiRuta() {
   if (await revisarConfirmacion()) return;
   if (document.hidden || $('vista-chofer').classList.contains('hidden') || secChofer !== 'ruta' || firmaMiRuta === null) return;
+  cargarMarcas();   // sin await: aunque la lista no cambie, las marcas pueden haber cambiado
   const version = ordenVersion;
   const [rt, ej] = await Promise.all([
     db.from('mi_ruta').select('*').order('orden'),
@@ -11580,6 +12015,7 @@ async function panelChofer() {
     const av = await db.from('ruta_avisos_chofer').select('*').eq('fecha', hoy());
     if (!av.error) avisosRutaChofer = new Map((av.data || []).map(x => [x.ruta_id, { en_camino_en: x.en_camino_en, llegada_en: x.llegada_en }]));
     pintarMiRuta(rt.data || [], ej.data || []);
+    cargarMarcas();   // sin await: ya se sabe qué rutas están en curso
     pintarAhora();   // también cuando no hay ninguna ruta
   }
   await gestionarGPS(ej.data || []);
