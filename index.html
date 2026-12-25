@@ -11537,7 +11537,7 @@ function compartirRutasEmpresa() {
 let enlEmp = null;   // caja abierta: { empresa, codigo }
 let enlTurno = 0;    // descarta las respuestas que lleguen tarde
 function urlEnlaceEmpresa() {
-  const enlace = new URL('pasajero.html', location.href);
+  const enlace = new URL('p', location.href);
   enlace.search = '';
   enlace.hash = enlEmp.codigo;
   return enlace.href;
@@ -11570,7 +11570,7 @@ async function pedirEnlaceEmpresa(nuevo) {
   pintarEnlaceEmpresa('Cargando…', true);
   const { data, error } = await db.rpc('admin_enlace_empresa', { p_empresa: enlEmp.empresa, p_nuevo: nuevo });
   if (turno !== enlTurno) return;
-  const bien = !error && /^[0-9a-f]{20}$/i.test(data);
+  const bien = !error && /^([a-z2-9]{8}|[0-9a-f]{20})$/.test(data);
   if (bien) enlEmp.codigo = data;
   pintarEnlaceEmpresa(bien ? (nuevo ? 'Enlace cambiado. Envía el nuevo.' : '')
     : `No se pudo ${nuevo ? 'cambiar' : 'cargar'} el enlace: ${error ? textoFallo(error) : 'sin respuesta'}`);

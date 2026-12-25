@@ -21,7 +21,7 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
-  if (new URL(req.url).pathname.endsWith('/pasajero.html')) return;   // el enlace del pasajero va siempre directo a la red
+  if (/\/(p|p\.html|pasajero\.html)$/.test(new URL(req.url).pathname)) return;   // el enlace del pasajero va siempre directo a la red
   e.respondWith(
     fetch(req, { cache: 'no-cache' })
       .then((res) => {
