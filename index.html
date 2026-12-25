@@ -653,6 +653,7 @@
                 <ul>
                   <li><button type="button" class="tar-it" data-clave="quincena" onclick="elegirPunto(this.dataset.clave)"><span class="tar-t">Te queda esta quincena</span><span id="qn-monto" class="tar-l">—</span></button></li>
                   <li><button type="button" class="tar-it" data-clave="puntualidad" onclick="elegirPunto(this.dataset.clave)"><span class="tar-t">Puntualidad de las rutas</span><span class="tar-l text-xs text-slate-400">Cómo salieron las rutas</span></button></li>
+                  <li><button type="button" class="tar-it" data-clave="calificaciones" onclick="elegirPunto(this.dataset.clave)"><span class="tar-t">Cómo califican los pasajeros</span><span id="qn-cal" class="tar-l text-xs text-slate-400">—</span></button></li>
                 </ul>
               </section>
               <section aria-labelledby="ha-titulo">
@@ -669,6 +670,10 @@
               <section id="tar-pu" class="hidden bg-slate-900 border border-slate-800 rounded-xl overflow-hidden" aria-label="Puntualidad de las rutas">
                 <p class="px-4 py-3 text-xs text-slate-400">Solo lo ves tú. El cliente no ve la puntualidad.</p>
                 <ul id="pu-lista" class="divide-y divide-slate-800 border-t border-slate-800"><li class="px-4 py-4 text-slate-400">Cargando…</li></ul>
+              </section>
+              <section id="tar-ca" class="hidden bg-slate-900 border border-slate-800 rounded-xl overflow-hidden" aria-label="Cómo califican los pasajeros">
+                <p class="px-4 py-3 text-xs text-slate-400">Solo lo ves tú. Los choferes y las empresas no lo ven.</p>
+                <ul id="cal-lista" class="divide-y divide-slate-800 border-t border-slate-800"><li class="px-4 py-4 text-slate-400">Cargando…</li></ul>
               </section>
               <section id="ss-bloque" style="scroll-margin-top:6rem" class="hidden bg-slate-900 border border-slate-800 rounded-xl overflow-hidden" aria-labelledby="ss-titulo">
                 <div class="px-4 py-3 border-b border-slate-800">
@@ -2046,6 +2051,7 @@ function adminOlvidar() {
   qvLimpiar();
   tlLimpiar();
   rzLimpiar();
+  calLimpiar();
 }
 // Con un borrador sin guardar se vuelve a él tal como estaba
 function armarTarde() { if (!rt.cambios) rt.turno = 'Tarde'; return mostrar('tarde'); }
@@ -2311,12 +2317,13 @@ const mostrarSS = () => $('ss-bloque').classList.toggle('hidden', !ssAbierto || 
 function pintarDetalle() {
   const c = tar.clave, x = prItems.find(i => i.clave === c), alojar = ALOJABLES[c];
   const deRuta = c.startsWith('ruta:'), ruta = deRuta ? rhFilas.find(r => r.clave === c) : null;
-  const fijo = { quincena: 'Te queda esta quincena', puntualidad: 'Puntualidad de las rutas' }[c];
+  const fijo = { quincena: 'Te queda esta quincena', puntualidad: 'Puntualidad de las rutas', calificaciones: 'Cómo califican los pasajeros' }[c];
   // si no se pudo cargar no se sabe si se resolvió: el detalle queda como está
   const listo = !!c && !fijo && c !== 'jornada' && (deRuta ? !ruta && !rhFallo : !x && prCargado && !prFallo);
   ssAbierto = !listo && (c === 'sin-salida' || !!x?.ss);
   $('kpis').classList.toggle('hidden', c !== 'quincena');
   $('tar-pu').classList.toggle('hidden', c !== 'puntualidad');
+  $('tar-ca').classList.toggle('hidden', c !== 'calificaciones');
   mostrarSS();
   if (listo) {
     rzLimpiar();
@@ -3041,6 +3048,65 @@ function filtrarPuntualidad(clave, valor) {
   $(clave === 'max' ? 'pu-mas-filas' : 'pu-' + clave)?.focus({ preventScroll: true });   // al repintar se perdería el foco
 }
 
+/* ---------- Inicio: cómo califican los pasajeros (solo admin) ---------- */
+const CAL_MOTIVOS = { tarde: 'Llegó tarde', manejo: 'El manejo', carro: 'El carro', otro: 'Otra cosa' };
+let calFilas = [], calError = '', calTurno = 0, calMax = 20;
+function calLimpiar() {
+  calTurno++; calFilas = []; calError = ''; calMax = 20;
+  $('qn-cal').textContent = '—';
+  $('cal-lista').innerHTML = '<li class="px-4 py-4 text-slate-400">Cargando…</li>';
+}
+
+async function cargarCalificaciones() {
+  if (!$('cal-lista')) return;
+  const turno = ++calTurno;
+  const { data, error } = await db.rpc('admin_calificaciones');
+  if (turno !== calTurno) return;   // ya hay una carga más nueva
+  calError = error ? (error.message || 'error desconocido') : '';
+  calFilas = data || [];
+  pintarCalificaciones();
+}
+
+function pintarCalificaciones() {
+  const ul = $('cal-lista');
+  if (calError) {
+    $('qn-cal').textContent = 'No se pudo cargar';
+    ul.innerHTML = `<li class="px-4 py-3 text-rose-400">No se pudieron cargar las calificaciones: ${esc(textoFallo(calError))} · Revisa tu conexión y vuelve a entrar.</li>`;
+    return;
+  }
+  const total = calFilas.length, cuantas = n => calFilas.filter(f => f.nota === n).length;
+  $('qn-cal').textContent = total ? `${cuantas('bien')} de ${total} bien` : 'Todavía ninguna';
+  if (!total) {
+    ul.innerHTML = '<li class="px-4 py-4 text-slate-400">Cuando termina una ruta, el pasajero puede calificarla en su enlace.</li>';
+    return;
+  }
+  const choferes = {};
+  calFilas.forEach(f => {
+    const c = choferes[f.chofer || 'Sin chofer'] ||= [0, 0];
+    if (f.nota === 'bien') c[0]++;
+    c[1]++;
+  });
+  const mirar = calFilas.filter(f => f.nota !== 'bien');
+  const fila = f => `<li class="py-2 break-words"><p class="text-slate-100">${esc(fechaC(f.fecha))} · ${esc(f.pasajero || '-')}</p>
+      <p class="text-xs text-slate-400">${esc(f.empresa || '-')} · ${esc(f.ruta ? nombreTurno({ nombre: f.ruta, turno: f.turno }) : 'Ruta')} · ${esc(f.chofer || 'Sin chofer')}</p>
+      <p class="${f.nota === 'mal' ? 'text-rose-400' : 'text-amber-300'}">${f.nota === 'mal' ? 'Mal' : 'Regular'}${CAL_MOTIVOS[f.motivo] ? ' · ' + esc(CAL_MOTIVOS[f.motivo]) : ''}</p></li>`;
+  ul.innerHTML = `<li class="px-4 py-3">
+      <p class="font-semibold text-slate-100">Últimos 60 días: ${cuantas('bien')} bien, ${cuantas('regular')} regular, ${cuantas('mal')} mal</p>
+      ${total < 10 ? '<p class="text-xs text-amber-300">Pocos datos todavía</p>' : ''}</li>
+    <li class="px-4 py-3 space-y-3">
+      <div><p class="text-sm font-semibold text-white">Por chofer</p><ul class="text-sm text-slate-200">${Object.entries(choferes).sort((a, b) => a[0].localeCompare(b[0])).map(([n, [bien, de]]) =>
+        `<li class="flex justify-between gap-2"><span class="min-w-0 break-words">${esc(n)}</span><span class="whitespace-nowrap">${bien} de ${de} bien</span></li>`).join('')}</ul></div>
+      <div><p class="text-sm font-semibold text-white">Lo que hay que mirar</p>
+        ${mirar.length ? `<ul class="divide-y divide-slate-800 text-sm">${mirar.slice(0, calMax).map(fila).join('')}</ul>` : '<p class="text-sm text-slate-400">Ninguna regular ni mala.</p>'}</div>
+      ${mirar.length > calMax ? '<button type="button" id="cal-mas" onclick="verMasCalificaciones()" class="min-h-[44px] sm:min-h-0 text-sm text-blue-400 hover:text-blue-300">Ver más</button>' : ''}</li>`;
+}
+
+function verMasCalificaciones() {
+  calMax += 20;
+  pintarCalificaciones();
+  $('cal-mas')?.focus({ preventScroll: true });   // al repintar se perdería el foco
+}
+
 /* ---------- La cuenta de la quincena (sin pantalla ni base: se puede probar sola) ---------- */
 // Lo que de verdad cuesta un pago: el costo real si lo hay; si no, lo que se le factura al chofer
 const costoPago = (f) => Number(f?.costo_real_usd ?? f?.neto_usd ?? 0);
@@ -3309,6 +3375,7 @@ async function cargarInicio() {
   tareasEntrar();
   cargarRutasHoyAdmin();   // sin await: no frena las tarjetas
   cargarPuntualidad();     // solo al abrir el Inicio, no cada minuto
+  cargarCalificaciones();
   cargarRutasSinSalida();
   clearInterval(relojRutasHoy);
   relojRutasHoy = setInterval(() => { if (actual === 'inicio' && !document.hidden && !$('vista-admin').classList.contains('hidden')) { cargarRutasHoyAdmin(); cargarRutasSinSalida(); cargarPorResolver(); cargarJornada(); } }, 60000);

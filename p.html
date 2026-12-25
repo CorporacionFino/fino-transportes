@@ -54,6 +54,15 @@
     #viaje .no { font-weight: 700; color: #a3231b; }
     #viaje .boton { margin-top: .75rem; }
     #viaje-falla:not(:empty) { color: #a3231b; font-weight: 600; margin-top: .5rem; }
+    #calificar { margin-top: 1.25rem; padding-top: 1rem; border-top: 2px solid #0F5A33; }
+    #calificar h2 { font-size: 1.25rem; line-height: 1.25; margin: 0; }
+    #calificar p { margin: 0; }
+    #calificar p:not(:empty) { margin-top: .5rem; }
+    #calificar .fila { display: flex; gap: .5rem; }
+    #calificar .dos { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+    #calificar .boton { flex: 1; min-width: 0; margin-top: .75rem; padding-inline: .25rem; }
+    #calificar button.boton[aria-pressed="true"] { background: #0F5A33; color: #fff; }
+    #calificar-falla { color: #a3231b; font-weight: 600; }
     .carro svg { display: block; filter: drop-shadow(0 2px 3px rgba(0,0,0,.5)); }
     .parada { background: #fff; border: 5px solid #1A1F1C; border-radius: 50%; }
     .leaflet-tooltip.rotulo { box-shadow: none; border: 1px solid #1A1F1C; color: #1A1F1C; font: 700 .95rem 'Hanken Grotesk', system-ui, sans-serif; }
@@ -72,6 +81,29 @@
       <p id="falla" role="alert"></p>
       <button type="submit" id="ver" class="boton">Ver mi transporte</button>
     </form>
+    <section id="calificar" aria-label="Calificar tu viaje" hidden>
+      <div id="calificar-preguntar">
+        <h2 id="calificar-titulo"></h2>
+        <div class="fila" role="group" aria-label="Cómo estuvo el viaje">
+          <button type="button" class="boton otro" data-nota="bien" aria-pressed="false">Bien</button>
+          <button type="button" class="boton otro" data-nota="regular" aria-pressed="false">Regular</button>
+          <button type="button" class="boton otro" data-nota="mal" aria-pressed="false">Mal</button>
+        </div>
+        <p>Solo lo ve la oficina.</p>
+        <div id="motivos" hidden>
+          <p>¿Qué pasó?</p>
+          <div class="dos" role="group" aria-label="¿Qué pasó?">
+            <button type="button" class="boton otro" data-motivo="tarde" aria-pressed="false">Llegó tarde</button>
+            <button type="button" class="boton otro" data-motivo="manejo" aria-pressed="false">El manejo</button>
+            <button type="button" class="boton otro" data-motivo="carro" aria-pressed="false">El carro</button>
+            <button type="button" class="boton otro" data-motivo="otro" aria-pressed="false">Otra cosa</button>
+          </div>
+        </div>
+      </div>
+      <p id="calificar-estado" role="status"></p>
+      <p id="calificar-mas" role="status"></p>
+      <p id="calificar-falla" role="alert"></p>
+    </section>
     <div id="mapa" role="region" aria-label="Mapa: por dónde va tu transporte" hidden></div>
     <dl>
       <div id="fila-nombre" hidden><dt>Nombre</dt><dd id="v-nombre" translate="no"></dd></div>
@@ -103,7 +135,9 @@
     let mapa = null, carro = null, parada = null;
     // Enlace de empresa: código, nombre escrito, cada cuánto preguntar y la ruta en la que ya estuvo «llegando»
     let codigo = '', nombre = '', espera = CADA, llegoEn = '', corte = null;
-    let proximo = null, avisando = false;   // su próximo viaje: si va o avisó que no
+    let proximo = null, avisando = false;   // su próximo viaje: si va o avisó que no. «avisando»: se está guardando algo
+    // Calificación: el viaje que se pregunta, lo elegido (es de esa fecha y turno) y si se está enviando
+    let califica = null, calificaDe = '', nota = '', motivo = '', enviando = false;
 
     const poner = (id, texto) => { if ($(id).textContent !== texto) $(id).textContent = texto; };
 
@@ -248,9 +282,70 @@
       }
     }
 
+    /* ---------- «¿Cómo estuvo tu viaje?» ---------- */
+    // Solo cambia lo que hace falta: así la consulta periódica no quita el foco ni lo elegido
+    function pintarCalificar(c) {
+      califica = c || null;
+      $('calificar').hidden = !c;
+      if (!c) return;
+      const de = c.fecha + '|' + c.turno;
+      if (de !== calificaDe) { calificaDe = de; nota = motivo = ''; poner('calificar-falla', ''); }
+      const lista = !!c.nota;
+      $('calificar-preguntar').hidden = lista;
+      if (lista) poner('calificar-falla', '');   // sí se guardó, aunque antes hubiera fallado la red
+      poner('calificar-titulo', `¿Cómo estuvo tu viaje de ${c.cuando}?`);
+      poner('calificar-estado', lista ? `Gracias por calificar tu viaje de ${c.cuando}.` : enviando ? 'Guardando…' : '');
+      poner('calificar-mas', lista && c.nota !== 'bien' ? 'Si quieres contar más, escríbele a la oficina.' : '');
+      $('motivos').hidden = nota !== 'regular' && nota !== 'mal';
+      for (const b of $('calificar').querySelectorAll('button')) {
+        const marcado = String(b.dataset.nota ? b.dataset.nota === nota : b.dataset.motivo === motivo);
+        if (b.getAttribute('aria-pressed') !== marcado) b.setAttribute('aria-pressed', marcado);
+        b.disabled = enviando;
+      }
+    }
+    function quitarCalificar() {
+      calificaDe = '';
+      pintarCalificar(null);
+    }
+    async function calificar(valor, porque) {
+      if (!califica || avisando) return;
+      const c = califica;
+      nota = valor;
+      motivo = porque;
+      poner('calificar-falla', '');
+      if (valor !== 'bien' && !porque) return pintarCalificar(c);   // falta decir qué pasó
+      descartar();
+      avisando = enviando = true;
+      const g = gen;
+      pintarCalificar(c);
+      const control = corte = new AbortController(), limite = setTimeout(() => control.abort(), 10000);
+      try {
+        const d = await pedir('pasajero_calificar', { p_codigo: codigo, p_nombre: nombre, p_fecha: c.fecha, p_turno: c.turno, p_nota: valor, p_motivo: porque || null }, control);
+        if (g !== gen) return;
+        if (d === null) { recordar(''); return sinEnlace(); }
+        enviando = false;
+        recibirEmpresa(d);
+        if (d.falla === 'cambio') {
+          const texto = 'Ese viaje ya no se puede calificar.';
+          if (califica) poner('calificar-falla', califica.nota ? '' : texto); else { poner('aviso', texto); $('aviso').hidden = false; }
+        }
+      } catch (e) {
+        if (g !== gen) return;
+        enviando = false;
+        pintarCalificar(c);
+        poner('calificar-falla', 'No se guardó. Revisa tu internet y prueba de nuevo.');
+      } finally {
+        clearTimeout(limite);
+        avisando = enviando = false;
+        if (g !== gen) consultar();
+        else if (!detenido && !document.hidden) reloj = setTimeout(consultar, espera);
+      }
+    }
+
     function sinEnlace() {
       detenido = true;
       pintarViaje(null);
+      quitarCalificar();
       quitarMapa();
       $('aviso').hidden = $('reintentar').hidden = $('cambiar').hidden = $('preguntar').hidden = true;
       pintar('Este enlace ya no sirve', codigo ? 'Pide el nuevo a la oficina.' : 'Vale solo por un día. Pide uno nuevo a la oficina.');
@@ -274,6 +369,7 @@
     function formulario(mensaje, delCampo = true) {
       detenido = true;
       pintarViaje(null);
+      quitarCalificar();
       quitarMapa();
       hayDatos = false;
       llegoEn = '';
@@ -321,6 +417,7 @@
       falla('');
       const a = d.aviso;
       pintarViaje(a);
+      pintarCalificar(d.estado === 'en_camino' ? null : d.calificar);
       if (!ok) quitarMapa();
       if (!ok) return a && !a.va && a.cuando === 'hoy' ? pintar('Hoy no vas', '', { nombre })
         : pintar('Hoy no tienes transporte anotado', a?.cuando === 'hoy' ? '' : 'Si hoy te toca viajar, escríbele a la oficina.', { nombre });
@@ -404,6 +501,7 @@
       detenido = hayDatos = llego = false;
       quitarMapa();
       pintarViaje(null);
+      quitarCalificar();
       $('aviso').hidden = $('reintentar').hidden = $('cambiar').hidden = $('preguntar').hidden = true;
       $('nombre').value = '';
       botonVer(false);
@@ -436,6 +534,10 @@
       $('nombre').focus();
     });
     $('viaje-boton').addEventListener('click', avisar);
+    $('calificar').addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (b) calificar(b.dataset.nota || nota, b.dataset.motivo || '');
+    });
     $('reintentar').addEventListener('click', consultar);
     window.addEventListener('hashchange', empezar);
     document.addEventListener('visibilitychange', () => {
