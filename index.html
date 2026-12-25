@@ -873,6 +873,13 @@
           </section>
         </div>
 
+        <div id="p-papeles" class="hidden">
+          <section class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4" aria-label="Papeles">
+            <p class="text-base sm:text-sm text-slate-300">El panel te avisa 30 días antes, 7 días antes y el día que vence.</p>
+            <div id="pv-cuerpo" class="space-y-4"></div>
+          </section>
+        </div>
+
         <div id="p-fijos" class="hidden">
           <section class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4" aria-label="Servicios fijos">
             <p class="text-base sm:text-sm text-slate-300">Viajes que se repiten todas las semanas. Se crean solos el día antes, a las 5 de la tarde.</p>
@@ -891,7 +898,7 @@
           <section class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3" aria-labelledby="hist-titulo">
             <h3 id="hist-titulo" class="font-semibold text-white">Historial de cambios</h3>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <label class="text-xs text-slate-400">Tipo<select id="hist-tipo" onchange="cargarHistorial()" class="mt-1 block w-full min-h-[44px] sm:min-h-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm"><option value="">Todos</option><option value="viajes">Viajes</option><option value="facturas_conductores">Pagos a choferes</option><option value="facturas_empresas">Facturas de empresas</option><option value="facturas_empresas_renglones">Viajes de las facturas</option><option value="pagos_empresa">Comprobantes de empresas</option><option value="metodos_pago">Métodos de pago</option><option value="servicios_fijos">Servicios fijos</option><option value="facturas_conductores_renglones">Viajes de pagos a choferes</option><option value="empresas">Empresas</option><option value="posibles_clientes">Posibles clientes</option><option value="cotizaciones">Cotizaciones</option><option value="conductores">Choferes</option><option value="adelantos_conductores">Adelantos y descuentos</option><option value="gastos_operativos">Gastos operativos</option><option value="vehiculos">Vehículos</option><option value="cambios_aceite">Cambios de aceite</option><option value="dias_no_trabajados">Días no trabajados</option><option value="tarifas_extra_cliente">Tarifas de clientes</option><option value="pasajeros">Pasajeros</option><option value="rutas">Rutas</option><option value="perfiles">Usuarios</option><option value="copia">Copias</option></select></label>
+              <label class="text-xs text-slate-400">Tipo<select id="hist-tipo" onchange="cargarHistorial()" class="mt-1 block w-full min-h-[44px] sm:min-h-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm"><option value="">Todos</option><option value="viajes">Viajes</option><option value="facturas_conductores">Pagos a choferes</option><option value="facturas_empresas">Facturas de empresas</option><option value="facturas_empresas_renglones">Viajes de las facturas</option><option value="pagos_empresa">Comprobantes de empresas</option><option value="metodos_pago">Métodos de pago</option><option value="servicios_fijos">Servicios fijos</option><option value="facturas_conductores_renglones">Viajes de pagos a choferes</option><option value="empresas">Empresas</option><option value="posibles_clientes">Posibles clientes</option><option value="cotizaciones">Cotizaciones</option><option value="conductores">Choferes</option><option value="adelantos_conductores">Adelantos y descuentos</option><option value="gastos_operativos">Gastos operativos</option><option value="vehiculos">Vehículos</option><option value="papeles">Papeles</option><option value="cambios_aceite">Cambios de aceite</option><option value="dias_no_trabajados">Días no trabajados</option><option value="tarifas_extra_cliente">Tarifas de clientes</option><option value="pasajeros">Pasajeros</option><option value="rutas">Rutas</option><option value="perfiles">Usuarios</option><option value="copia">Copias</option></select></label>
               <label class="text-xs text-slate-400">Desde<input id="hist-desde" type="date" onchange="cargarHistorial()" class="mt-1 block w-full min-h-[44px] sm:min-h-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm" /></label>
               <label class="text-xs text-slate-400">Hasta<input id="hist-hasta" type="date" onchange="cargarHistorial()" class="mt-1 block w-full min-h-[44px] sm:min-h-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm" /></label>
             </div>
@@ -1624,7 +1631,7 @@ setInterval(() => { if (!document.hidden) revisarVersion(); }, 600000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - versionVista > 60000) revisarVersion(); });
 // Recargar borraría lo escrito: ante la duda, no se recarga
 function hayAlgoAMedias() {
-  if (rt.cambios || rtBorrador || gr.cambios || diasSelC.length || puntos.length || editPuntos || editExtraC || planCambios() || fzAMedias() || pgAMedias() || tlAMedias() || rzAMedias() || ctAMedias() || geAMedias()) return true;
+  if (rt.cambios || rtBorrador || gr.cambios || diasSelC.length || puntos.length || editPuntos || editExtraC || planCambios() || fzAMedias() || pgAMedias() || tlAMedias() || rzAMedias() || ctAMedias() || geAMedias() || pvAMedias()) return true;
   if (['factura-doc', 'factura-doc-e'].some(id => !$(id).classList.contains('hidden'))) return true;
   if (!$('p-crud').classList.contains('hidden') && !$('form-crud').classList.contains('hidden')) return true;
   return [...document.querySelectorAll('[data-tocado]')].some(el => el.offsetParent !== null
@@ -1633,7 +1640,7 @@ function hayAlgoAMedias() {
 function anotarTocado(e) {
   const el = e.target;
   // los buscadores y filtros no son un formulario a medias
-  if (el?.dataset && el.type !== 'search' && !/^(hist|crud|pu|qv|tl|rz|ct|ge)-/.test(el.id || '')) el.dataset.tocado = '1';   // tl-, rz-, ct- y ge- se cuentan con tlAMedias(), rzAMedias(), ctAMedias() y geAMedias()
+  if (el?.dataset && el.type !== 'search' && !/^(hist|crud|pu|qv|tl|rz|ct|ge|pv)-/.test(el.id || '')) el.dataset.tocado = '1';   // tl-, rz-, ct-, ge- y pv- se cuentan con tlAMedias(), rzAMedias(), ctAMedias(), geAMedias() y pvAMedias()
 }
 function volvioLaRed() {
   pintarRed(false);
@@ -1947,7 +1954,7 @@ const SECCIONES = {
 const TABS = [
   ['inicio', 'Inicio'], ['viajes', 'Viajes'], ['rutas', 'Rutas por empresa'], ['tarde', 'Tarde y noche'], ['fijos', 'Servicios fijos'], ['envivo', 'En vivo'], ['solicitudes', 'Solicitudes'],
   ['pasajeros', 'Pasajeros'], ['empresas', 'Empresas'], ['posibles', 'Posibles clientes'], ['conductores', 'Choferes'],
-  ['vehiculos', 'Vehículos'], ['gastos', 'Extras'], ['operativos', 'Gastos operativos'], ['adelantos', 'Facturas y pagos'], ['metodos', 'Métodos de pago'], ['seguridad', 'Seguridad'],
+  ['vehiculos', 'Vehículos'], ['papeles', 'Papeles'], ['gastos', 'Extras'], ['operativos', 'Gastos operativos'], ['adelantos', 'Facturas y pagos'], ['metodos', 'Métodos de pago'], ['seguridad', 'Seguridad'],
 ];
 const ICONOS = {
   inicio: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',
@@ -1975,7 +1982,7 @@ const GRUPOS_MENU = [
   ['pagos', 'Facturas y pagos', ['adelantos', 'gastos', 'metodos']],
   ['gastos', 'Gastos', ['operativos']],
   ['pasajeros', 'Pasajeros y empresas', ['pasajeros', 'empresas', 'posibles']],
-  ['carros', 'Choferes y carros', ['conductores', 'vehiculos']],
+  ['carros', 'Choferes y carros', ['conductores', 'vehiculos', 'papeles']],
   ['seguridad', 'Seguridad', ['seguridad']],
 ];
 const grupoDe = (tab) => GRUPOS_MENU.find(g => g[2].includes(tab));
@@ -2033,6 +2040,7 @@ function adminOlvidar() {
   cerrarEnlaceEmpresa();
   mpLimpiar();
   pcLimpiar();
+  pvLimpiar();
   geLimpiar();
   sfLimpiar();
   qvLimpiar();
@@ -2158,6 +2166,7 @@ async function mostrar(tab) {
   $('p-metodos').classList.toggle('hidden', tab !== 'metodos');
   $('p-fijos').classList.toggle('hidden', tab !== 'fijos');
   $('p-posibles').classList.toggle('hidden', tab !== 'posibles');
+  $('p-papeles').classList.toggle('hidden', tab !== 'papeles');
   $('ext-bloque').classList.add('hidden');   // solo en Pasajeros, y cuando hay filas
   $('tl-bloque').classList.toggle('hidden', tab !== 'pasajeros');
   $('ge-bloque').classList.toggle('hidden', tab !== 'empresas');
@@ -2185,6 +2194,7 @@ async function mostrar(tab) {
   if (tab === 'metodos') return mpEntrar();
   if (tab === 'fijos') return sfEntrar();
   if (tab === 'posibles') return pcEntrar();
+  if (tab === 'papeles') return pvEntrar();
   if (tab === 'gastos') { cargarExtrasEmpresas(); cargarPreciosExtra(); cargarHistorialExtrasAdmin(); return; }   // sin await: los tres bloques cargan a la vez
   limpiarForm();
   if (tab === 'pasajeros') cargarExternosAdmin();
@@ -2445,7 +2455,7 @@ async function cargarPorResolver() {
   if (!$('pr-lista')) return;
   const turno = ++prTurno;
   const hace6 = new Date(hoy() + 'T00:00:00Z'); hace6.setUTCDate(hace6.getUTCDate() - 6);
-  const [sol, sp, ru, ss, fa, ej, ve, dn, ext, cop, err, disp, plv, vps, comp, deb, hoyR, pos] = await Promise.all([
+  const [sol, sp, ru, ss, fa, ej, ve, dn, ext, cop, err, disp, plv, vps, comp, deb, hoyR, pos, pap] = await Promise.all([
     // los servicios ya terminados se cuentan en "sin precio", no dos veces
     db.from('solicitudes').select('id', { count: 'exact', head: true }).eq('estado', 'Pendiente').is('servicio_finalizado_en', null),
     db.from('solicitudes').select('id', { count: 'exact', head: true }).eq('tipo', 'servicio_extra').not('servicio_finalizado_en', 'is', null).is('viaje_id', null),
@@ -2465,6 +2475,7 @@ async function cargarPorResolver() {
     db.from('facturas_empresas').select('id, empresa_id, monto_usd').eq('pagada', false).eq('visible_cliente', true),   // los borradores no cuentan
     db.rpc('admin_estado_rutas'),
     db.from('posibles_clientes').select('nombre').eq('estado', 'Abierto').lte('proximo', hoy()).order('proximo'),
+    db.from('papeles').select('nombre, vence, conductores(nombre, activo), vehiculos(placa, activo)').not('vence', 'is', null).lte('vence', planSumar(hoy(), 30)).order('vence'),
   ]);
   if (turno !== prTurno) return;   // ya hay una carga más nueva
   const emp = comp.data?.length || deb.data?.length ? await db.from('empresas').select('id, nombre') : { data: [] };
@@ -2509,6 +2520,9 @@ async function cargarPorResolver() {
   const porEscribir = (pos.data || []).map(x => x.nombre);
   if (porEscribir.length) items.push(punto('posibles-clientes', porEscribir.length === 1 ? 'Toca escribirle a 1 posible cliente' : 'Toca escribirles a ' + porEscribir.length + ' posibles clientes',
     porEscribir.slice(0, 3).join(', ') + (porEscribir.length > 3 ? ' y ' + (porEscribir.length - 3) + ' más' : ''), 'Ver lista', "mostrar('posibles')"));
+  const papeles = (pap.data || []).filter(x => x.conductores?.activo || x.vehiculos?.activo);   // solo choferes y carros activos
+  if (papeles.length) items.push(punto('papeles', pl(papeles.length, 'papel por renovar', 'papeles por renovar'),
+    papeles.slice(0, 3).map(x => x.nombre + ' de ' + (x.conductores?.nombre || x.vehiculos?.placa) + ', ' + pvCuando(x.nombre, x.vence)).join(' · ') + (papeles.length > 3 ? ' y ' + (papeles.length - 3) + ' más' : ''), 'Ver papeles', "mostrar('papeles')"));
   const sinCopia = cop.error ? null : diasSinCopia(cop.data?.[0]);
   if (sinCopia !== null && sinCopia > 7) items.push(punto('copia', 'Copia de seguridad pendiente', sinCopia === Infinity ? 'Todavía no has descargado ninguna.' : 'Última: hace ' + sinCopia + ' días', 'Descargar', "mostrar('seguridad')"));
   if (err.count) items.push(punto('fallos', pl(err.count, 'fallo del panel sin revisar', 'fallos del panel sin revisar'), 'Errores que les salieron a quienes usan el panel.', 'Ver', "mostrar('seguridad')"));
@@ -2545,7 +2559,7 @@ async function cargarPorResolver() {
   const tarde = ponerClaves(hoyR.data || []).filter(r => vaTarde(r) && !r.en_camino);
   items.unshift(...tarde.map(r => punto(r.clave, nomRuta({ nombre: r.ruta, turno: r.turno }) + ' va tarde: ' + r.minutos_tarde + ' min',
     [r.empresa, (r.conductor || 'El chofer') + ' no la ha iniciado y era a las ' + hora(r.hora_inicio)].filter(Boolean).join(' · ') + '.', '', '')));
-  const fallo = [sol, sp, ru, ss, fa, ej, ve, dn, ext, cop, err, disp, plv, vps, comp, deb, hoyR, emp, pos].some(q => q.error);
+  const fallo = [sol, sp, ru, ss, fa, ej, ve, dn, ext, cop, err, disp, plv, vps, comp, deb, hoyR, emp, pos, pap].some(q => q.error);
   prItems = items; prCargado = true; prFallo = fallo;
   $('pr-cuenta').textContent = items.length || '';
   if ($('menu-cuenta')) $('menu-cuenta').textContent = items.length || '';
@@ -5003,7 +5017,7 @@ const CAMPOS_HIST = {
 const UUID_HIST = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 const CON_NOMBRE = { conductor_id: 'conductores', vehiculo_id: 'vehiculos', vehiculo_asignado_id: 'vehiculos', empresa_id: 'empresas', conductor_habitual_id: 'conductores' };
 // Los ids internos no se enseñan, salvo los que se pueden cambiar por un nombre
-const campoVisible = (k) => k in CON_NOMBRE || !(k === 'id' || k.endsWith('_id') || k === 'creado_en' || k === 'actualizado_en');
+const campoVisible = (k) => k in CON_NOMBRE || !(k === 'id' || k.endsWith('_id') || k === 'creado_en' || k === 'actualizado_en' || k === 'avisado');
 const etiquetaHist = (k) => CAMPOS_HIST[k] || (k[0].toUpperCase() + k.slice(1)).replace(/_usd$/, '').replace(/_/g, ' ');
 function valorHist(k, v) {
   if (v === null || v === undefined || v === '') return 'sin dato';
@@ -9615,6 +9629,164 @@ function gePintar() {
   $('p-crud').classList.toggle('ge-abierta', actual === 'empresas' && !!ge.v);
   const falla = !ge.falla ? '' : `<p role="alert" class="text-base sm:text-sm text-rose-400 break-words">No se pudieron cargar los datos. ${esc(ge.falla)}</p>${geBoton(FZ_AZUL, 'ge-reintentar', 'geCargar()', 'Reintentar')}`;
   ge.enfocar = pintarConFoco($('ge-cuerpo'), falla + (ge.v ? geGuiaHtml() : geListaHtml()), ge.enfocar);
+}
+
+/* ---------- Papeles (solo administrador): cuándo vencen los del chofer y los de su carro ---------- */
+const PV_CHOFER = ['Licencia', 'Certificado médico'], PV_CARRO = ['Seguro', 'Trimestres', 'Revisión'];
+const PV_NADA = () => ({ datos: null, falla: '', escrito: {}, avisos: {}, enfocar: '' });
+const pv = { turno: 0, sesion: 0, ...PV_NADA() };
+function pvLimpiar() { pv.turno++; pv.sesion++; Object.assign(pv, PV_NADA()); $('pv-cuerpo').innerHTML = ''; }
+const pvAMedias = () => Object.keys(pv.escrito).length > 0;
+function pvEntrar() {
+  Object.values(pv.avisos).forEach(a => { a.msg = ''; });
+  return pvCargar();
+}
+const pvClave = (x) => `${x.conductor_id || ''}|${x.vehiculo_id || ''}|${x.nombre}`;
+const pvGuardado = (k) => pv.datos?.guardado[k] || '';
+const pvValor = (k) => k in pv.escrito ? pv.escrito[k] : pvGuardado(k);
+const pvCambiado = (k) => k in pv.escrito && pv.escrito[k] !== pvGuardado(k);
+const pvValida = (f) => !f || (/^\d{4}-\d\d-\d\d$/.test(f) && f >= '2020-01-01' && f <= '2060-12-31');
+// Días de calendario desde hoy en Caracas; negativo = ya pasó
+const pvDias = (f) => Math.round((Date.parse(f + 'T00:00:00Z') - Date.parse(hoy() + 'T00:00:00Z')) / 86400000);
+const pvCuantos = (n) => n === 1 ? '1 día' : n + ' días';
+function pvEstado(f) {
+  if (!f) return ['Sin fecha', 'text-slate-400'];
+  if (!pvValida(f)) return ['Revisa la fecha', 'text-amber-300'];
+  const n = pvDias(f);
+  if (n < 0) return ['Vencido hace ' + pvCuantos(-n), 'text-rose-400'];
+  if (!n) return ['Vence hoy', 'text-rose-400'];
+  return n <= 30 ? ['Vence en ' + pvCuantos(n), 'text-amber-300'] : ['Vigente', 'text-emerald-300'];
+}
+// Para Inicio y WhatsApp: concuerda con «Licencia», «Seguro» y «Trimestres»
+function pvCuando(nombre, f) {
+  const n = pvDias(f);
+  return n < 0 ? 'fecha vencida el ' + diaCorto(f) : (nombre === 'Trimestres' ? 'vencen ' : 'vence ') + (n ? 'en ' + pvCuantos(n) : 'hoy');
+}
+const pvCarro = (v) => [v.placa, v.marca_modelo].filter(Boolean).join(' · ');
+// Un bloque por chofer activo (con su carro) y, al final, uno por cada carro sin chofer
+function pvBloques() {
+  const d = pv.datos;
+  if (!d) return [];
+  const delCarro = (v) => v ? PV_CARRO.map(nombre => ({ conductor_id: null, vehiculo_id: v.id, nombre })) : [];
+  const usados = new Set();
+  const choferes = d.choferes.map(c => {
+    const carro = d.carros.find(v => v.id === c.vehiculo_asignado_id);
+    if (carro) usados.add(carro.id);
+    return { id: 'c' + c.id, chofer: c, carro, filas: [...PV_CHOFER.map(nombre => ({ conductor_id: c.id, vehiculo_id: null, nombre })), ...delCarro(carro)] };
+  });
+  return [...choferes, ...d.carros.filter(v => !usados.has(v.id)).map(v => ({ id: 'v' + v.id, carro: v, filas: delCarro(v) }))];
+}
+const pvBloque = (id) => pvBloques().find(b => b.id === id);
+async function pvCargar() {
+  const turno = ++pv.turno;
+  pv.falla = ''; pvPintar();
+  let r;
+  try {
+    r = await Promise.all([
+      db.from('conductores').select('id, nombre, telefono, vehiculo_asignado_id').eq('activo', true).order('nombre'),
+      db.from('vehiculos').select('id, placa, marca_modelo').eq('activo', true).order('placa'),
+      db.from('papeles').select('conductor_id, vehiculo_id, nombre, vence'),
+    ]);
+  } catch (e) { r = [{ error: e }]; }
+  if (turno !== pv.turno || actual !== 'papeles') return;   // llegó tarde: se descarta
+  const mal = r.find(x => x.error);
+  if (mal) pv.falla = textoFallo(mal.error) || 'Revisa tu conexión.';
+  else {
+    pv.datos = { choferes: r[0].data || [], carros: r[1].data || [], guardado: Object.fromEntries((r[2].data || []).map(x => [pvClave(x), x.vence || ''])) };
+    Object.keys(pv.escrito).forEach(k => { if (!pvCambiado(k)) delete pv.escrito[k]; });
+  }
+  pvPintar();
+}
+// Al escribir no se repinta (se perdería lo tecleado): solo cambian el estado y el botón
+function pvCambia(id, i) {
+  const b = pvBloque(id), el = $(`pv-${id}-${i}`);
+  if (!b || !el) return;
+  const k = pvClave(b.filas[i]), valor = el.value;
+  if (!el.validity?.badInput && valor !== pvValor(k)) {   // a medias no se anota: al repintar no borra la fecha guardada
+    if (pv.avisos[id]) { pv.avisos[id].msg = ''; $('pv-m-' + id).textContent = ''; }
+    if (valor === pvGuardado(k)) delete pv.escrito[k]; else pv.escrito[k] = valor;
+  }
+  // un carro compartido sale en dos bloques: se ponen al día los dos
+  pvBloques().forEach(o => {
+    const j = o.filas.findIndex(f => pvClave(f) === k);
+    if (j < 0) return;
+    const otro = $(`pv-${o.id}-${j}`), estado = $(`pv-${o.id}-${j}-e`);
+    if (!otro) return;
+    if (otro !== el) otro.value = valor;
+    const [texto, color] = otro.validity?.badInput ? ['Fecha incompleta', 'text-amber-300'] : pvEstado(valor);
+    estado.textContent = texto; estado.className = `text-base sm:text-sm sm:pb-3 ${color}`;
+    $('pv-g-' + o.id).disabled = !!pv.avisos[o.id]?.guardando || !pvHayCambios(o);
+  });
+}
+const pvHayCambios = (b) => b.filas.some((f, i) => pvCambiado(pvClave(f)) || $(`pv-${b.id}-${i}`)?.validity?.badInput);
+async function pvGuardar(id) {
+  const b = pvBloque(id);
+  if (!b || pv.avisos[id]?.guardando) return;
+  const aviso = pv.avisos[id] = { guardando: false, msg: '', bien: false };
+  const incompleta = (i) => !!$(`pv-${id}-${i}`)?.validity?.badInput;
+  const mala = b.filas.findIndex((f, i) => incompleta(i) || (pvCambiado(pvClave(f)) && !pvValida(pvValor(pvClave(f)))));
+  if (mala >= 0) {
+    aviso.msg = `${b.filas[mala].nombre}: ${incompleta(mala) ? 'la fecha está incompleta.' : 'escribe una fecha entre 2020 y 2060.'} No se guardó nada.`;
+    const m = $('pv-m-' + id);
+    m.textContent = aviso.msg; m.className = 'text-base sm:text-sm break-words empty:hidden text-rose-400';
+    $(`pv-${id}-${mala}`).focus();
+    return;
+  }
+  const filas = b.filas.filter(f => pvCambiado(pvClave(f))).map(f => ({ ...f, vence: pvValor(pvClave(f)) || null }));
+  if (!filas.length) return;
+  const sesion = pv.sesion, conFoco = !!$('pv-b-' + id)?.contains(document.activeElement);
+  aviso.guardando = true; pvPintarBloque(id);
+  let falla = '';
+  try { const r = await db.from('papeles').upsert(filas, { onConflict: 'conductor_id,vehiculo_id,nombre' }); if (r.error) throw r.error; }
+  catch (e) { falla = textoFallo(e) || 'Revisa tu conexión.'; }
+  if (sesion !== pv.sesion) return;
+  aviso.guardando = false; aviso.bien = !falla;
+  aviso.msg = falla ? 'No se pudo guardar: ' + falla : 'Listo. Fechas guardadas.';
+  if (!falla) filas.forEach(f => { pv.datos.guardado[pvClave(f)] = f.vence || ''; delete pv.escrito[pvClave(f)]; });
+  const claves = new Set(filas.map(pvClave));
+  pvBloques().filter(o => o.id !== id && o.filas.some(f => claves.has(pvClave(f)))).forEach(o => pvPintarBloque(o.id));
+  pvPintarBloque(id, conFoco ? 'pv-m-' + id : '');
+  if (!falla) cargarPorResolver();
+}
+// Lo vencido o por vencer en 30 días, según lo guardado
+const pvPorRenovar = (b) => b.filas.filter(f => { const v = pvGuardado(pvClave(f)); return v && pvDias(v) <= 30; });
+// El administrador envía el mensaje; el panel solo lo deja escrito
+function pvAvisar(id) {
+  const b = pvBloque(id), toca = b?.chofer ? pvPorRenovar(b) : [];
+  if (!toca.length) return;
+  const lineas = toca.map(f => {
+    const v = pvGuardado(pvClave(f));
+    return `• ${f.nombre}${f.vehiculo_id ? ' del carro ' + limpioWA(b.carro.placa) : ''}: ${pvCuando(f.nombre, v)}${pvDias(v) > 0 ? ' (' + diaCorto(v) + ')' : ''}`;
+  });
+  enviarRutaWA(`Hola, ${limpioWA(b.chofer.nombre)}. Te escribimos de Fino Transportes. Toca renovar:\n\n${lineas.join('\n')}\n\nAvísanos cuando lo tengas. Gracias.`, b.chofer.telefono);
+}
+function pvFilaHtml(b, f, i) {
+  const k = pvClave(f), id = esc(b.id), campo = `pv-${id}-${i}`, [texto, color] = pvEstado(pvValor(k));
+  return `<div class="flex flex-col sm:flex-row sm:items-end gap-1 sm:gap-3">
+    <label class="block w-full sm:w-56 min-w-0 text-base sm:text-sm text-slate-300">${esc(f.nombre)}<input id="${campo}" type="date" min="2020-01-01" max="2060-12-31" value="${esc(pvValor(k))}" aria-describedby="${campo}-e" oninput="pvCambia('${id}', ${i})" onchange="pvCambia('${id}', ${i})" onkeyup="pvCambia('${id}', ${i})" class="${FZ_CAMPO}" ${pv.avisos[b.id]?.guardando ? 'disabled' : ''}></label>
+    <p id="${campo}-e" aria-live="polite" class="text-base sm:text-sm sm:pb-3 ${color}">${texto}</p></div>`;
+}
+function pvBloqueHtml(b) {
+  const id = esc(b.id), a = pv.avisos[b.id], c = b.chofer;
+  const filas = (desde, hasta) => b.filas.slice(desde, hasta).map((f, i) => pvFilaHtml(b, f, desde + i)).join('');
+  const sub = (t) => `<p class="text-base sm:text-sm text-slate-400 break-words">${t}</p>`;
+  const cambios = b.filas.some(f => pvCambiado(pvClave(f)));
+  return `<h3 class="font-semibold text-white break-words">${esc(c ? c.nombre : 'Carro ' + pvCarro(b.carro))}</h3>
+    ${c ? filas(0, PV_CHOFER.length) + sub(b.carro ? 'Carro: ' + esc(pvCarro(b.carro)) : 'Sin carro asignado.') + filas(PV_CHOFER.length) : sub('Sin chofer asignado.') + filas(0)}
+    <div class="flex flex-wrap gap-2"><button type="button" id="pv-g-${id}" class="${FZ_AZUL}" onclick="pvGuardar('${id}')" aria-label="${a?.guardando ? 'Guardando' : 'Guardar'} papeles de ${esc(c ? c.nombre : b.carro.placa)}" ${a?.guardando || !cambios ? 'disabled' : ''}>${a?.guardando ? 'Guardando…' : 'Guardar'}</button>
+    ${c?.telefono && telWhatsApp(c.telefono) && pvPorRenovar(b).length ? `<button type="button" id="pv-wa-${id}" class="${FZ_GRIS}" onclick="pvAvisar('${id}')">Avisarle por WhatsApp</button>` : ''}</div>
+    <p id="pv-m-${id}" role="status" tabindex="-1" class="text-base sm:text-sm break-words empty:hidden ${a?.bien ? 'text-emerald-300' : 'text-rose-400'}">${esc(a?.msg || '')}</p>`;
+}
+function pvPintarBloque(id, enfocar = '') {
+  const caja = $('pv-b-' + id), b = pvBloque(id);
+  if (caja && b) pintarConFoco(caja, pvBloqueHtml(b), enfocar);
+}
+function pvPintar() {
+  const nota = (t) => `<p class="text-base sm:text-sm text-slate-400">${t}</p>`;
+  const falla = !pv.falla ? '' : `<p role="alert" class="text-base sm:text-sm text-rose-400 break-words">No se pudieron cargar los papeles. ${esc(pv.falla)}</p><button type="button" id="pv-reintentar" class="${FZ_AZUL}" onclick="pvCargar()">Reintentar</button>`;
+  pv.enfocar = pintarConFoco($('pv-cuerpo'), falla + (!pv.datos ? (pv.falla ? '' : nota('Cargando…'))
+    : `${pv.datos.choferes.length ? '' : nota('Todavía no hay choferes activos. Agrégalos en «Choferes».')}
+    <ul class="divide-y divide-slate-800">${pvBloques().map(b => `<li id="pv-b-${esc(b.id)}" class="py-4 space-y-3">${pvBloqueHtml(b)}</li>`).join('')}</ul>`), pv.enfocar);
 }
 
 /* ---------- Posibles clientes (solo administrador): a quién escribirle y cuándo. El panel no envía nada ---------- */
