@@ -372,6 +372,7 @@
       #status-badge { font-size: .65rem !important; padding: .15rem .5rem !important; max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       #status-badge .suf-con { display: none; }
     }
+    #p-crud.ge-abierta > :not(#ge-bloque) { display: none !important; }   /* guía de empresa abierta */
     @media (max-width: 640px) {
       main { padding-left: .75rem !important; padding-right: .75rem !important; }
       /* Tarjetas de resumen más compactas para ver todo de un vistazo */
@@ -957,6 +958,11 @@
           <ul id="sx-lista" class="divide-y divide-slate-800 text-sm"></ul>
         </div>
         <div id="p-crud" class="hidden space-y-4">
+          <div id="ge-bloque" class="hidden" style="scroll-margin-top:6rem">
+            <section class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4" aria-label="Empresa nueva paso a paso">
+              <div id="ge-cuerpo" class="space-y-4"></div>
+            </section>
+          </div>
           <div id="como-pagos" data-como="a-pagos" class="hidden"></div>
           <section id="ext-bloque" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3" style="scroll-margin-top:6rem" aria-labelledby="ext-titulo">
             <h3 id="ext-titulo" tabindex="-1" class="font-semibold text-white">Personas de la página de la empresa</h3>
@@ -1611,7 +1617,7 @@ setInterval(() => { if (!document.hidden) revisarVersion(); }, 600000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - versionVista > 60000) revisarVersion(); });
 // Recargar borraría lo escrito: ante la duda, no se recarga
 function hayAlgoAMedias() {
-  if (rt.cambios || rtBorrador || gr.cambios || diasSelC.length || puntos.length || editPuntos || editExtraC || planCambios() || fzAMedias() || pgAMedias() || tlAMedias() || rzAMedias() || ctAMedias()) return true;
+  if (rt.cambios || rtBorrador || gr.cambios || diasSelC.length || puntos.length || editPuntos || editExtraC || planCambios() || fzAMedias() || pgAMedias() || tlAMedias() || rzAMedias() || ctAMedias() || geAMedias()) return true;
   if (['factura-doc', 'factura-doc-e'].some(id => !$(id).classList.contains('hidden'))) return true;
   if (!$('p-crud').classList.contains('hidden') && !$('form-crud').classList.contains('hidden')) return true;
   return [...document.querySelectorAll('[data-tocado]')].some(el => el.offsetParent !== null
@@ -1620,7 +1626,7 @@ function hayAlgoAMedias() {
 function anotarTocado(e) {
   const el = e.target;
   // los buscadores y filtros no son un formulario a medias
-  if (el?.dataset && el.type !== 'search' && !/^(hist|crud|pu|qv|tl|rz|ct)-/.test(el.id || '')) el.dataset.tocado = '1';   // tl-, rz- y ct- se cuentan con tlAMedias(), rzAMedias() y ctAMedias()
+  if (el?.dataset && el.type !== 'search' && !/^(hist|crud|pu|qv|tl|rz|ct|ge)-/.test(el.id || '')) el.dataset.tocado = '1';   // tl-, rz-, ct- y ge- se cuentan con tlAMedias(), rzAMedias(), ctAMedias() y geAMedias()
 }
 function volvioLaRed() {
   pintarRed(false);
@@ -2020,6 +2026,7 @@ function adminOlvidar() {
   cerrarEnlaceEmpresa();
   mpLimpiar();
   pcLimpiar();
+  geLimpiar();
   sfLimpiar();
   qvLimpiar();
   tlLimpiar();
@@ -2157,6 +2164,8 @@ async function mostrar(tab) {
   $('p-posibles').classList.toggle('hidden', tab !== 'posibles');
   $('ext-bloque').classList.add('hidden');   // solo en Pasajeros, y cuando hay filas
   $('tl-bloque').classList.toggle('hidden', tab !== 'pasajeros');
+  $('ge-bloque').classList.toggle('hidden', tab !== 'empresas');
+  $('p-crud').classList.toggle('ge-abierta', tab === 'empresas' && !!ge.v);
   $('p-extras-empresas').classList.toggle('hidden', tab !== 'gastos');
   $('p-extras-precio').classList.toggle('hidden', tab !== 'gastos');
   $('p-extras-historial').classList.toggle('hidden', tab !== 'gastos');
@@ -3660,6 +3669,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || $('vista-admin').classList.contains('hidden')) return;
   if (actual === 'tarde') rtRefrescar();
   if (actual === 'pasajeros') cargarExternosAdmin();
+  if (actual === 'empresas' && ge.v && !ge.ocupado && !geAMedias()) geCargar();   // al volver del mapa
 });
 
 // Listas y ausencias de hoy
@@ -4744,6 +4754,7 @@ const valorCol = (col, r) => (col[2] || col[1])(r, ctxTabla);
 function prepararBarraCrud(s) {
   $('crud-buscar').value = '';
   $('btn-nuevo').textContent = '+ Agregar ' + s.nuevo;
+  $('btn-nuevo').classList.toggle('hidden', actual === 'empresas');   // ahí lo reemplaza «Empresa nueva»
   filtroEstado = 'todos'; ordenDir = 1; $('crud-dir').textContent = '↑';
   $('crud-orden').innerHTML = '<option value="-1">Orden original</option>' +
     s.columnas.map(([t], i) => t === s.grupo?.col ? '' : `<option value="${i}">${esc(t)}</option>`).join('');
@@ -4822,6 +4833,7 @@ async function cargarTabla() {
   const s = SECCIONES[actual], seccion = actual;
   if (!s) return;                                 // la pestaña actual no tiene tabla
   prepararBarraCrud(s);
+  if (seccion === 'empresas') { if (!ge.ocupado) ge.msg = ''; geCargar(); }   // sin await: la guía carga aparte
   $('tabla-cabeza').innerHTML = '<tr>' + colsVisibles(s).map(([t]) => `<th class="px-3 py-2 font-medium">${esc(t)}</th>`).join('') + '<th class="px-3 py-2"></th></tr>';
   $('tabla-cuerpo').innerHTML = `<tr><td class="px-3 py-4 text-slate-400" colspan="${s.columnas.length + 1}">Cargando…</td></tr>`;
   const [{ data, error }, extra] = await Promise.all([
@@ -9127,6 +9139,346 @@ function mpPintar() {
     ${mp.lista.length ? `<ul class="divide-y divide-slate-800">${mp.lista.map(mpFilaHtml).join('')}</ul>` : '<p class="text-base sm:text-sm text-slate-400">Todavía no hay métodos de pago. Agrega el primero.</p>'}`), mp.enfocar);
 }
 
+/* ---------- Empresa nueva paso a paso (solo administrador). Cada paso se deduce de los datos reales: no guarda avance ---------- */
+const GE_NADA = () => ({ datos: null, falla: '', v: null, abierto: 0, form: null, base: '', msg: '', err: '', dup: '', ocupado: false, enfocar: '', pedido: null });
+const ge = { turno: 0, sesion: 0, ...GE_NADA() };
+const GE_DIAS = ['Lunes a viernes', 'Lunes a sábado', 'Lunes a domingo'];
+const GE_TITULOS = ['Datos de la empresa', 'Pasajeros', 'Dónde los recogen', 'Ruta de la mañana', 'Acceso de la empresa'];
+function geLimpiar() { ge.turno++; ge.sesion++; Object.assign(ge, GE_NADA()); $('ge-cuerpo').innerHTML = ''; $('p-crud').classList.remove('ge-abierta'); }
+const geAMedias = () => !!(ge.v && ge.form && JSON.stringify(ge.form) !== ge.base);
+const geSalir = () => !geAMedias() || confirm('Tienes cambios sin guardar. ¿Salir sin guardarlos?');
+const geIgual = (s) => normTxt(s).replace(/\s+/g, ' ').trim();
+const geN = (n, uno, varios) => n + ' ' + (n === 1 ? uno : varios);
+const geEmp = () => ge.datos?.empresas.find(e => e.id === ge.v?.id);
+const geNombre = (nombre) => ge.datos?.empresas.find(e => e.id !== ge.v?.id && geIgual(e.nombre) === geIgual(nombre));
+
+async function geCargar() {
+  const turno = ++ge.turno;
+  ge.falla = ''; gePintar();
+  let r;
+  try {
+    r = await Promise.all([
+      db.from('empresas').select('id, nombre, persona_contacto, telefono, forma_pago, tarifa_base_mensual_usd, origen_predeterminado, activa').order('nombre'),
+      db.from('pasajeros').select('id, nombre, empresa_id, lat, lng').eq('activo', true).order('nombre'),
+      db.from('rutas').select('id, nombre, empresa_id, turno, hora_inicio, conductor_id, ruta_paradas(pasajero_id)').eq('activa', true).order('nombre'),
+      db.from('perfiles').select('id, empresa_id').eq('rol', 'cliente'),
+      db.from('conductores').select('id, nombre').eq('activo', true).order('nombre'),
+    ]);
+  } catch (e) { r = [{ error: e }]; }
+  if (turno !== ge.turno) return;
+  const mal = r.find(x => x.error);
+  if (mal) { ge.falla = textoFallo(mal.error) || 'Revisa tu conexión.'; return gePintar(); }
+  const [empresas, pasajeros, rutas, perfiles, conductores] = r.map(x => x.data || []);
+  ge.datos = { empresas, pasajeros, rutas, perfiles, conductores };
+  if (ge.pedido) {   // viene de Posibles clientes: abre la que ya existe o una nueva con sus datos
+    const p = ge.pedido, ya = geNombre(p.nombre);
+    ge.pedido = null;
+    if (ya && !ya.activa) ge.msg = 'Esa empresa ya existe, pero está inactiva. Actívala abajo, en Editar.';
+    else geVista(ya?.id || null);
+    if (!ya) { geMontar(1); Object.assign(ge.form, { nombre: p.nombre || '', contacto: p.contacto || '', telefono: p.telefono || '' }); }
+  }
+  if (ge.v?.id && !geEmp()) Object.assign(ge, { v: null, form: null });   // ya no está
+  if (ge.v && ge.abierto === null) geMontar(ge.v.id ? geEstado(ge.v.id).pendientes[0] || 0 : 1);
+  else if (ge.v && ge.form && !geAMedias() && !ge.ocupado) geMontar(ge.abierto);
+  gePintar();
+}
+
+// Lo que ya está hecho y lo que falta de una empresa
+function geEstado(id) {
+  const d = ge.datos, de = (l) => l.filter(x => x.empresa_id === id);
+  const pas = de(d.pasajeros), rutas = de(d.rutas);
+  const manana = rutas.filter(r => r.turno === 'Mañana').sort((a, b) => String(a.hora_inicio).localeCompare(String(b.hora_inicio)));
+  const sinChofer = rutas.filter(r => !r.conductor_id), sinPas = manana.filter(r => !r.ruta_paradas?.length);
+  const sinUbicar = pas.filter(p => p.lat == null || p.lng == null).length;
+  const acceso = d.perfiles.some(p => p.empresa_id === id);
+  const listo = [true, pas.length > 0, pas.length > 0 && !sinUbicar, rutas.length > 0 && !sinChofer.length && !sinPas.length, acceso];
+  const pasos = rutas.length ? [1, 2, 3, 4, 5] : [1, 2, 3, 5];   // la ruta fija es opcional
+  const problemas = [sinChofer.length && geN(sinChofer.length, 'ruta sin chofer', 'rutas sin chofer'), sinPas.length && geN(sinPas.length, 'ruta sin pasajeros', 'rutas sin pasajeros')].filter(Boolean);
+  const ubicar = sinUbicar ? geN(sinUbicar, 'pasajero sin ubicar', 'pasajeros sin ubicar') : '';
+  return { pas, rutas, manana, sinUbicar, listo, pasos, pendientes: pasos.filter(n => !listo[n - 1]), problemas,
+    mala: manana.find(r => !r.conductor_id || !r.ruta_paradas?.length),
+    faltas: [!pas.length && 'Sin pasajeros', ubicar, ...problemas, !acceso && 'Falta el acceso de la empresa'].filter(Boolean) };
+}
+
+// Formulario que se despliega en cada paso (null: ese paso no tiene)
+function geFormDe(n) {
+  const e = geEmp(), id = ge.v?.id;
+  if (n === 1) return { nombre: e?.nombre || '', contacto: e?.persona_contacto || '', telefono: e?.telefono || '', origen: e?.origen_predeterminado || '',
+    forma: e?.forma_pago || 'dolares', precio: e?.tarifa_base_mensual_usd != null ? String(Number(e.tarifa_base_mensual_usd)) : '' };
+  if (!id || !ge.datos) return null;
+  if (n === 2) return { lista: '' };
+  if (n === 5) return { correo: '', nombre: '' };
+  if (n !== 4) return null;
+  const x = geEstado(id);
+  if (x.rutas.length && !x.listo[3]) return null;   // primero hay que arreglar las que hay
+  const ocupados = new Set(x.manana.flatMap(r => (r.ruta_paradas || []).map(p => p.pasajero_id)));
+  return { nombre: 'Ruta ' + (x.manana.length + 1), hora: '', destino: e?.origen_predeterminado || '', dias: GE_DIAS[0], chofer: '', ids: x.pas.filter(p => !ocupados.has(p.id)).map(p => p.id) };
+}
+function geMontar(n) {
+  ge.abierto = n;
+  ge.form = n ? geFormDe(n) : null;
+  ge.base = JSON.stringify(ge.form);
+  Object.assign(ge, { err: '', dup: '' });
+}
+function geVista(id) { Object.assign(ge, { v: { id }, abierto: null, form: null, base: '', msg: '', err: '', dup: '', enfocar: 'ge-titulo' }); }
+function geAbrir(id) {
+  if (ge.ocupado) return;
+  if (id && ge.datos?.empresas.find(e => e.id === id)?.activa === false) return geDecir('Esa empresa está inactiva. Actívala abajo, en Editar.');
+  if (!geSalir()) return;
+  limpiarForm();   // el formulario de la lista queda cerrado
+  geVista(id);
+  if (!id) geMontar(1); else if (ge.datos) geMontar(geEstado(id).pendientes[0] || 0);
+  $('ge-bloque').scrollIntoView?.({ block: 'start' });
+  gePintar();
+}
+function geVolver() {
+  if (ge.ocupado || !geSalir()) return;
+  Object.assign(ge, { v: null, form: null, msg: '', err: '', enfocar: 'ge-nueva' });
+  gePintar();
+  return cargarTabla();   // la lista de abajo al día
+}
+function gePaso(n) {
+  if (ge.ocupado || !geSalir()) return;
+  const cerrar = ge.abierto === n && !!ge.form;
+  geMontar(cerrar ? 0 : n);
+  Object.assign(ge, { msg: '', enfocar: 'ge-boton-' + n });
+  gePintar();
+}
+function geDesdePosible() {
+  const x = pc.irEmpresas;
+  if (!x || ge.ocupado || !geSalir()) return;
+  Object.assign(ge, { v: null, form: null, pedido: x });
+  return mostrar('empresas');
+}
+
+// Una sola operación a la vez. La tarea devuelve { error } o nada; si sale bien, pasa al paso que falte
+async function geHacer(tarea) {
+  if (ge.ocupado) return;
+  const sesion = ge.sesion;
+  Object.assign(ge, { ocupado: true, msg: '', err: '', dup: '' }); gePintar();
+  let r;
+  try { r = await tarea(); } catch (e) { r = { error: e }; }
+  if (sesion !== ge.sesion) return;
+  const antes = ge.abierto;
+  if (r?.error) ge.err = 'No se pudo: ' + (textoFallo(r.error) || 'revisa tu conexión.');
+  else ge.form = null;
+  await geCargar();
+  if (sesion !== ge.sesion) return;
+  ge.ocupado = false;
+  if (r?.error?.code === '23505' && antes === 1) { ge.err = 'Ya tienes una empresa con ese nombre.'; ge.dup = geNombre(ge.form?.nombre)?.id || ''; }
+  else if (!r?.error && ge.v?.id && ge.datos) {
+    const faltan = geEstado(ge.v.id).pendientes, sigue = r?.quedar || faltan.find(n => n > antes) || faltan[0] || 0;
+    geMontar(sigue);
+    Object.assign(ge, { msg: r?.aviso || 'Guardado.', enfocar: sigue ? 'ge-paso-' + sigue : 'ge-titulo' });
+  }
+  gePintar();
+}
+const geDecir = (t) => { ge.err = t; gePintar(); };
+// Los catálogos de las otras secciones; si fallan, lo guardado ya quedó
+const geCatalogos = async () => { try { await cargarCatalogos(); } catch (e) { console.warn('Catálogos:', e); } };
+
+function geGuardar(ev) {
+  ev?.preventDefault();
+  if (ge.ocupado || !ge.form) return;
+  return [geGuardarEmpresa, geGuardarPasajeros, null, geGuardarRuta, geDarAcceso][ge.abierto - 1]?.();
+}
+function geGuardarEmpresa() {
+  const f = ge.form, id = ge.v.id, antes = JSON.parse(ge.base), t = (k) => String(f[k] || '').trim();
+  const cambio = (k) => !id || t(k) !== String(antes[k] || '').trim();
+  ge.dup = '';
+  if (!t('nombre')) return geDecir('Escribe el nombre de la empresa.');
+  const ya = cambio('nombre') && geNombre(f.nombre);
+  if (ya) { ge.dup = ya.id; return geDecir('Ya tienes una empresa con ese nombre.'); }
+  if (cambio('telefono') && t('telefono') && !telWhatsApp(f.telefono)) return geDecir('Revisa el número. Por ejemplo: 0412 1234567.');
+  const precio = t('precio') ? fzMonto(f.precio) : null;
+  if (cambio('precio') && Number.isNaN(precio)) return geDecir('Revisa el precio. Por ejemplo: 250 o 250,50.');
+  const columnas = { nombre: 'nombre', contacto: 'persona_contacto', telefono: 'telefono', origen: 'origen_predeterminado', forma: 'forma_pago', precio: 'tarifa_base_mensual_usd' };
+  // al editar solo viaja lo que cambió (cambiar el destino borra su punto en la base)
+  const datos = Object.fromEntries(Object.keys(columnas).filter(cambio).map(k => [columnas[k], k === 'precio' ? precio : t(k) || null]));
+  if (!Object.keys(datos).length) { geMontar(0); Object.assign(ge, { msg: 'No cambiaste nada.', enfocar: 'ge-titulo' }); return gePintar(); }
+  return geHacer(async () => {
+    if (id) {
+      const r = await db.from('empresas').update(datos).eq('id', id);
+      if (!r.error) await geCatalogos();
+      return r;
+    }
+    const r = await db.from('empresas').insert({ ...datos, activa: true, ...(precio != null ? { periodo_facturacion: 'Quincenal' } : {}) }).select('id').single();
+    if (r.error) return r;
+    ge.v.id = r.data.id;
+    await geCatalogos();
+  });
+}
+
+// Lista pegada: una persona por línea. Devuelve las nuevas, cuántas ya estaban y el primer error
+function geLista(texto) {
+  const vistos = new Set(geEstado(ge.v.id).pas.map(p => geIgual(p.nombre))), nuevas = [];
+  let repetidas = 0, error = '';
+  String(texto).split(/\r?\n/).forEach((linea, i) => {
+    const limpia = linea.replace(/^\s*(?:\d{1,3}\s*[.)\-]+(?!\d)|[-•*·])\s*/, '');
+    if (!limpia.trim() || error) return;
+    const [nombre, ...resto] = limpia.split(/[,;\t]/).map(x => x.trim());
+    if (!/\p{L}/u.test(nombre)) { error = `Revisa la línea ${i + 1}: falta el nombre.`; return; }
+    // teléfono: el primer trozo que sea un número (con o sin «Tel:»)
+    const k = resto.findIndex(x => /^\D{0,12}[\d\s()+.\-]+$/.test(x) && telWhatsApp(x));
+    const telefono = k < 0 ? null : resto.splice(k, 1)[0].replace(/^[^\d+(]+/, '');
+    if (vistos.has(geIgual(nombre))) { repetidas++; return; }
+    vistos.add(geIgual(nombre));
+    nuevas.push({ nombre, telefono, direccion: resto.filter(Boolean).join(', ') || null });
+  });
+  if (!error && nuevas.length > 200) error = 'Son demasiadas: agrega máximo 200 a la vez.';
+  return { nuevas, repetidas, error };
+}
+function geCuenta(texto) {
+  const { nuevas, repetidas, error } = geLista(texto);
+  if (error || !String(texto).trim()) return error;
+  return `Se ${nuevas.length === 1 ? 'va a agregar 1 persona' : 'van a agregar ' + nuevas.length + ' personas'}.` + (repetidas ? ` ${repetidas === 1 ? '1 ya estaba y no se repite' : repetidas + ' ya estaban y no se repiten'}.` : '');
+}
+function geEscribeLista(texto) { ge.form.lista = texto; $('ge-cuenta').textContent = geCuenta(texto); }   // sin repintar
+function geGuardarPasajeros() {
+  const { nuevas, repetidas, error } = geLista(ge.form.lista), id = ge.v.id;
+  if (error) return geDecir(error);
+  if (!nuevas.length) return geDecir(repetidas ? 'Esas personas ya estaban. No hay nada que agregar.' : 'Escribe al menos una persona.');
+  return geHacer(async () => {
+    const r = await db.from('pasajeros').insert(nuevas.map(p => ({ ...p, empresa_id: id, activo: true })));
+    if (!r.error) await geCatalogos();
+    return r;
+  });
+}
+
+function geMarcar(id, si) {
+  const marcados = new Set(ge.form.ids);
+  si ? marcados.add(id) : marcados.delete(id);
+  ge.form.ids = geEstado(ge.v.id).pas.filter(p => marcados.has(p.id)).map(p => p.id);
+}
+function geGuardarRuta() {
+  const f = ge.form, id = ge.v.id;
+  if (!f.nombre.trim()) return geDecir('Escribe el nombre de la ruta.');
+  if (!f.hora) return geDecir('Escribe la hora de salida.');
+  if (!f.destino.trim()) return geDecir('Escribe a dónde los llevas.');
+  return geHacer(async () => {
+    const r = await db.from('rutas').insert({ empresa_id: id, nombre: f.nombre.trim(), turno: 'Mañana', hora_inicio: f.hora, destino: f.destino.trim(), dias: f.dias, conductor_id: f.chofer || null, activa: true }).select('id').single();
+    if (r.error || !f.ids.length) return r.error ? r : undefined;
+    let p;
+    try { p = await db.rpc('admin_guardar_paradas_fijas', { p_ruta_id: r.data.id, p_ids: f.ids }); } catch (e) { p = { error: e }; }
+    // la ruta ya existe: se cierra el formulario para no crearla dos veces
+    if (p.error) return { quedar: 4, aviso: 'La ruta quedó creada, pero sin pasajeros. Tócala en Arreglar rutas.' };
+  });
+}
+
+// La contraseña la crea el dueño en Supabase: aquí solo se enlaza el correo, que no se anota en ningún registro
+function geDarAcceso() {
+  const correo = ge.form.correo.trim(), nombre = ge.form.nombre.trim(), e = geEmp();
+  if (!/^\S+@\S+\.\S+$/.test(correo)) return geDecir('Escribe el correo completo. Por ejemplo: nombre@empresa.com');
+  if (!confirm(`¿Darle a ${correo} acceso al panel de ${e.nombre}?`)) return;
+  return geHacer(() => db.rpc('vincular_cliente', { p_correo: correo, p_empresa: e.id, p_nombre: nombre || null }));
+}
+
+// Abre «Rutas por empresa» en esta empresa
+async function geIrRutas() {
+  const id = ge.v.id;
+  if (id !== empSel) rutaSelEmp = null;
+  cerrarEnlaceEmpresa();
+  empSel = id;
+  await mostrar('rutas');
+}
+function geArreglar() {
+  const mala = geEstado(ge.v.id).mala;
+  if (!mala) return mostrar('tarde');   // las que fallan son de tarde o noche
+  Object.assign(gr, { rutaId: mala.id, abierta: true, modo: 'fija' });   // se arregla la lista de todos los días
+  return geIrRutas();
+}
+async function geEnlace() {
+  const id = ge.v.id;
+  await geIrRutas();
+  if (actual === 'rutas' && empSel === id) verEnlaceEmpresa();
+}
+
+// Dirección partida a propósito: demo.html no carga si la página trae escrito el dominio de la base
+const GE_USUARIOS = () => `https://supabase${'.'}com/dashboard/project/${new URL(SUPABASE_URL).hostname.split('.')[0]}/auth/users`;
+const geLabel = 'block text-base sm:text-sm text-slate-300';
+const geTexto = (t, color = 'text-slate-400') => `<p class="text-base sm:text-sm ${color} break-words">${t}</p>`;
+const geBoton = (clase, id, accion, texto) => `<button type="button" id="${id}" class="${clase}" onclick="${accion}" ${ge.ocupado ? 'disabled' : ''}>${texto}</button>`;
+const geCampo = (k, texto, mas = '') => `<label class="${geLabel}">${texto}<input id="ge-${k}" value="${esc(ge.form[k])}" oninput="ge.form.${k}=this.value" autocomplete="off" class="${FZ_CAMPO}" ${mas}></label>`;
+const geSelect = (k, texto, ops) => `<label class="${geLabel}">${texto}<select id="ge-${k}" onchange="ge.form.${k}=this.value" class="${FZ_CAMPO}">${ops.map(o => `<option value="${esc(o.v)}" ${o.v === ge.form[k] ? 'selected' : ''}>${esc(o.t)}</option>`).join('')}</select></label>`;
+function geFormHtml(n, x) {
+  const f = ge.form;
+  let campos, enviar = 'Guardar';
+  if (n === 1) campos = geCampo('nombre', 'Nombre', 'maxlength="80"') + geCampo('contacto', 'Persona de contacto', 'maxlength="80"')
+    + geCampo('telefono', 'Teléfono', 'type="tel" inputmode="tel" maxlength="30"')
+    + geCampo('origen', '¿A dónde llevas a sus trabajadores?', 'maxlength="80" placeholder="Por ejemplo: la sede en Zona Industrial"')
+    + geSelect('forma', 'Cómo te paga', SECCIONES.empresas.campos.find(c => c.k === 'forma_pago').ops())
+    + `<div>${geCampo('precio', 'Precio fijo al mes ($, opcional)', 'inputmode="decimal" maxlength="12"')}${geTexto('Se cobra la mitad en cada corte. Déjalo vacío si cobras por viaje. La empresa lo ve en su panel.')}</div>`;
+  if (n === 2) {
+    enviar = 'Agregar pasajeros';
+    campos = `<div><label class="${geLabel}">Escribe o pega la lista, una persona por línea<textarea id="ge-lista" rows="8" autocomplete="off" oninput="geEscribeLista(this.value)" class="${FZ_CAMPO}">${esc(f.lista)}</textarea></label>${geTexto('Nombre, teléfono, dirección. Solo el nombre es obligatorio.')}</div>
+      <p id="ge-cuenta" class="text-base sm:text-sm text-slate-100 break-words empty:hidden">${esc(geCuenta(f.lista))}</p>`;
+  }
+  if (n === 4) {
+    enviar = 'Guardar ruta';
+    campos = geCampo('nombre', 'Nombre de la ruta', 'maxlength="60"') + geCampo('hora', 'Hora de salida', 'type="time"') + geCampo('destino', 'Destino', 'maxlength="80"')
+      + geSelect('dias', 'Días', GE_DIAS.map(d => ({ v: d, t: d })))
+      + geSelect('chofer', 'Chofer', [{ v: '', t: 'Sin chofer por ahora' }, ...ge.datos.conductores.map(c => ({ v: c.id, t: c.nombre }))])
+      + `<fieldset><legend class="text-base sm:text-sm text-slate-300">Pasajeros de esta ruta</legend>${x.pas.length ? x.pas.map(p => `<label class="flex items-center gap-3 min-h-[44px] text-base sm:text-sm text-slate-100"><input type="checkbox" id="ge-p-${esc(p.id)}" class="w-5 h-5 shrink-0 accent-blue-500" ${f.ids.includes(p.id) ? 'checked' : ''} onchange="geMarcar('${esc(p.id)}', this.checked)"><span class="break-words min-w-0">${esc(p.nombre)}</span></label>`).join('') : geTexto('Todavía no hay pasajeros.')}</fieldset>
+      ${geTexto('El orden de recogida lo cambias en Rutas por empresa.')}`;
+  }
+  if (n === 5) {
+    enviar = 'Darle acceso';
+    campos = `${geTexto('1. Crea su usuario en Supabase, con su correo y la contraseña que tú elijas.', 'text-slate-100')}
+      <a id="ge-supabase" href="${GE_USUARIOS()}" target="_blank" rel="noopener" class="${FZ_GRIS} inline-flex items-center">Abrir Supabase</a>
+      ${geTexto('2. Escribe aquí ese correo.', 'text-slate-100')}
+      ${geCampo('correo', 'Correo', 'type="email" inputmode="email" maxlength="120"')}${geCampo('nombre', 'Nombre a mostrar (opcional)', 'maxlength="80"')}`;
+  }
+  return `<form onsubmit="geGuardar(event)" novalidate class="space-y-3">${campos}
+    <p role="alert" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(ge.err)}</p>
+    <div class="flex flex-wrap gap-2"><button type="submit" id="ge-enviar" class="${FZ_AZUL}" ${ge.ocupado ? 'disabled' : ''}>${ge.ocupado ? 'Guardando…' : enviar}</button>${ge.dup ? geBoton(FZ_GRIS, 'ge-abrir-dup', `geAbrir('${esc(ge.dup)}')`, 'Abrir esa empresa') : ''}</div>
+  </form>`;
+}
+function gePasoHtml(n, x) {
+  const abierto = ge.abierto === n && !!ge.form;
+  let estado = 'Primero guarda los datos', color = 'text-slate-400', boton = '';
+  const poner = (listo, texto) => { estado = texto; color = listo ? 'text-emerald-300' : 'text-amber-300'; };
+  const abrir = (texto, azul) => { boton = geBoton(azul && !abierto ? FZ_AZUL : FZ_GRIS, 'ge-boton-' + n, `gePaso(${n})`, abierto ? 'Cerrar' : texto); };
+  if (!x) { if (n === 1) poner(false, 'Falta'); }
+  else if (n === 1) { poner(true, 'Listo'); abrir('Cambiar datos'); }
+  else if (n === 2) { poner(x.listo[1], x.pas.length ? geN(x.pas.length, 'pasajero', 'pasajeros') : 'Falta'); abrir(x.pas.length ? 'Agregar más' : 'Agregar pasajeros', !x.pas.length); }
+  else if (n === 3) {
+    if (!x.pas.length) estado = 'Primero agrega los pasajeros';
+    else {
+      poner(x.listo[2], x.sinUbicar ? x.sinUbicar + ' sin ubicar' : 'Listo');
+      boton = `<a id="ge-boton-3" href="mapa.html?empresa=${encodeURIComponent(ge.v.id)}" target="_blank" rel="noopener" class="${x.sinUbicar ? FZ_AZUL : FZ_GRIS} inline-flex items-center">Ubicar en el mapa</a>`;
+    }
+  } else if (n === 4) {
+    if (!x.rutas.length) { estado = 'Solo si tiene ruta fija'; abrir('Crear ruta'); }
+    else if (x.listo[3]) { poner(true, geN(x.rutas.length, 'ruta', 'rutas')); abrir('Agregar otra ruta'); }
+    else { poner(false, x.problemas.join(' · ')); boton = geBoton(FZ_AZUL, 'ge-boton-4', 'geArreglar()', 'Arreglar rutas'); }
+  } else { poner(x.listo[4], x.listo[4] ? 'Listo' : 'Falta'); abrir(x.listo[4] ? 'Dar otro acceso' : 'Dar acceso', !x.listo[4]); }
+  return `<li class="py-4 space-y-3"><div class="flex flex-wrap items-center justify-between gap-2"><div class="min-w-0"><h4 id="ge-paso-${n}" tabindex="-1" class="font-semibold ${x || n === 1 ? 'text-white' : 'text-slate-400'}">${n}. ${GE_TITULOS[n - 1]}</h4>${geTexto(esc(estado), color)}</div>${boton}</div>
+    ${abierto ? geFormHtml(n, x) : ''}</li>`;
+}
+function geGuiaHtml() {
+  const volver = geBoton(FZ_GRIS, 'ge-volver', 'geVolver()', '← Volver a empresas');
+  if (!ge.datos) return volver + (ge.falla ? '' : geTexto('Cargando…'));
+  const e = geEmp();
+  if (ge.v.id && !e) return volver + geTexto('Cargando…');
+  const x = e ? geEstado(e.id) : null;
+  const hechos = x ? x.pasos.length - x.pendientes.length : 0, total = x ? x.pasos.length : 4;
+  return `${volver}<div><h3 id="ge-titulo" tabindex="-1" class="font-semibold text-white text-lg break-words">${esc(e ? e.nombre : 'Empresa nueva')}</h3>${geTexto(hechos === total ? 'Todo listo.' : `Van ${hechos} de ${total} pasos.`, 'text-slate-300')}</div>
+    <p role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(ge.msg)}</p>
+    ${x && !x.pendientes.length && x.manana.length ? `<div class="space-y-2">${geTexto('Ya puedes enviarles el enlace a los pasajeros.', 'text-emerald-300')}${geBoton(FZ_AZUL, 'ge-enlace', 'geEnlace()', 'Ver el enlace')}</div>` : ''}
+    <ol class="divide-y divide-slate-800">${[1, 2, 3, 4, 5].map(n => gePasoHtml(n, x)).join('')}</ol>`;
+}
+function geListaHtml() {
+  const faltan = !ge.datos ? [] : ge.datos.empresas.filter(e => e.activa).map(e => ({ e, t: geEstado(e.id).faltas })).filter(y => y.t.length);
+  return `${geBoton(FZ_AZUL, 'ge-nueva', 'geAbrir(null)', 'Empresa nueva')}${ge.msg ? geTexto(esc(ge.msg), 'text-amber-300') : ''}
+    ${!ge.datos ? (ge.falla ? '' : geTexto('Cargando…')) : !faltan.length ? '' : `<div><h3 class="font-semibold text-white">Falta completar</h3>
+    <ul class="divide-y divide-slate-800">${faltan.map(({ e, t }) => `<li class="py-3 flex flex-wrap items-center justify-between gap-2"><div class="min-w-0"><p class="text-slate-100 font-semibold break-words">${esc(e.nombre)}</p>${geTexto(esc(t.join(' · ')), 'text-amber-300')}</div>${geBoton(FZ_GRIS, 'ge-seguir-' + esc(e.id), `geAbrir('${esc(e.id)}')`, 'Continuar')}</li>`).join('')}</ul></div>`}`;
+}
+function gePintar() {
+  $('p-crud').classList.toggle('ge-abierta', actual === 'empresas' && !!ge.v);
+  const falla = !ge.falla ? '' : `<p role="alert" class="text-base sm:text-sm text-rose-400 break-words">No se pudieron cargar los datos. ${esc(ge.falla)}</p>${geBoton(FZ_AZUL, 'ge-reintentar', 'geCargar()', 'Reintentar')}`;
+  ge.enfocar = pintarConFoco($('ge-cuerpo'), falla + (ge.v ? geGuiaHtml() : geListaHtml()), ge.enfocar);
+}
+
 /* ---------- Posibles clientes (solo administrador): a quién escribirle y cuándo. El panel no envía nada ---------- */
 const PC_COLUMNAS = 'id, nombre, contacto, telefono, nota, proximo, veces, ultimo, estado';
 const PC_NADA = () => ({ lista: null, cots: [], ct: null, falla: '', msg: '', irEmpresas: false, form: null, ocupado: false, enfocar: '', mas: '', preguntas: {}, verCerrados: false });
@@ -9245,15 +9597,16 @@ async function pcGuardar(ev) {
 }
 // Cliente, Descartado o de vuelta a la lista
 function pcEstado(id, estado) {
-  if (!pcBuscar(id)) return;
+  const x = pcBuscar(id);
+  if (!x) return;
   return pcHacer(async () => {
     const r = await db.from('posibles_clientes').update({ estado, proximo: estado === 'Abierto' ? hoy() : null }).eq('id', id);
     if (r.error) return r;
     delete pc.preguntas[id];
     if (pc.form?.id === id) pc.form = null;
     pc.mas = '';
-    pc.irEmpresas = estado === 'Cliente';
-    pc.msg = estado === 'Cliente' ? '¡Bien! Ahora créala en Empresas.' : estado === 'Descartado' ? 'Guardado. La encuentras al final de la lista.' : 'Volvió a la lista.';
+    pc.irEmpresas = estado === 'Cliente' && { nombre: x.nombre, contacto: x.contacto, telefono: x.telefono };   // datos para la guía
+    pc.msg = estado === 'Cliente' ? '¡Bien! Ahora cárgala en el panel.' : estado === 'Descartado' ? 'Guardado. La encuentras al final de la lista.' : 'Volvió a la lista.';
     pc.enfocar = estado === 'Cliente' ? 'pc-ir' : estado === 'Abierto' ? 'pc-wa-' + id : 'pc-nuevo';
     return r;
   });
@@ -9306,7 +9659,7 @@ function pcPintar() {
   if (pc.ct && pc.lista && !pcBuscar(pc.ct.id)) pc.ct = null;   // la empresa ya no está
   pc.enfocar = pintarConFoco($('pc-cuerpo'), (pc.falla ? reintentar : '') + (!pc.lista ? (pc.falla ? '' : '<p class="text-base sm:text-sm text-slate-400">Cargando…</p>')
     : pc.ct ? ctHtml() : `<p role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(pc.msg)}</p>
-    ${pc.irEmpresas ? `<button type="button" id="pc-ir" class="${FZ_AZUL}" onclick="mostrar('empresas')">Ir a Empresas</button>` : ''}
+    ${pc.irEmpresas ? `<button type="button" id="pc-ir" class="${FZ_AZUL}" onclick="geDesdePosible()">Empezar con sus datos</button>` : ''}
     ${pc.form ? pcFormHtml() : `<button type="button" id="pc-nuevo" class="${FZ_AZUL}" onclick="pcNuevo()" ${pc.ocupado ? 'disabled' : ''}>Agregar empresa</button>`}
     ${abiertos.length ? `<ul class="divide-y divide-slate-800">${abiertos.map(pcFilaHtml).join('')}</ul>` : cerrados.length ? '' : '<p class="text-base sm:text-sm text-slate-400">Todavía no hay empresas. Agrega la primera.</p>'}
     ${!cerrados.length ? '' : `<details ${pc.verCerrados ? 'open' : ''} ontoggle="pc.verCerrados=this.open"><summary class="cursor-pointer min-h-[44px] py-3 text-base sm:text-sm text-slate-300">Ya son clientes o no les interesó (${cerrados.length})</summary>
@@ -10781,7 +11134,7 @@ async function cargarVivoRI(token) {
       !e ? 'text-slate-300' : !e.finalizada_en ? 'text-emerald-300' : 'text-white') +
     tarjeta('Señal', !u ? 'Sin sesión' : activo ? 'En vivo' : 'Sin señal', u ? hace(u.actualizado_en) : r.deFuera ? 'Alguien de fuera: no usa la app' : 'El chofer no ha iniciado sesión',
       activo ? 'text-emerald-300' : 'text-amber-300') +
-    tarjeta('Al Hesperia', km != null ? fmtKm(km) + ' km' : '-', u?.velocidad_kmh != null ? Math.round(u.velocidad_kmh) + ' km/h' : 'en línea recta');
+    tarjeta(datosRI.conHesperia ? 'Al Hesperia' : 'Al destino', km != null ? fmtKm(km) + ' km' : '-', u?.velocidad_kmh != null ? Math.round(u.velocidad_kmh) + ' km/h' : 'en línea recta');
 }
 
 function encuadrarRI() {
@@ -11605,7 +11958,7 @@ function elegirRutaChofer(id, primera) {
   if (saleDeHesperia(r.turno)) pts.unshift(HESPERIA_SALIDA);
   else if (esHesperia(r.destino)) pts.push({ lat: HESPERIA.lat, lng: HESPERIA.lng, nombre: HESPERIA.nombre });
   const caja = $('info-ruta-unico'); caja.classList.add('hidden');
-  $('info-ruta-sub').textContent = saleDeHesperia(r.turno) ? 'desde Hesperia' : 'hasta el Hesperia';
+  $('info-ruta-sub').textContent = saleDeHesperia(r.turno) ? 'desde Hesperia' : esHesperia(r.destino) ? 'hasta el Hesperia' : 'hasta ' + r.destino;
   dibujarPuntos(m, pts, null).then(info => { if (!info || m.rutaId !== r.ruta_id) return; caja.querySelector('[data-t]').textContent = textoRuta(info); caja.classList.remove('hidden'); });
   if (!primera || !m.mapa._seguir) encuadrar(m, pts);
 }
