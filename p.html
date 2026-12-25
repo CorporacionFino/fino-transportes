@@ -46,7 +46,7 @@
     #viaje .no { font-weight: 700; color: #a3231b; }
     #viaje .boton { margin-top: .75rem; }
     #viaje-falla:not(:empty) { color: #a3231b; font-weight: 600; margin-top: .5rem; }
-    .carro { background: #0F5A33; border: 3px solid #fff; border-radius: 50%; outline: 2px solid #0F5A33; }
+    .carro svg { display: block; filter: drop-shadow(0 2px 3px rgba(0,0,0,.5)); }
     .parada { background: #fff; border: 5px solid #1A1F1C; border-radius: 50%; }
     .leaflet-tooltip.rotulo { box-shadow: none; border: 1px solid #1A1F1C; color: #1A1F1C; font: 700 .95rem 'Hanken Grotesk', system-ui, sans-serif; }
   </style>
@@ -137,26 +137,38 @@
 
     function quitarMapa() {
       $('mapa').hidden = true;
-      if (carro) { carro.remove(); parada.remove(); carro = parada = null; }
+      carro?.remove(); parada?.remove();
+      carro = parada = null;
     }
 
+    // Carro visto desde arriba; adelante apunta según el rumbo
+    const dibujoCarro = (rumbo) => L.divIcon({ className: 'carro', iconSize: [38, 38], html: `<svg viewBox="0 0 24 24" width="38" height="38" aria-hidden="true" style="transform:rotate(${Math.round(Number(rumbo) || 0)}deg)">
+      <rect x="5.5" y="1.5" width="13" height="21" rx="5.5" fill="#0F5A33" stroke="#fff" stroke-width="1.6"/>
+      <rect x="7.8" y="5.2" width="8.4" height="4.2" rx="1.2" fill="#d6e9ff"/><rect x="7.8" y="14.6" width="8.4" height="3.4" rx="1.2" fill="#d6e9ff"/></svg>` });
+
+    // En el enlace de empresa no llega la parada: con solo un nombre se sabría dónde vive la persona
     function pintarMapa(d) {
-      if (![d.lat, d.lng, d.parada_lat, d.parada_lng].every(num) || !window.L || !window.capaCalles) return quitarMapa();
+      if (![d.lat, d.lng].every(num) || !window.L || !window.capaCalles) return quitarMapa();
       try {
-        const aqui = [Number(d.lat), Number(d.lng)], alli = [Number(d.parada_lat), Number(d.parada_lng)];
+        const aqui = [Number(d.lat), Number(d.lng)], alli = num(d.parada_lat) && num(d.parada_lng) ? [Number(d.parada_lat), Number(d.parada_lng)] : null;
         $('mapa').hidden = false;
         if (!mapa) {
           mapa = L.map('mapa', { zoomAnimation: !reducir, fadeAnimation: !reducir, markerZoomAnimation: !reducir });
-          mapa.setView(alli, 15);
+          mapa.setView(alli || aqui, 15);
           window.capaCalles().addTo(mapa);
         }
-        if (carro) { carro.setLatLng(aqui); parada.setLatLng(alli); return; }
+        if (carro) {
+          carro.setLatLng(aqui).setIcon(dibujoCarro(d.rumbo));
+          parada?.setLatLng(alli);
+          // sigue al carro solo cuando se acerca al borde: así se puede mirar otra parte del mapa
+          if (!alli && !mapa.getBounds().pad(-0.15).contains(aqui)) mapa.panTo(aqui, { animate: !reducir });
+          return;
+        }
         mapa.invalidateSize();
-        const icono = (clase, lado) => L.divIcon({ className: clase, iconSize: [lado, lado] });
-        parada = L.marker(alli, { icon: icono('parada', 20), alt: 'Tu parada', keyboard: false })
+        if (alli) parada = L.marker(alli, { icon: L.divIcon({ className: 'parada', iconSize: [20, 20] }), alt: 'Tu parada', keyboard: false })
           .bindTooltip('Tu parada', { permanent: true, direction: 'top', offset: [0, -10], className: 'rotulo' }).addTo(mapa);
-        carro = L.marker(aqui, { icon: icono('carro', 22), alt: 'Tu transporte', title: 'Tu transporte', zIndexOffset: 1000 }).addTo(mapa);
-        mapa.fitBounds([aqui, alli], { padding: [50, 50], maxZoom: 17, animate: false });
+        carro = L.marker(aqui, { icon: dibujoCarro(d.rumbo), alt: 'Tu transporte', title: 'Tu transporte', zIndexOffset: 1000 }).addTo(mapa);
+        if (alli) mapa.fitBounds([aqui, alli], { padding: [50, 50], maxZoom: 17, animate: false }); else mapa.setView(aqui, 15, { animate: false });
       } catch (e) { quitarMapa(); }
     }
 
@@ -164,7 +176,7 @@
       $('actualizado').hidden = actualizado == null;
       if (actualizado == null) return;
       const s = Math.max(0, Math.round((Date.now() - actualizado) / 1000));
-      poner('actualizado', 'Actualizado hace ' + (s < 60 ? s + ' s' : s < 3600 ? Math.floor(s / 60) + ' min' : Math.floor(s / 3600) + ' h'));
+      poner('actualizado', (codigo && carro ? 'Ubicación aproximada. ' : '') + 'Actualizado hace ' + (s < 60 ? s + ' s' : s < 3600 ? Math.floor(s / 60) + ' min' : Math.floor(s / 3600) + ' h'));
     }
 
     function pintar(titulo, detalle, d) {
@@ -253,6 +265,7 @@
     function formulario(mensaje, delCampo = true) {
       detenido = true;
       pintarViaje(null);
+      quitarMapa();
       hayDatos = false;
       llegoEn = '';
       clearTimeout(reloj);
@@ -299,6 +312,7 @@
       falla('');
       const a = d.aviso;
       pintarViaje(a);
+      if (!ok) quitarMapa();
       if (!ok) return a && !a.va && a.cuando === 'hoy' ? pintar('Hoy no vas', '', { nombre })
         : pintar('Hoy no tienes transporte anotado', a?.cuando === 'hoy' ? '' : 'Si hoy te toca viajar, escríbele a la oficina.', { nombre });
       const v = vistaEmpresa(d);
@@ -308,7 +322,9 @@
         hora: hora12(d.hora),
         chofer: d.chofer || 'Por confirmar',
         placa: d.placa,
+        actualizado_en: d.estado === 'en_camino' ? d.actualizado_en : null,
       });
+      if (d.estado === 'en_camino') pintarMapa(d); else quitarMapa();
     }
 
     async function pedir(funcion, datos, control) {
