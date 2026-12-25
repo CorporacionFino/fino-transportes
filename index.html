@@ -884,7 +884,7 @@
           <section class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3" aria-labelledby="hist-titulo">
             <h3 id="hist-titulo" class="font-semibold text-white">Historial de cambios</h3>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <label class="text-xs text-slate-400">Tipo<select id="hist-tipo" onchange="cargarHistorial()" class="mt-1 block w-full min-h-[44px] sm:min-h-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm"><option value="">Todos</option><option value="viajes">Viajes</option><option value="facturas_conductores">Pagos a choferes</option><option value="facturas_empresas">Facturas de empresas</option><option value="facturas_empresas_renglones">Viajes de las facturas</option><option value="pagos_empresa">Comprobantes de empresas</option><option value="metodos_pago">Métodos de pago</option><option value="servicios_fijos">Servicios fijos</option><option value="facturas_conductores_renglones">Viajes de pagos a choferes</option><option value="empresas">Empresas</option><option value="posibles_clientes">Posibles clientes</option><option value="conductores">Choferes</option><option value="adelantos_conductores">Adelantos y descuentos</option><option value="gastos_operativos">Gastos operativos</option><option value="vehiculos">Vehículos</option><option value="cambios_aceite">Cambios de aceite</option><option value="dias_no_trabajados">Días no trabajados</option><option value="tarifas_extra_cliente">Tarifas de clientes</option><option value="pasajeros">Pasajeros</option><option value="rutas">Rutas</option><option value="perfiles">Usuarios</option><option value="copia">Copias</option></select></label>
+              <label class="text-xs text-slate-400">Tipo<select id="hist-tipo" onchange="cargarHistorial()" class="mt-1 block w-full min-h-[44px] sm:min-h-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm"><option value="">Todos</option><option value="viajes">Viajes</option><option value="facturas_conductores">Pagos a choferes</option><option value="facturas_empresas">Facturas de empresas</option><option value="facturas_empresas_renglones">Viajes de las facturas</option><option value="pagos_empresa">Comprobantes de empresas</option><option value="metodos_pago">Métodos de pago</option><option value="servicios_fijos">Servicios fijos</option><option value="facturas_conductores_renglones">Viajes de pagos a choferes</option><option value="empresas">Empresas</option><option value="posibles_clientes">Posibles clientes</option><option value="cotizaciones">Cotizaciones</option><option value="conductores">Choferes</option><option value="adelantos_conductores">Adelantos y descuentos</option><option value="gastos_operativos">Gastos operativos</option><option value="vehiculos">Vehículos</option><option value="cambios_aceite">Cambios de aceite</option><option value="dias_no_trabajados">Días no trabajados</option><option value="tarifas_extra_cliente">Tarifas de clientes</option><option value="pasajeros">Pasajeros</option><option value="rutas">Rutas</option><option value="perfiles">Usuarios</option><option value="copia">Copias</option></select></label>
               <label class="text-xs text-slate-400">Desde<input id="hist-desde" type="date" onchange="cargarHistorial()" class="mt-1 block w-full min-h-[44px] sm:min-h-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm" /></label>
               <label class="text-xs text-slate-400">Hasta<input id="hist-hasta" type="date" onchange="cargarHistorial()" class="mt-1 block w-full min-h-[44px] sm:min-h-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm" /></label>
             </div>
@@ -1611,7 +1611,7 @@ setInterval(() => { if (!document.hidden) revisarVersion(); }, 600000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - versionVista > 60000) revisarVersion(); });
 // Recargar borraría lo escrito: ante la duda, no se recarga
 function hayAlgoAMedias() {
-  if (rt.cambios || rtBorrador || gr.cambios || diasSelC.length || puntos.length || editPuntos || editExtraC || planCambios() || fzAMedias() || pgAMedias() || tlAMedias() || rzAMedias()) return true;
+  if (rt.cambios || rtBorrador || gr.cambios || diasSelC.length || puntos.length || editPuntos || editExtraC || planCambios() || fzAMedias() || pgAMedias() || tlAMedias() || rzAMedias() || ctAMedias()) return true;
   if (['factura-doc', 'factura-doc-e'].some(id => !$(id).classList.contains('hidden'))) return true;
   if (!$('p-crud').classList.contains('hidden') && !$('form-crud').classList.contains('hidden')) return true;
   return [...document.querySelectorAll('[data-tocado]')].some(el => el.offsetParent !== null
@@ -1620,7 +1620,7 @@ function hayAlgoAMedias() {
 function anotarTocado(e) {
   const el = e.target;
   // los buscadores y filtros no son un formulario a medias
-  if (el?.dataset && el.type !== 'search' && !/^(hist|crud|pu|qv|tl|rz)-/.test(el.id || '')) el.dataset.tocado = '1';   // tl- y rz- se cuentan con tlAMedias() y rzAMedias()
+  if (el?.dataset && el.type !== 'search' && !/^(hist|crud|pu|qv|tl|rz|ct)-/.test(el.id || '')) el.dataset.tocado = '1';   // tl-, rz- y ct- se cuentan con tlAMedias(), rzAMedias() y ctAMedias()
 }
 function volvioLaRed() {
   pintarRed(false);
@@ -4978,6 +4978,7 @@ const CAMPOS_HIST = {
   zona: 'Zona', direccion: 'Dirección', lat: 'Latitud', lng: 'Longitud', turno: 'Turno', conductor_habitual_id: 'Chofer habitual', hora_inicio: 'Hora de salida', dias: 'Días', rol: 'Tipo de usuario', notas: 'Notas',
   dia: 'Día', mensaje: 'Nota', num_pasajeros: 'Número de pasajeros', quitado: 'Quitado',
   contacto: 'Persona', proximo: 'Cuándo escribirle', veces: 'Veces que se le escribió', ultimo: 'Última vez',
+  periodo: 'El precio es', lineas: 'Servicios', prueba: 'Con prueba', valida_hasta: 'Vale hasta',
 };
 const UUID_HIST = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 const CON_NOMBRE = { conductor_id: 'conductores', vehiculo_id: 'vehiculos', vehiculo_asignado_id: 'vehiculos', empresa_id: 'empresas', conductor_habitual_id: 'conductores' };
@@ -4992,6 +4993,8 @@ function valorHist(k, v) {
   if (k in CON_NOMBRE) return histNombres?.[CON_NOMBRE[k]]?.[v] || 'otro';
   if (typeof v === 'boolean') return v ? 'sí' : 'no';
   if (k.endsWith('_usd') && Number.isFinite(Number(v))) return usd(v);
+  if (k === 'lineas' && Array.isArray(v)) return v.map(l => `${l.que}${l.personas ? ' (' + l.personas + ' personas)' : ''} ${usd(l.precio)}`).join('; ');
+  if (k === 'periodo') return { mes: 'al mes', corte: 'cada 2 semanas', viaje: 'por viaje' }[v] || String(v);
   if (typeof v === 'object') return 'varios datos';
   const t = String(v);
   if (/^\d{4}-\d\d-\d\d$/.test(t)) return fechaC(t);
@@ -5015,7 +5018,7 @@ function filaHistHtml(r) {
       : '<p class="text-slate-400">Cambió datos internos.</p>';
   } else if (r.accion === 'Creó' || r.accion === 'Borró') {
     const datos = r.accion === 'Borró' ? antes : despues;
-    const utiles = Object.keys(datos).filter(k => campoVisible(k) && datos[k] !== null && datos[k] !== '' && typeof datos[k] !== 'object');
+    const utiles = Object.keys(datos).filter(k => campoVisible(k) && datos[k] !== null && datos[k] !== '' && (typeof datos[k] !== 'object' || k === 'lineas'));
     if (utiles.length) detalle = `<details><summary class="cursor-pointer py-1 text-slate-400">Ver datos</summary><dl class="sol-datos">${utiles.map(k => `<dt>${esc(etiquetaHist(k))}</dt><dd>${esc(valorHist(k, datos[k]))}</dd>`).join('')}</dl></details>`;
   }
   return `<li class="py-3 space-y-1"><div class="flex flex-wrap items-baseline justify-between gap-x-3">
@@ -8027,18 +8030,20 @@ async function fzLeerResumen(id) {
   if (error) throw error;
   return data;
 }
-function fzDocHtml(f, rs, emp, resumen) {
-  const e = emp || {}, grupos = fzGrupos(rs);
-  const fila = (t, v, clase = '') => `<tr class="${clase}"><td>${esc(t)}</td><td class="der">${usd(v)}</td></tr>`;
-  return `
+// Encabezado de las hojas (factura y cotización): nuestros datos y, a la derecha, lo del documento
+const fdocCabeza = (derecha) => `
     <div style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-start">
       <div style="display:flex;gap:12px;align-items:center">
         <img src="logo.jpg" alt="" style="height:56px;width:auto" />
         <div><h4>Fino Transportes</h4><div style="font-size:.8rem;color:#55625b">RIF: 274321250 · 0412-8809811</div></div>
       </div>
-      <div style="text-align:right"><h4>Factura de servicios${f.numero ? ' N.º ' + esc(f.numero) : ''}</h4>
-        <div style="font-size:.8rem;color:#55625b">Emitida: ${esc(fechaC(hoy()))}<br>Período: ${esc(fechaC(f.desde))} al ${esc(fechaC(f.hasta))}${f.vence ? '<br>Vence: ' + esc(fechaC(f.vence)) : ''}${f.pagada ? '<br><strong>Pagada' + (f.pagada_en ? ' el ' + esc(fechaC(f.pagada_en)) : '') + '</strong>' : ''}</div></div>
-    </div>
+      <div style="text-align:right">${derecha}</div>
+    </div>`;
+function fzDocHtml(f, rs, emp, resumen) {
+  const e = emp || {}, grupos = fzGrupos(rs);
+  const fila = (t, v, clase = '') => `<tr class="${clase}"><td>${esc(t)}</td><td class="der">${usd(v)}</td></tr>`;
+  return `${fdocCabeza(`<h4>Factura de servicios${f.numero ? ' N.º ' + esc(f.numero) : ''}</h4>
+        <div style="font-size:.8rem;color:#55625b">Emitida: ${esc(fechaC(hoy()))}<br>Período: ${esc(fechaC(f.desde))} al ${esc(fechaC(f.hasta))}${f.vence ? '<br>Vence: ' + esc(fechaC(f.vence)) : ''}${f.pagada ? '<br><strong>Pagada' + (f.pagada_en ? ' el ' + esc(fechaC(f.pagada_en)) : '') + '</strong>' : ''}</div>`)}
     <div style="margin-top:14px;font-size:.9rem"><strong>Cliente:</strong> ${esc(e.nombre)}
       ${e.rif ? ' · <strong>RIF:</strong> ' + esc(e.rif) : ''}${e.persona_contacto ? ' · <strong>Contacto:</strong> ' + esc(e.persona_contacto) : ''}${e.telefono ? ' · <strong>Tel.:</strong> ' + esc(e.telefono) : ''}</div>
     <table><tbody>${fila('Base fija', f.base_usd, 'tot')}</tbody></table>
@@ -9124,20 +9129,23 @@ function mpPintar() {
 
 /* ---------- Posibles clientes (solo administrador): a quién escribirle y cuándo. El panel no envía nada ---------- */
 const PC_COLUMNAS = 'id, nombre, contacto, telefono, nota, proximo, veces, ultimo, estado';
-const PC_NADA = () => ({ lista: null, falla: '', msg: '', irEmpresas: false, form: null, ocupado: false, enfocar: '', mas: '', preguntas: {}, verCerrados: false });
+const PC_NADA = () => ({ lista: null, cots: [], ct: null, falla: '', msg: '', irEmpresas: false, form: null, ocupado: false, enfocar: '', mas: '', preguntas: {}, verCerrados: false });
 const pc = { turno: 0, sesion: 0, ...PC_NADA() };
-function pcLimpiar() { pc.turno++; pc.sesion++; Object.assign(pc, PC_NADA()); $('pc-cuerpo').innerHTML = ''; }
-// la pregunta «¿Le escribiste?» y el formulario se conservan: al volver de WhatsApp se puede repintar
-function pcEntrar() { if (!pc.ocupado) Object.assign(pc, { msg: '', irEmpresas: false, mas: '' }); return pcCargar(); }
+function pcLimpiar() { pc.turno++; pc.sesion++; Object.assign(pc, PC_NADA()); $('pc-cuerpo').innerHTML = ''; $('factura-doc-g').innerHTML = ''; }
+// la pregunta «¿Le escribiste?», el formulario y la cotización se conservan: al volver de WhatsApp se puede repintar
+function pcEntrar() {
+  if (!pc.ocupado) { Object.assign(pc, { msg: '', irEmpresas: false, mas: '' }); if (pc.ct) pc.ct.msg = pc.ct.aviso = ''; }
+  return pcCargar();
+}
 async function pcCargar() {
   const turno = ++pc.turno;
   pc.falla = ''; pcPintar();
-  let r;
-  try { r = await db.from('posibles_clientes').select(PC_COLUMNAS); }
-  catch (e) { r = { error: e }; }
+  let r, c;
+  try { [r, c] = await Promise.all([db.from('posibles_clientes').select(PC_COLUMNAS), db.from('cotizaciones').select(CT_COLUMNAS)]); }
+  catch (e) { r = c = { error: e }; }
   if (turno !== pc.turno) return;
-  if (r.error) pc.falla = textoFallo(r.error) || 'Revisa tu conexión.';
-  else pc.lista = r.data || [];
+  if (r.error || c.error) pc.falla = textoFallo(r.error || c.error) || 'Revisa tu conexión.';
+  else { pc.lista = r.data || []; pc.cots = c.data || []; }
   pcPintar();
 }
 // Una sola operación a la vez; al terminar se vuelve a leer lo que quedó
@@ -9179,6 +9187,10 @@ function pcEscribir(id) {
   const x = pcBuscar(id);
   if (!x || pc.ocupado) return;
   enviarRutaWA(pcTexto(x), x.telefono || '');
+  pcPreguntar(id);
+}
+// Deja abierta la pregunta «¿Le escribiste?» de esa fila
+function pcPreguntar(id) {
   pc.preguntas[id] = { otra: false, fecha: '', msg: '' };
   Object.assign(pc, { mas: '', msg: '', irEmpresas: false, enfocar: 'pc-3d-' + id });
   pcPintar();
@@ -9248,7 +9260,7 @@ function pcEstado(id, estado) {
 }
 async function pcBorrar(id) {
   const x = pcBuscar(id);
-  if (!x || pc.ocupado || !confirm('¿Borrar «' + x.nombre + '»? No se puede deshacer.')) return;
+  if (!x || pc.ocupado || !confirm('¿Borrar «' + x.nombre + '»? No se puede deshacer.' + (ctDe(id) ? ' También se borra su cotización.' : ''))) return;
   await pcHacer(async () => {
     const r = await db.from('posibles_clientes').delete().eq('id', id);
     if (!r.error) { delete pc.preguntas[id]; if (pc.form?.id === id) pc.form = null; Object.assign(pc, { mas: '', msg: 'Borrado.', enfocar: 'pc-nuevo' }); }
@@ -9274,16 +9286,16 @@ function pcFilaHtml(x) {
   const boton = (clase, k, accion, texto, mas = '') => `<button type="button" id="pc-${k}-${id}" class="${clase}" onclick="${accion}" ${mas} ${off}>${texto}</button>`;
   const linea = (t, color = 'text-slate-400') => `<p class="text-base sm:text-sm ${color} break-words">${t}</p>`;
   const cuando = !x.proximo ? 'Sin fecha' : x.proximo === hoy() ? 'Escribirle hoy' : toca ? 'Atrasado desde el ' + diaCorto(x.proximo) : 'Escribirle el ' + pcDia(x.proximo);
-  const tel = telWhatsApp(x.telefono);
+  const tel = telWhatsApp(x.telefono), cot = ctDe(x.id);
   const acciones = q ? `<div class="space-y-2"><p class="text-base sm:text-sm text-slate-100 font-semibold">¿Le escribiste? Elige cuándo volver a escribirle</p>
       <div class="flex flex-wrap gap-2">${boton(FZ_AZUL, '3d', `pcElegir('${id}', '3d')`, 'En 3 días')}${boton(FZ_AZUL, '7d', `pcElegir('${id}', '7d')`, 'En 1 semana')}${boton(FZ_AZUL, '1m', `pcElegir('${id}', '1m')`, 'En 1 mes')}${boton(FZ_GRIS, 'otra', `pcOtra('${id}')`, 'Otra fecha')}${boton(FZ_GRIS, 'no', `pcNoEscribi('${id}')`, 'No le escribí')}</div>
       ${!q.otra ? '' : `<div class="flex flex-wrap items-end gap-2"><label class="block text-base sm:text-sm text-slate-300">¿Qué día?<input id="pc-fecha-${id}" type="date" min="${planSumar(hoy(), 1)}" value="${esc(q.fecha)}" oninput="pc.preguntas['${id}'].fecha=this.value" class="${FZ_CAMPO}"></label>${boton(FZ_AZUL, 'guardar', `pcGuardarFecha('${id}')`, 'Guardar')}</div>
       <p role="alert" class="text-base sm:text-sm text-amber-300 empty:hidden">${esc(q.msg)}</p>`}</div>`
     : `<div class="flex flex-wrap gap-2">${boton(toca ? FZ_AZUL : FZ_GRIS, 'wa', `pcEscribir('${id}')`, 'Escribirle por WhatsApp')}${boton(FZ_GRIS, 'mas', `pcMas('${id}')`, 'Más', `aria-expanded="${pc.mas === x.id}" aria-label="Más opciones de ${esc(x.nombre)}"`)}</div>
-      ${pc.mas !== x.id ? '' : `<div class="flex flex-wrap gap-2">${tel ? `<a id="pc-llamar-${id}" href="tel:+${tel}" class="${FZ_GRIS} inline-flex items-center">Llamar</a>` : ''}${boton(FZ_GRIS, 'editar', `pcNuevo('${id}')`, 'Editar')}${boton(FZ_GRIS, 'cliente', `pcEstado('${id}', 'Cliente')`, 'Ya es cliente')}${boton(FZ_GRIS, 'descartar', `pcEstado('${id}', 'Descartado')`, 'No le interesó')}${boton(FZ_ROJO, 'borrar', `pcBorrar('${id}')`, 'Borrar')}</div>`}`;
+      ${pc.mas !== x.id ? '' : `<div class="flex flex-wrap gap-2">${boton(FZ_GRIS, 'cotizar', `ctAbrir('${id}')`, cot ? 'Ver cotización' : 'Hacer cotización')}${tel ?`<a id="pc-llamar-${id}" href="tel:+${tel}" class="${FZ_GRIS} inline-flex items-center">Llamar</a>` : ''}${boton(FZ_GRIS, 'editar', `pcNuevo('${id}')`, 'Editar')}${boton(FZ_GRIS, 'cliente', `pcEstado('${id}', 'Cliente')`, 'Ya es cliente')}${boton(FZ_GRIS, 'descartar', `pcEstado('${id}', 'Descartado')`, 'No le interesó')}${boton(FZ_ROJO, 'borrar', `pcBorrar('${id}')`, 'Borrar')}</div>`}`;
   return `<li class="py-3 space-y-2"><div><p class="text-slate-100 font-semibold break-words">${esc(x.nombre)}</p>
       ${x.contacto ? linea(esc(x.contacto)) : ''}${linea(cuando, toca ? 'text-amber-300' : 'text-slate-400')}
-      ${x.veces > 0 ? linea(`Le escribiste ${x.veces === 1 ? '1 vez' : esc(x.veces) + ' veces'}${x.ultimo ? ', la última el ' + diaCorto(x.ultimo) : ''}`) : ''}${x.nota ? linea(esc(x.nota)) : ''}</div>
+      ${x.veces > 0 ? linea(`Le escribiste ${x.veces === 1 ? '1 vez' : esc(x.veces) + ' veces'}${x.ultimo ? ', la última el ' + diaCorto(x.ultimo) : ''}`) : ''}${cot ? linea(`Cotización N.º ${esc(cot.numero)} del ${diaCorto(cot.fecha)}`) : ''}${x.nota ? linea(esc(x.nota)) : ''}</div>
     ${acciones}</li>`;
 }
 function pcPintar() {
@@ -9291,14 +9303,160 @@ function pcPintar() {
   const porNombre = (a, b) => a.nombre.localeCompare(b.nombre, 'es');
   const abiertos = (pc.lista || []).filter(x => x.estado === 'Abierto').sort((a, b) => (a.proximo || '9999').localeCompare(b.proximo || '9999') || porNombre(a, b));
   const cerrados = (pc.lista || []).filter(x => x.estado !== 'Abierto').sort(porNombre);
+  if (pc.ct && pc.lista && !pcBuscar(pc.ct.id)) pc.ct = null;   // la empresa ya no está
   pc.enfocar = pintarConFoco($('pc-cuerpo'), (pc.falla ? reintentar : '') + (!pc.lista ? (pc.falla ? '' : '<p class="text-base sm:text-sm text-slate-400">Cargando…</p>')
-    : `<p role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(pc.msg)}</p>
+    : pc.ct ? ctHtml() : `<p role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(pc.msg)}</p>
     ${pc.irEmpresas ? `<button type="button" id="pc-ir" class="${FZ_AZUL}" onclick="mostrar('empresas')">Ir a Empresas</button>` : ''}
     ${pc.form ? pcFormHtml() : `<button type="button" id="pc-nuevo" class="${FZ_AZUL}" onclick="pcNuevo()" ${pc.ocupado ? 'disabled' : ''}>Agregar empresa</button>`}
     ${abiertos.length ? `<ul class="divide-y divide-slate-800">${abiertos.map(pcFilaHtml).join('')}</ul>` : cerrados.length ? '' : '<p class="text-base sm:text-sm text-slate-400">Todavía no hay empresas. Agrega la primera.</p>'}
     ${!cerrados.length ? '' : `<details ${pc.verCerrados ? 'open' : ''} ontoggle="pc.verCerrados=this.open"><summary class="cursor-pointer min-h-[44px] py-3 text-base sm:text-sm text-slate-300">Ya son clientes o no les interesó (${cerrados.length})</summary>
       <ul class="divide-y divide-slate-800">${cerrados.map(x => `<li class="py-3 space-y-2"><div><p class="text-slate-100 font-semibold break-words">${esc(x.nombre)}</p><p class="text-base sm:text-sm text-slate-400">${x.estado === 'Cliente' ? 'Ya es cliente' : 'No le interesó'}</p></div>
         <button type="button" id="pc-volver-${esc(x.id)}" class="${FZ_GRIS}" onclick="pcEstado('${esc(x.id)}', 'Abierto')" aria-label="Volver a la lista ${esc(x.nombre)}" ${pc.ocupado ? 'disabled' : ''}>Volver a la lista</button></li>`).join('')}</ul></details>`}`), pc.enfocar);
+}
+
+/* ---------- Cotización de un posible cliente: una por empresa; la hoja sale de lo guardado ---------- */
+const CT_COLUMNAS = 'id, numero, posible_id, periodo, lineas, prueba, nota, fecha, valida_hasta';
+const CT_PERIODOS = [['mes', 'Al mes', 'al mes'], ['corte', 'Cada 2 semanas', 'cada 2 semanas'], ['viaje', 'Por viaje', 'por viaje']];
+const ctDe = (posible) => pc.cots.find(c => c.posible_id === posible);
+const ctLinea = (k) => ({ k, que: '', personas: '', precio: '' });
+function ctAMedias() { return !!pc.ct && JSON.stringify(pc.ct.form) !== pc.ct.base; }
+const ctTotal = (lineas) => round2(lineas.reduce((t, l) => t + (fzMonto(l.precio) || 0), 0));
+function ctTotalTxt(f) {
+  const p = CT_PERIODOS.find(x => x[0] === f.periodo);
+  return f.periodo === 'viaje' ? '' : 'Total ' + p[2] + ': ' + usd(ctTotal(f.lineas));
+}
+function ctVer(id) { $(id)?.scrollIntoView?.({ block: 'center' }); }
+function ctAbrir(id) {
+  if (!pcBuscar(id) || pc.ocupado) return;
+  const c = ctDe(id);
+  const form = c ? { lineas: c.lineas.map((l, i) => ({ k: i + 1, que: l.que, personas: l.personas == null ? '' : String(l.personas), precio: String(l.precio).replace('.', ',') })),
+      periodo: c.periodo, prueba: !!c.prueba, vale: c.valida_hasta, nota: c.nota || '' }
+    : { lineas: [ctLinea(1)], periodo: 'mes', prueba: true, vale: planSumar(hoy(), 15), nota: '' };
+  pc.ct = { id, form, base: JSON.stringify(form), serie: form.lineas.length, msg: '', aviso: '' };
+  Object.assign(pc, { msg: '', irEmpresas: false, mas: '', enfocar: 'ct-volver' });
+  pcPintar(); ctVer('ct-volver');
+}
+function ctVolver() {
+  if (!pc.ct || pc.ocupado || (ctAMedias() && !confirm('Tienes cambios sin guardar. ¿Salir sin guardarlos?'))) return;
+  const id = pc.ct.id;
+  Object.assign(pc, { ct: null, mas: '', enfocar: 'pc-mas-' + id });
+  pcPintar(); ctVer('pc-mas-' + id);
+}
+// Al escribir no se repinta: solo el total, el mensaje y el botón de WhatsApp
+function ctCambio() {
+  if (!pc.ct) return;
+  pc.ct.aviso = '';
+  $('ct-total').textContent = ctTotalTxt(pc.ct.form);
+  $('ct-aviso').textContent = '';
+  $('ct-wa')?.classList.toggle('hidden', ctAMedias());
+}
+function ctPon(campo, valor, k) {
+  const f = pc.ct?.form, donde = k ? f?.lineas.find(l => l.k === k) : f;
+  if (!donde) return;
+  donde[campo] = valor; ctCambio();
+}
+function ctAgregar() {
+  const v = pc.ct;
+  if (!v || pc.ocupado || v.form.lineas.length >= 12) return;
+  v.form.lineas.push(ctLinea(++v.serie));
+  v.aviso = ''; pc.enfocar = 'ct-que-' + v.serie; pcPintar();
+}
+function ctQuitar(k) {
+  const v = pc.ct;
+  if (!v || pc.ocupado || v.form.lineas.length < 2) return;
+  v.form.lineas = v.form.lineas.filter(l => l.k !== k);
+  v.msg = v.aviso = ''; pc.enfocar = 'ct-mas'; pcPintar();
+}
+// Devuelve lo que se guarda o el primer error
+function ctRevisar(f) {
+  const lineas = [];
+  for (const [i, l] of f.lineas.entries()) {
+    const cual = f.lineas.length > 1 ? ' ' + (i + 1) : '', que = l.que.trim(), personas = l.personas.trim(), precio = fzMonto(l.precio);
+    if (!que) return { error: cual ? 'Escribe el servicio' + cual + '.' : 'Escribe qué servicio le ofreces.' };
+    if (personas && !(/^\d+$/.test(personas) && Number(personas) >= 1 && Number(personas) <= 1000)) return { error: `Revisa las personas del servicio ${i + 1}.` };
+    if (!(precio > 0 && precio <= 100000)) return { error: `Revisa el precio del servicio ${i + 1}.` };
+    lineas.push({ que, personas: personas ? Number(personas) : null, precio });
+  }
+  if (!f.vale || f.vale < hoy()) return { error: 'Elige hasta cuándo vale, desde hoy.' };
+  return { datos: { periodo: f.periodo, lineas, prueba: f.prueba, nota: f.nota.trim() || null, valida_hasta: f.vale } };
+}
+async function ctGuardar(pdf) {
+  const v = pc.ct;
+  if (!v || pc.ocupado) return;
+  const r = ctRevisar(v.form);
+  v.aviso = ''; v.msg = r.error || ''; pc.enfocar = pdf ? 'ct-pdf' : 'ct-guardar';
+  if (r.error) return pcPintar();
+  const foto = JSON.stringify(v.form), datos = { ...r.datos, fecha: hoy() };
+  const sesion = pc.sesion;
+  let guardada;
+  const bien = await pcHacer(async () => {
+    const t = db.from('cotizaciones');
+    const res = await (ctDe(v.id) ? t.update(datos).eq('posible_id', v.id) : t.insert({ posible_id: v.id, ...datos })).select(CT_COLUMNAS).single();
+    if (!res.error && sesion === pc.sesion) {
+      guardada = res.data;   // queda anotada aunque después falle la relectura: la próxima vez se corrige, no se duplica
+      pc.cots = [...pc.cots.filter(c => c.posible_id !== v.id), guardada];
+      v.base = foto; v.aviso = 'Guardada.';
+    }
+    return res;
+  }, (t) => { v.msg = t; });
+  if (!bien || !pdf || pc.ct !== v || $('p-posibles').classList.contains('hidden')) return;
+  v.aviso = 'Guardada. En la ventana que se abre elige “Guardar como PDF” y luego adjúntala en el chat.';
+  pcPintar();
+  $('factura-doc-g').innerHTML = ctDocHtml(guardada, pcBuscar(v.id));
+  marcarImpresion('factura-doc-g');
+  window.print();
+}
+// Se llama directo desde el clic: sin await antes de abrir WhatsApp
+function ctWhatsApp() {
+  const x = pc.ct && pcBuscar(pc.ct.id), c = x && ctDe(x.id);
+  if (!c || pc.ocupado || ctAMedias()) return;
+  const persona = limpioWA(x.contacto);
+  enviarRutaWA(`Hola${persona ? ' ' + persona : ''}, ¿cómo está? Le envío la cotización del transporte para ${limpioWA(x.nombre)}${c.valida_hasta >= hoy() ? ', vale hasta el ' + fechaC(c.valida_hasta) : ''}. Cualquier duda, aquí estoy a la orden.`, x.telefono || '');
+  pc.ct = null;
+  pcPreguntar(x.id); ctVer('pc-3d-' + x.id);
+}
+function ctHtml() {
+  const v = pc.ct, f = v.form, x = pcBuscar(v.id), off = pc.ocupado ? 'disabled' : '', varias = f.lineas.length > 1;
+  const etiqueta = 'block min-w-0 text-base sm:text-sm text-slate-300';
+  const campo = (l, i, k, texto, mas, clase = '') => `<label class="${etiqueta} ${clase}">${texto}<input id="ct-${k}-${l.k}" value="${esc(l[k])}" oninput="ctPon('${k}', this.value, ${l.k})" autocomplete="off" class="${FZ_CAMPO}" ${mas}></label>`;
+  const grupo = (l, i) => `<div class="space-y-2 ${i ? 'border-t border-slate-800 pt-3' : ''}"><div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+      ${campo(l, i, 'que', 'Servicio', 'maxlength="160" placeholder="Por ejemplo: Ruta de la mañana, lunes a viernes, 7:00 am"', 'col-span-2')}
+      ${campo(l, i, 'personas', 'Personas (opcional)', 'inputmode="numeric" maxlength="4"')}
+      ${campo(l, i, 'precio', 'Precio ($)', 'inputmode="decimal" maxlength="12"')}</div>
+      ${varias ? `<button type="button" id="ct-quitar-${l.k}" class="${FZ_GRIS}" onclick="ctQuitar(${l.k})" aria-label="Quitar el servicio ${i + 1}" ${off}>Quitar</button>` : ''}</div>`;
+  const marca = 'flex items-center gap-2 min-h-[44px] text-base sm:text-sm text-slate-200';
+  return `<button type="button" id="ct-volver" class="${FZ_GRIS}" onclick="ctVolver()" ${off}>← Volver a la lista</button>
+    <h4 class="font-semibold text-white break-words">Cotización para ${esc(x.nombre)}</h4>
+    <form onsubmit="event.preventDefault()" novalidate class="space-y-4">
+      <fieldset class="space-y-3"><legend class="font-semibold text-white text-base sm:text-sm mb-2">¿Qué le ofreces?</legend>${f.lineas.map(grupo).join('')}
+        ${f.lineas.length < 12 ? `<button type="button" id="ct-mas" class="${FZ_GRIS}" onclick="ctAgregar()" ${off}>Agregar otro servicio</button>` : ''}</fieldset>
+      <fieldset><legend class="text-base sm:text-sm text-slate-300">El precio es</legend><div class="flex flex-wrap gap-x-5">${CT_PERIODOS.map(([k, t]) => `<label class="${marca}"><input type="radio" id="ct-periodo-${k}" name="ct-periodo" ${f.periodo === k ? 'checked' : ''} onchange="ctPon('periodo', '${k}')">${t}</label>`).join('')}</div></fieldset>
+      <label class="${marca}"><input type="checkbox" id="ct-prueba" ${f.prueba ? 'checked' : ''} onchange="ctPon('prueba', this.checked)">Ofrecer dos semanas de prueba, sin permanencia</label>
+      <label class="${etiqueta}">Vale hasta<input id="ct-vale" type="date" min="${hoy()}" value="${esc(f.vale)}" oninput="ctPon('vale', this.value)" class="${FZ_CAMPO}"></label>
+      <label class="${etiqueta}">Nota (opcional)<textarea id="ct-nota" oninput="ctPon('nota', this.value)" maxlength="500" rows="3" autocomplete="off" class="${FZ_CAMPO}">${esc(f.nota)}</textarea></label>
+      <p id="ct-total" class="font-bold text-white border-t border-slate-800 pt-3 empty:hidden">${esc(ctTotalTxt(f))}</p>
+      <p role="alert" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(v.msg)}</p>
+      <p id="ct-aviso" role="status" class="text-base sm:text-sm text-emerald-300 break-words empty:hidden">${esc(v.aviso)}</p>
+      <div class="flex flex-wrap gap-2"><button type="button" id="ct-pdf" class="${FZ_AZUL}" onclick="ctGuardar(true)" ${off}>${pc.ocupado ? 'Guardando…' : 'Guardar y sacar el PDF'}</button><button type="button" id="ct-guardar" class="${FZ_GRIS}" onclick="ctGuardar(false)" ${off}>Solo guardar</button>
+        ${ctDe(v.id) ? `<button type="button" id="ct-wa" class="${FZ_VERDE}${ctAMedias() ? ' hidden' : ''}" onclick="ctWhatsApp()" ${off}>Escribirle por WhatsApp</button>` : ''}</div>
+    </form>`;
+}
+function ctDocHtml(c, x) {
+  const viaje = c.periodo === 'viaje', conPersonas = c.lineas.some(l => l.personas != null);
+  const chico = 'font-size:.8rem;color:#55625b';
+  const total = viaje ? '' : `<tr class="neto"><td colspan="${conPersonas ? 2 : 1}">TOTAL ${CT_PERIODOS.find(p => p[0] === c.periodo)[2].toUpperCase()}</td><td class="der">${usd(round2(c.lineas.reduce((t, l) => t + Number(l.precio), 0)))}</td></tr>`;
+  return `${fdocCabeza(`<h4>Cotización N.º ${esc(c.numero)}</h4>
+        <div style="${chico}">Fecha: ${esc(fechaC(c.fecha))}<br>Vale hasta: ${esc(fechaC(c.valida_hasta))}</div>`)}
+    <div style="margin-top:14px;font-size:.9rem"><strong>Para:</strong> ${esc(x.nombre)}${x.contacto ? ' · <strong>Atención:</strong> ' + esc(x.contacto) : ''}</div>
+    <table>
+      <thead><tr><th>Servicio</th>${conPersonas ? '<th class="der">Personas</th>' : ''}<th class="der">${viaje ? 'Precio por viaje' : 'Precio'}</th></tr></thead>
+      <tbody>${c.lineas.map(l => `<tr><td>${esc(l.que)}</td>${conPersonas ? `<td class="der">${l.personas == null ? '-' : esc(l.personas)}</td>` : ''}<td class="der">${usd(l.precio)}</td></tr>`).join('')}${total}</tbody>
+    </table>
+    <div style="margin-top:14px;font-size:.85rem;break-inside:avoid"><strong>Incluye</strong>
+      <ul style="list-style:disc;padding-left:1.2rem;margin-top:4px">${['Chofer asignado y horario fijo', 'Seguimiento de la unidad en el mapa', 'Historial de cada viaje', 'Cobros ordenados por período'].map(t => `<li>${t}</li>`).join('')}</ul></div>
+    ${c.prueba ? '<p style="margin-top:10px;font-size:.85rem"><strong>Dos semanas de prueba:</strong> con su horario y su grupo, al mismo precio y sin permanencia. Si no le convence, terminamos ahí.</p>' : ''}
+    ${c.nota ? `<p style="margin-top:10px;font-size:.85rem;white-space:pre-line;overflow-wrap:anywhere">${esc(c.nota)}</p>` : ''}
+    <div style="margin-top:18px;border-top:1px solid #DDE3E0;padding-top:8px;${chico}">Precios en dólares. Los servicios adicionales se cotizan aparte.<br>WhatsApp 0412-8809811 · transportes.finocorporation.com · Instagram @finotransporte</div>`;
 }
 
 /* ---------- Servicios fijos (solo administrador): viajes que se repiten cada semana ---------- */
