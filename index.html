@@ -956,6 +956,13 @@
             <p id="ext-msg" role="alert" class="text-sm text-rose-400 empty:hidden"></p>
             <div id="ext-cuerpo" class="space-y-3"></div>
           </section>
+          <details id="tl-bloque" ontoggle="if (this.open) tlCargar()" class="hidden bg-slate-900 border border-slate-800 rounded-xl">
+            <summary class="cursor-pointer p-4 flex items-center justify-between gap-3 min-h-[44px]"><span class="font-semibold text-white">Teléfonos de los pasajeros <span id="tl-cuenta" class="text-sm font-normal text-slate-400 whitespace-nowrap"></span></span><span class="flecha text-sm text-slate-400"></span></summary>
+            <div class="px-4 pb-4 space-y-4">
+              <p class="text-base sm:text-sm text-slate-400">El chofer podrá llamar con un toque a quien lleva ese día. Las empresas no los ven.</p>
+              <div id="tl-cuerpo" class="space-y-4"></div>
+            </div>
+          </details>
           <div id="crud-resumen" class="tira"></div>
           <!-- Garaje: visor 3D del vehículo y control de cambios de aceite (solo en Vehículos) -->
           <div id="garage" class="hidden space-y-4">
@@ -1597,7 +1604,7 @@ setInterval(() => { if (!document.hidden) revisarVersion(); }, 600000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - versionVista > 60000) revisarVersion(); });
 // Recargar borraría lo escrito: ante la duda, no se recarga
 function hayAlgoAMedias() {
-  if (rt.cambios || rtBorrador || gr.cambios || diasSelC.length || puntos.length || editPuntos || editExtraC || planCambios() || fzAMedias() || pgAMedias()) return true;
+  if (rt.cambios || rtBorrador || gr.cambios || diasSelC.length || puntos.length || editPuntos || editExtraC || planCambios() || fzAMedias() || pgAMedias() || tlAMedias()) return true;
   if (['factura-doc', 'factura-doc-e'].some(id => !$(id).classList.contains('hidden'))) return true;
   if (!$('p-crud').classList.contains('hidden') && !$('form-crud').classList.contains('hidden')) return true;
   return [...document.querySelectorAll('[data-tocado]')].some(el => el.offsetParent !== null
@@ -1606,7 +1613,7 @@ function hayAlgoAMedias() {
 function anotarTocado(e) {
   const el = e.target;
   // los buscadores y filtros no son un formulario a medias
-  if (el?.dataset && el.type !== 'search' && !/^(hist|crud|pu|qv)-/.test(el.id || '')) el.dataset.tocado = '1';
+  if (el?.dataset && el.type !== 'search' && !/^(hist|crud|pu|qv|tl)-/.test(el.id || '')) el.dataset.tocado = '1';   // tl- se cuenta con tlAMedias()
 }
 function volvioLaRed() {
   pintarRed(false);
@@ -1772,9 +1779,10 @@ const SECCIONES = {
     grupo: { col: 'Empresa', de: r => r.empresas?.nombre || '', vacio: 'Sin empresa',      // la lista sale dividida por empresa
       nota: f => { const n = f.filter(r => r.lat == null || r.lng == null).length; return n ? n + ' sin ubicar' : ''; } },
     resumen: (f) => [['Pasajeros', f.length], ['Activos', f.filter(r => r.activo).length], ['Inactivos', f.filter(r => !r.activo).length],
-      ['Sin ubicar', f.filter(r => r.lat == null || r.lng == null).length, 'falta ubicación en el mapa', 'text-amber-300']],
+      ['Sin ubicar', f.filter(r => r.lat == null || r.lng == null).length, 'falta ubicación en el mapa', 'text-amber-300'],
+      ['Sin teléfono', f.filter(r => !r.telefono).length]],
     columnas: [
-      ['Nombre', r => r.nombre], ['Empresa', r => r.empresas?.nombre], ['Zona', r => r.zona],
+      ['Nombre', r => r.nombre], ['Empresa', r => r.empresas?.nombre], ['Teléfono', r => r.telefono || ''], ['Zona', r => r.zona],
       ['Dirección', r => r.direccion], ['Ubicado', r => (r.lat != null && r.lng != null) ? 'Sí' : 'Falta'],
       ['Activo', r => r.activo ? 'Sí' : 'No'],
     ],
@@ -2006,6 +2014,7 @@ function adminOlvidar() {
   mpLimpiar();
   sfLimpiar();
   qvLimpiar();
+  tlLimpiar();
 }
 // Con un borrador sin guardar se vuelve a él tal como estaba
 function armarTarde() { if (!rt.cambios) rt.turno = 'Tarde'; return mostrar('tarde'); }
@@ -2137,6 +2146,7 @@ async function mostrar(tab) {
   $('p-metodos').classList.toggle('hidden', tab !== 'metodos');
   $('p-fijos').classList.toggle('hidden', tab !== 'fijos');
   $('ext-bloque').classList.add('hidden');   // solo en Pasajeros, y cuando hay filas
+  $('tl-bloque').classList.toggle('hidden', tab !== 'pasajeros');
   $('p-extras-empresas').classList.toggle('hidden', tab !== 'gastos');
   $('p-extras-precio').classList.toggle('hidden', tab !== 'gastos');
   $('p-extras-historial').classList.toggle('hidden', tab !== 'gastos');
@@ -2554,6 +2564,86 @@ async function qvCargar() {
   caja.innerHTML = !filas ? `<p role="alert" class="text-base sm:text-sm text-rose-400">No se pudo cargar. Revisa tu conexión.</p><button type="button" class="${FZ_AZUL}" onclick="qvCargar()">Reintentar</button>`
     : filas.length ? quienHtml(filas) : '<p class="text-base sm:text-sm text-slate-400">Ese día no hay marcas de los choferes.</p>';
 }
+/* ---------- Teléfonos de los pasajeros, cargados en lista (solo administrador) ---------- */
+// escrito: id -> lo que se escribió y aún no se guardó; sobrevive a los repintados y a las relecturas
+const TL_NADA = () => ({ filas: null, falla: false, escrito: new Map(), msg: '', mal: false, guardando: false, foco: '' });
+var tl = TL_NADA(), tlTurno = 0;
+const tlAMedias = () => tl.escrito.size > 0;
+const tlValor = (p) => tl.escrito.get(p.id) ?? p.telefono ?? '';
+function tlLimpiar() {
+  tlTurno++; tl = TL_NADA();
+  $('tl-cuerpo').innerHTML = ''; $('tl-cuenta').textContent = ''; $('tl-bloque').open = false;
+}
+async function tlCargar() {
+  if (tl.guardando) return;   // al terminar de guardar se vuelve a leer
+  const turno = ++tlTurno, sesion = sesionAdmin;
+  if (!tl.filas) { tl.falla = false; tlPintar(); }
+  let r;
+  try { r = await db.from('pasajeros').select('id, nombre, telefono, empresas(nombre)').eq('activo', true).order('nombre').limit(1000); }
+  catch (e) { r = { error: e }; }
+  if (turno !== tlTurno || sesion !== sesionAdmin) return;
+  if (r.error) tl.falla = true;   // si ya había lista, se queda
+  else {
+    tl.filas = r.data || []; tl.falla = false;
+    const ids = new Map(tl.filas.map(p => [p.id, p.telefono || '']));
+    tl.escrito.forEach((v, id) => { if (!ids.has(id) || v.trim() === ids.get(id).trim()) tl.escrito.delete(id); });
+  }
+  tlPintar();
+}
+function tlPintar() {
+  const caja = $('tl-cuerpo'), faltan = (tl.filas || []).filter(p => !p.telefono).length;
+  $('tl-cuenta').textContent = !tl.filas ? '' : !tl.filas.length ? '' : faltan ? 'Faltan ' + faltan : 'Completos';
+  if (!tl.filas) {
+    caja.innerHTML = tl.falla ? `<p role="alert" class="text-base sm:text-sm text-rose-400">No se pudo cargar. Revisa tu conexión.</p><button type="button" class="${FZ_AZUL}" onclick="tlCargar()">Reintentar</button>`
+      : '<p class="text-base sm:text-sm text-slate-400">Cargando…</p>';
+    return;
+  }
+  if (!tl.filas.length) { caja.innerHTML = '<p class="text-base sm:text-sm text-slate-400">No hay pasajeros activos.</p>'; return; }
+  const grupos = new Map();
+  tl.filas.forEach(p => { const k = p.empresas?.nombre || ''; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(p); });
+  tl.foco = pintarConFoco(caja, [...grupos].sort(([a], [b]) => !a - !b || a.localeCompare(b, 'es')).map(([k, ps]) =>
+    `<section class="space-y-2"><h4 class="font-semibold text-white border-b border-slate-800 pb-1 break-words">${esc(k || 'Sin empresa')}</h4>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${ps.map(p => `<label class="block min-w-0 break-words text-base sm:text-sm text-slate-200">${esc(p.nombre)}<input id="tl-${esc(p.id)}" data-id="${esc(p.id)}" type="tel" inputmode="tel" autocomplete="off" maxlength="30" placeholder="0414-1234567" value="${esc(tlValor(p))}" oninput="tlEscribe(this.dataset.id, this.value)" class="${FZ_CAMPO}"></label>`).join('')}</div></section>`).join('')
+    + `<p id="tl-msg" role="alert" class="text-base sm:text-sm empty:hidden ${tl.mal ? 'text-rose-400' : 'text-emerald-300'}">${esc(tl.msg)}</p>
+    <button type="button" id="tl-guardar" onclick="tlGuardar()"${tl.guardando ? ' disabled' : ''} class="w-full sm:w-auto ${FZ_AZUL}">${tl.guardando ? 'Guardando…' : 'Guardar teléfonos'}</button>`, tl.foco);
+}
+function tlEscribe(id, valor) {
+  const p = tl.filas?.find(x => x.id === id);
+  if (!p) return;
+  if (valor === (p.telefono || '')) tl.escrito.delete(id); else tl.escrito.set(id, valor);
+  if (tl.msg) tlDecir('');   // el aviso anterior ya no vale
+}
+// El mensaje se cambia sin repintar los campos
+function tlDecir(msg, mal = false) {
+  tl.msg = msg; tl.mal = mal;
+  const el = $('tl-msg');
+  el.textContent = msg;
+  el.classList.toggle('text-rose-400', mal); el.classList.toggle('text-emerald-300', !mal);
+}
+async function tlGuardar() {
+  if (tl.guardando || !tl.filas) return;
+  const lista = [], nombres = new Map(tl.filas.map(p => [p.id, p]));
+  tl.escrito.forEach((v, id) => { if (v.trim() !== (nombres.get(id)?.telefono || '').trim()) lista.push({ id, telefono: v.trim() }); });
+  if (!lista.length) return tlDecir('No hay cambios.');
+  const malo = lista.find(x => x.telefono && !telWhatsApp(x.telefono));
+  if (malo) { tlDecir('Revisa el teléfono de ' + nombres.get(malo.id).nombre + '.', true); $('tl-' + malo.id)?.focus(); return; }
+  const sesion = sesionAdmin;
+  tlTurno++;   // una lectura pedida antes de guardar ya no vale
+  tl.guardando = true; tl.msg = ''; tlPintar();
+  let r;
+  try { r = await db.rpc('admin_guardar_telefonos', { p_lista: lista }); } catch (e) { r = { error: e }; }
+  if (sesion !== sesionAdmin) return;
+  tl.guardando = false;
+  if (r.error) { tl.msg = textoFallo(r.error) || 'No se guardó.'; tl.mal = true; tlPintar(); return; }
+  lista.forEach(x => {
+    nombres.get(x.id).telefono = x.telefono;
+    if (tl.escrito.get(x.id)?.trim() === x.telefono) tl.escrito.delete(x.id);
+    if (editandoId === x.id && $('f_telefono')) $('f_telefono').value = x.telefono;   // el formulario abierto no debe devolver el número viejo
+  });
+  tl.msg = 'Guardado.'; tl.mal = false; tlPintar();
+  if (actual === 'pasajeros') await cargarTabla();
+}
+
 // La parte del detalle de una ruta de hoy que ya salió
 function abRutaHtml(r) {
   if (!r.iniciada_en || !r.ruta_id) return '';
@@ -4558,6 +4648,7 @@ async function cargarTabla() {
   filas = data || []; ctxTabla = extra || {};
   pintarResumen(s);
   aplicarFiltrosCrud();
+  if (seccion === 'pasajeros') tlCargar();   // sin await: el contador y la lista de teléfonos siguen al listado
 }
 
 function editar(i) { limpiarForm(filas[i]); }
@@ -10595,7 +10686,32 @@ const rutaEnCurso = (rutaId) => ejecsChofer.some(e => e.ruta_id === rutaId && !e
 const marcables = (g) => g.filter(p => !p.ausente && p.pasajero_id != null);
 const sinMarcar = (g) => marcables(g).filter(p => !seMonto(marcas.get(claveMarca(g[0].ruta_id, p.pasajero_id))));
 const textoSinMarcar = (nombres) => 'No marcaste a: ' + nombres.join(', ') + '. ¿Finalizar igual? Queda anotado que no los marcaste.';
-function marcasLimpiar() { marcas = new Map(); marcasVersion++; marcasSesion++; }
+function marcasLimpiar() { marcas = new Map(); telefonos = new Map(); marcasVersion++; marcasSesion++; }
+
+/* «Llamar»: teléfonos de quienes lleva hoy. Solo en memoria, nunca en el equipo */
+var telefonos = new Map();   // «ruta|pasajero» o «solicitud|pasajero» -> { id, esRuta, pasajero, orden, tel }
+async function cargarTelefonos() {
+  const sesion = marcasSesion;
+  let r;
+  try { r = await db.rpc('chofer_telefonos'); } catch (e) { return; }
+  if (r.error || sesion !== marcasSesion) return;   // sin conexión: queda lo que había
+  const nuevos = new Map((r.data || []).map(f => {
+    const id = f.ruta_id || f.solicitud_id;
+    return [claveMarca(id, f.pasajero_id), { id, esRuta: !!f.ruta_id, pasajero: f.pasajero_id, orden: f.orden, tel: f.telefono }];
+  }));
+  const firma = (l) => JSON.stringify([...l].map(([k, t]) => [k, t.orden, t.tel]).sort());
+  if (firma(telefonos) === firma(nuevos)) return;
+  telefonos = nuevos;
+  pintarMarcas();
+}
+const telefonoDeParada = (solicitudId, orden) => [...telefonos.values()].find(t => !t.esRuta && t.id === solicitudId && t.orden === orden);
+// Mismo aspecto que «Cómo llegar»; el número no se muestra
+const CLASE_LADO = 'inline-flex items-center justify-center shrink-0 min-h-[44px] text-sm sm:text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition whitespace-nowrap';
+function llamarHtml(tel, nombre) {
+  const t = telWhatsApp(tel);
+  return t ? `<a href="tel:+${t}" aria-label="Llamar a ${esc(nombre)}" class="${CLASE_LADO}">Llamar</a>` : '';
+}
+
 async function cargarMarcas() {
   marcasReintentar();
   const version = marcasVersion;
@@ -10649,15 +10765,15 @@ async function marcarTodos(rutaId) {
     await marcar(rutaId, true, p.pasajero_id, 'subio');
   }
 }
-// El botón o el estado de una persona
-function marcaHtml(id, esRuta, pasajero, nombre) {
+// El botón o el estado de una persona. alLado: el «Llamar» de un extra, que comparte fila con el botón
+function marcaHtml(id, esRuta, pasajero, nombre, alLado = '') {
   const k = claveMarca(id, pasajero), m = marcas.get(k);
   const boton = (estado, texto, clase) => `<button type="button" data-marca="${esc(k)}" onclick="marcar('${esc(id)}', ${esRuta}, '${esc(pasajero)}', ${estado ? "'" + estado + "'" : 'null'})" aria-label="${texto}: ${esc(nombre)}"${m?.enviando ? ' disabled' : ''} class="min-h-[44px] disabled:opacity-50 ${clase}">${texto}</button>`;
-  if (m?.error) return `<div class="flex flex-wrap items-center justify-between gap-2"><p role="alert" class="text-base sm:text-sm text-rose-400">${esc(m.error)}</p>${boton(m.quiere, 'Reintentar', 'px-4 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-base sm:text-sm')}</div>`;
+  if (m?.error) return `<div class="flex flex-wrap items-center justify-between gap-2"><p role="alert" class="text-base sm:text-sm text-rose-400">${esc(m.error)}</p>${boton(m.quiere, 'Reintentar', 'px-4 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-base sm:text-sm')}</div>` + (alLado && `<div>${alLado}</div>`);
   const aviso = m?.aviso ? `<p role="alert" class="text-base sm:text-sm text-rose-400 break-words">${esc(m.aviso)}</p>` : '';
   if (seMonto(m)) return aviso + `<div class="flex items-center justify-between gap-3"><p class="text-base sm:text-sm text-emerald-300">Se montó a las ${esc(horaLocal(m.en))}</p>${boton(null, 'Deshacer', 'px-2 text-base sm:text-sm text-slate-300 underline')}</div>`;
-  return aviso
-    + boton('subio','Ya se montó', 'w-full sm:w-auto px-4 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-base font-semibold');
+  const montar = boton('subio','Ya se montó', (alLado ? 'flex-1' : 'w-full sm:w-auto') + ' px-4 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-base font-semibold');
+  return aviso + (alLado ? `<div class="flex items-stretch gap-2">${montar}${alLado}</div>` : montar);
 }
 // Repinta solo las listas (el mapa no se toca) y deja el foco en la misma persona
 function pintarMarcas() {
@@ -10953,13 +11069,16 @@ function listaRutaHtml(g, o) {
   // con la ruta en curso, cada persona lleva debajo «Ya se montó»; en la mañana, a quien ya subió no hace falta ir
   const persona = (p) => {
     const conMarca = marcando && p.pasajero_id != null, montado = conMarca && seMonto(marcas.get(claveMarca(r.ruta_id, p.pasajero_id)));
+    // «Llamar» hasta que se monta o termina la ruta; con él, los dos botones van en columna
+    const llamar = montado || p.pasajero_id == null || rutaTerminada(r.ruta_id) ? '' : llamarHtml(telefonos.get(claveMarca(r.ruta_id, p.pasajero_id))?.tel, p.pasajero);
+    const llegar = montado && !saleDeHesperia(r.turno) ? '' : p.lat != null && p.lng != null
+          ? `<a href="${enlaceLlegar(p.lat, p.lng)}" target="_blank" rel="noopener" class="${llamar ? CLASE_LADO : 'inline-flex items-center shrink-0 min-h-[44px] sm:min-h-0 text-sm sm:text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition whitespace-nowrap'}">Cómo llegar</a>`
+          : '<span class="text-xs text-amber-300 whitespace-nowrap">Sin punto</span>';
     const fila = `<div class="flex items-start gap-3">
           <span class="mt-0.5 w-6 h-6 shrink-0 rounded-full ${montado ? 'bg-emerald-600 text-white' : 'bg-slate-700'} text-xs flex items-center justify-center">${montado ? '✓' : viajan.indexOf(p) + 1}</span>
           <div><p class="text-slate-100">${esc(p.pasajero)}</p><p class="text-xs text-slate-400">${esc(p.direccion)} · ${esc(p.zona)}</p></div>
         </div>
-        ${montado && !saleDeHesperia(r.turno) ? '' : p.lat != null && p.lng != null
-          ? `<a href="${enlaceLlegar(p.lat, p.lng)}" target="_blank" rel="noopener" class="inline-flex items-center shrink-0 min-h-[44px] sm:min-h-0 text-sm sm:text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition whitespace-nowrap">Cómo llegar</a>`
-          : '<span class="text-xs text-amber-300 whitespace-nowrap">Sin punto</span>'}`;
+        ${llamar ? `<div class="flex flex-col gap-2 shrink-0 text-center">${llegar}${llamar}</div>` : llegar}`;
     return conMarca
       ? `<li class="px-4 py-3 space-y-2"><div class="flex items-center justify-between gap-3">${fila}</div>${marcaHtml(r.ruta_id, true, p.pasajero_id, p.pasajero)}</li>`
       : `<li class="px-4 py-3 flex items-center justify-between gap-3">
@@ -11453,8 +11572,8 @@ function pasajerosExtraHtml(paradas, mio, terminado, servicio) {
   if (!paradas.length) return '';
   if (!mio) return `<ul class="text-sm text-slate-200">${paradas.map(p => `<li>${esc(p.nombre)}${p.zona ? ' <span class="text-xs text-slate-400">· ' + esc(p.zona) + '</span>' : ''}</li>`).join('')}</ul>`;
   const mapa = terminado ? null : enlaceParadasExtra(recorridoExtra(servicio, paradas));
-  const enCurso = !terminado && !!servicio?.servicio_iniciado_en;
-  const lista = enCurso ? `<div data-extra-pas="${esc(servicio.id)}">${extraMarcasHtml(paradas, servicio)}</div>` : extraListaHtml(paradas);
+  // la caja existe desde antes de iniciar para que los teléfonos puedan repintarse
+  const lista = !terminado && servicio ? `<div data-extra-pas="${esc(servicio.id)}">${extraMarcasHtml(paradas, servicio)}</div>` : extraListaHtml(paradas);
   return lista
     + (mapa ? `<a href="${esc(mapa)}" target="_blank" rel="noopener" class="inline-flex items-center min-h-[44px] mt-2 text-sm bg-slate-700 hover:bg-slate-600 text-white px-4 rounded-lg transition">Abrir ruta en Google Maps</a>` : '');
 }
@@ -11462,8 +11581,10 @@ const extraListaHtml = (paradas, debajo = () => '') => `<ol class="list-decimal 
 // La base no da el id del pasajero en las paradas: se cruza por el orden con las marcas
 const marcaDeParada = (solicitudId, orden) => [...marcas.values()].find(m => !m.esRuta && m.id === solicitudId && m.orden === orden && m.pasajero != null);
 const extraMarcasHtml = (paradas, s) => extraListaHtml(paradas, (p) => {
-  const m = marcaDeParada(s.id, p.orden);
-  return m ? `<div class="py-1 space-y-1">${marcaHtml(s.id, false, m.pasajero, p.nombre)}</div>` : '';
+  const m = s.servicio_iniciado_en ? marcaDeParada(s.id, p.orden) : null;   // «Ya se montó» solo con el servicio iniciado
+  const llamar = s.servicio_finalizado_en || seMonto(m) ? '' : llamarHtml(telefonoDeParada(s.id, p.orden)?.tel, p.nombre);
+  const dentro = m ? marcaHtml(s.id, false, m.pasajero, p.nombre, llamar) : llamar;
+  return dentro ? `<div class="py-1 space-y-1">${dentro}</div>` : '';
 });
 const tarjetaExtraVacia = (titulo, texto = '') => `<li class="bg-slate-900 border border-slate-800 rounded-xl p-3 space-y-1"><p class="font-semibold text-white">${titulo}</p>${texto ? `<p class="text-sm text-slate-400">${texto}</p>` : ''}</li>`;
 var kmTimer = null;
@@ -11705,6 +11826,7 @@ async function cargarExtras() {
         <p class="font-semibold text-amber-300">${porAceptar} servicio${porAceptar > 1 ? 's' : ''} extra por aceptar</p></div>` : '';
     pintarPermisoExtra(!n);
     cargarMarcas();   // sin await: al llegar repinta solo los nombres
+    cargarTelefonos();
     $('extra-lista').innerHTML = !n ? tarjetaExtraVacia('No hay servicios extra por ahora', 'Cuando una empresa pida uno, aparecerá aquí para que lo aceptes.') : filas.map(s => {
       const ruta = (s.origen || s.destino) ? `${esc(s.origen || '-')} → ${esc(s.destino || '-')}` : '';
       const ok = s.estado === 'Aprobada';
@@ -11972,6 +12094,7 @@ async function refrescarMiRuta() {
   if (await revisarConfirmacion()) return;
   if (document.hidden || $('vista-chofer').classList.contains('hidden') || secChofer !== 'ruta' || firmaMiRuta === null) return;
   cargarMarcas();   // sin await: aunque la lista no cambie, las marcas pueden haber cambiado
+  cargarTelefonos();
   const version = ordenVersion;
   const [rt, ej] = await Promise.all([
     db.from('mi_ruta').select('*').order('orden'),
@@ -12016,6 +12139,7 @@ async function panelChofer() {
     if (!av.error) avisosRutaChofer = new Map((av.data || []).map(x => [x.ruta_id, { en_camino_en: x.en_camino_en, llegada_en: x.llegada_en }]));
     pintarMiRuta(rt.data || [], ej.data || []);
     cargarMarcas();   // sin await: ya se sabe qué rutas están en curso
+    cargarTelefonos();
     pintarAhora();   // también cuando no hay ninguna ruta
   }
   await gestionarGPS(ej.data || []);

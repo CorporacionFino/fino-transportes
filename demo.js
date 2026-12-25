@@ -129,7 +129,7 @@
     ];
     const nombres = ['Ana P.', 'Luis G.', 'María Demo', 'José R.', 'Carmen Demo', 'Pedro M.', 'Rosa Demo', 'Miguel T.'];
     const puntos = [...RUTAS_MAPA.manana1.paradas.slice(0, -1), ...RUTAS_MAPA.manana2.paradas.slice(0, -1), [10.2001, -67.9902]];
-    const pasajeros = nombres.map((nombre, i) => ({ id: 'pas-' + (i + 1), nombre, direccion: 'Urbanización Demo, casa ' + (i + 1), zona: 'Zona Demo', lat: puntos[i][0], lng: puntos[i][1] }));
+    const pasajeros = nombres.map((nombre, i) => ({ id: 'pas-' + (i + 1), nombre, direccion: 'Urbanización Demo, casa ' + (i + 1), zona: 'Zona Demo', lat: puntos[i][0], lng: puntos[i][1], telefono: '0400-000000' + (i + 1) }));
     const rutas = [
       { id: 'ruta-1', nombre: 'Ruta 1', turno: 'Mañana', hora_inicio: '07:50:00', mapa: 'manana1', conductor: CARLOS, ids: ['pas-1', 'pas-2', 'pas-3', 'pas-4'] },
       { id: 'ruta-2', nombre: 'Ruta 2', turno: 'Mañana', hora_inicio: '07:50:00', mapa: 'manana2', conductor: ANDREA, ids: ['pas-5', 'pas-6', 'pas-7'] },
@@ -390,6 +390,15 @@
       .flatMap(s => (s.pasajero_ids || []).map((id, i) => fila(null, s.id, id, i + 1)));
     return [...rutas, ...extras];
   };
+  // Teléfonos: solo los de quien lleva hoy, hasta que finalice
+  const telefonos = () => {
+    if (VER !== 'chofer') return [];
+    const fila = (ruta_id, solicitud_id, pasajero_id, orden) => ({ ruta_id, solicitud_id, pasajero_id, orden, telefono: persona(pasajero_id).telefono });
+    const rutas = filasRuta(hoyF()).filter(x => !x.ausente && !ejecDe(x.ruta_id)?.finalizada_en).map(x => fila(x.ruta_id, null, x.pasajero_id, x.orden));
+    const extras = extrasChofer().filter(s => s.aceptada_por === 'usr-chofer' && s.fecha === hoyF() && !s.servicio_finalizado_en)
+      .flatMap(s => (s.pasajero_ids || []).map((id, i) => fila(null, s.id, id, i + 1)));
+    return [...rutas, ...extras];
+  };
   const cobroChofer = () => {
     const d = datos(), a = d.actual;
     const filas = [];
@@ -519,6 +528,7 @@
       return null;
     },
     chofer_abordajes: () => abordajes(),
+    chofer_telefonos: () => telefonos(),
     chofer_marcar_abordaje: ({ p_ruta, p_solicitud, p_pasajero, p_estado }) => {
       const l = datos().abordajes, id = p_ruta || p_solicitud, i = l.indexOf(marcaDe(id, p_pasajero));
       if (i >= 0) l.splice(i, 1);
