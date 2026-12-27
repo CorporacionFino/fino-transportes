@@ -164,7 +164,7 @@
         padding: 4.5rem .75rem 1rem; transform: translateX(-105%); margin-top: 0 !important;
         /* Cerrado: fuera de pantalla Y fuera del orden de Tab y de los lectores de pantalla */
         visibility: hidden; transition: transform .2s ease, visibility 0s linear .2s; }
-      body.menu-abierto #vista-admin > #pestanas, body.menu-abierto #vista-chofer > #pestanas-chofer, body.menu-abierto #vista-cliente.menu-lateral > #pestanas-cliente { transform: translateX(0); visibility: visible; transition: transform .2s ease, visibility 0s; }
+      body.menu-abierto #vista-admin > #pestanas, body.menu-abierto #vista-chofer > #pestanas-chofer, body.menu-abierto #vista-cliente.menu-lateral > #pestanas-cliente { transform: translateX(0); visibility: visible; transition: transform .45s cubic-bezier(.34,1.45,.64,1), visibility 0s; box-shadow: -3rem 0 0 var(--verde-marca); }   /* entra con rebote; la sombra tapa el hueco del borde */
       #btn-menu.visible { display: inline-flex; }
       body.menu-abierto #velo-menu { display: block; position: fixed; inset: 0; background: rgba(11,31,20,.45); z-index: 1250; }
       .menu-queda { display: none; }
@@ -2160,6 +2160,25 @@ function cerrarMenu(devolverFoco) {
 }
 function alternarMenu() { document.body.classList.contains('menu-abierto') ? cerrarMenu(true) : abrirMenu(); }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarMenu(true); });
+
+/* Rebote al abrir un bloque o cambiar de sección. Solo cuando la persona toca: los repintados no se mueven */
+function rebote(el, desde) {
+  if (!el?.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  el.animate([{ transform: desde }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.34,1.56,.64,1)' });
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest?.('summary, .pliega-boton, [aria-expanded][aria-controls], nav button');
+  if (!b || b.id === 'btn-menu') return;
+  const nav = b.closest('nav');
+  requestAnimationFrame(() => {   // para entonces el bloque ya se abrió o la sección ya cambió
+    if (nav) return rebote(nav.querySelector('button[aria-current="page"]'), 'scale(.9)');
+    const caja = b.parentElement;
+    const abiertos = b.matches('summary') ? (caja?.open ? [...caja.children] : [])
+      : b.getAttribute('aria-expanded') !== 'true' ? []
+      : b.matches('.pliega-boton') ? [...caja.children] : [$(b.getAttribute('aria-controls'))];
+    abiertos.forEach(el => { if (el !== b) rebote(el, 'translateY(-14px)'); });
+  });
+}, true);   // antes que el propio botón: algunos menús se redibujan al tocarlos
 window.matchMedia('(min-width: 768px)').addEventListener('change', (e) => { if (e.matches) cerrarMenu(false); });
 
 async function mostrar(tab) {
