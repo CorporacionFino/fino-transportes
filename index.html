@@ -3221,6 +3221,8 @@ function docsVigentes(docs, clave, dia) {
   });
   return r;
 }
+// Un servicio fijo que la empresa ya paga en su base: lo que cobra el chofer sale de esa base, no de los extras
+const vaEnLaBase = (viaje) => !!viaje && !Number(viaje.monto_cobro_usd) && (viaje.solicitudes || []).some(s => s.servicio_fijo_id);
 // Cada argumento es la respuesta de una consulta ({ data, error }). null = no se puede saber. Con `rango` se calculan esas fechas
 function cuentaQuincena({ dia, rango, facturas, reales, pagos, viajes, empresas, choferes, dias, gastos, renglonesPago }) {
   const { desde, hasta } = rango || rangoCuenta(dia, facturas.data, (pagos.data || []).filter(p => p.manual !== false));
@@ -3260,14 +3262,16 @@ function cuentaQuincena({ dia, rango, facturas, reales, pagos, viajes, empresas,
   const sinDoc = activos.filter(c => !porChofer.has(c.id));
   const viajesPago = enPago.filter(x => x.conductor_id !== null && !porChofer.has(x.conductor_id) && esExtra(x));
   const pagoBase = r2(suma(partes, p => p.base) + suma(sinDoc, c => c.base_botinfy_usd) / 2);
-  const pagoExtra = r2(suma(partes, p => p.extra) + suma(viajesPago, x => x.monto_pago_conductor_usd));
+  const pagoFijos = r2(suma(viajesPago.filter(vaEnLaBase), x => x.monto_pago_conductor_usd)
+    + suma(docsP, p => suma((renglonesPago?.data || []).filter(x => x.factura_id === p.id && x.tipo === 'extra' && vaEnLaBase(x.viajes)), x => x.monto_usd) * factorPago(p)));
+  const pagoExtra = r2(suma(partes, p => p.extra) + suma(viajesPago, x => x.monto_pago_conductor_usd) - pagoFijos);
   const pagoDesc = r2(suma(partes, p => p.desc));
 
   const cobro = sinDocs || sinReal || (reales.error && docsE.length) || viajes.error || empresas.error || dias.error ? null : r2(cobroBase + cobroExtra);
-  const pago = sinDocs || viajes.error || choferes.error ? null : r2(pagoBase + pagoExtra - pagoDesc);
+  const pago = sinDocs || viajes.error || choferes.error ? null : r2(pagoBase + pagoFijos + pagoExtra - pagoDesc);
   const gasto = sinDocs || gastos.error ? null : r2(suma(gastos.data || [], x => x.monto_usd));
   const margen = cobro === null || pago === null || gasto === null ? null : r2(cobro - pago - gasto);
-  const quedaBase = margen === null ? null : r2(cobroBase - pagoBase);
+  const quedaBase = margen === null ? null : r2(cobroBase - pagoBase - pagoFijos);
   const quedaExtra = margen === null ? null : r2(cobroExtra - pagoExtra + pagoDesc);
 
   // Lo que queda por empresa: la suma da siempre el margen. null = falta un dato
@@ -3307,8 +3311,8 @@ function cuentaQuincena({ dia, rango, facturas, reales, pagos, viajes, empresas,
     : (docsP.some(p => p.costo_real_usd != null) ? 'Lo que te cuesta pagarles, al cambio de Binance' : 'Según el pago ' + periodo)
       + (sinDoc.some(c => Number(c.base_botinfy_usd)) || viajesPago.length ? ' (y los demás choferes)' : '');
   const notaCobro = frase(origenCobro, 'base fija ' + usd(cobroBase + sinTrabajar) + (sinTrabajar ? ' − días no trabajados ' + usd(sinTrabajar) : '') + ' + extras ' + usd(cobroExtra));
-  const notaPago = frase(origenPago, 'base fija ' + usd(pagoBase) + ' + extras ' + usd(pagoExtra) + (pagoDesc ? ' − descuentos ' + usd(pagoDesc) : ''));
-  return { desde, hasta, cobro, pago, gastos: gasto, margen, cobroBase, cobroExtra, pagoBase, pagoExtra, pagoDesc, quedaBase, quedaExtra, quedaEmpresas,
+  const notaPago = frase(origenPago, 'base fija ' + usd(pagoBase) + (pagoFijos ? ' + servicio fijo ' + usd(pagoFijos) : '') + ' + extras ' + usd(pagoExtra) + (pagoDesc ? ' − descuentos ' + usd(pagoDesc) : ''));
+  return { desde, hasta, cobro, pago, gastos: gasto, margen, cobroBase, cobroExtra, pagoBase, pagoFijos, pagoExtra, pagoDesc, quedaBase, quedaExtra, quedaEmpresas,
     otrasFechas, titulo, diaN: Math.max(1, entre(desde, dia)), diasTotal: entre(desde, hasta), notaCobro, notaPago };
 }
 
@@ -3435,7 +3439,7 @@ async function cargarInicio() {
     db.from('viajes').select('estado, es_viaje_extra, empresas(nombre)').gte('fecha', desde),
     db.from('viajes').select('estado, es_viaje_extra, empresas(nombre)').gte('fecha', desdeAnt).lte('fecha', hastaAnt),
     // También los que pasan a pagarse en esta quincena (fecha_pago)
-    db.from('viajes').select('fecha, fecha_pago, pago_resuelto, empresa_id, conductor_id, monto_cobro_usd, monto_pago_conductor_usd, es_viaje_extra, empresas(nombre)').eq('estado', 'Completado')
+    db.from('viajes').select('fecha, fecha_pago, pago_resuelto, empresa_id, conductor_id, monto_cobro_usd, monto_pago_conductor_usd, es_viaje_extra, empresas(nombre), solicitudes(servicio_fijo_id)').eq('estado', 'Completado')
       .or(`and(fecha.gte.${qIni},fecha.lte.${qHasta}),and(fecha_pago.gte.${qIni},fecha_pago.lte.${qHasta})`),
     db.from('gastos_operativos').select('monto_usd, empresa_id').gte('fecha', qIni).lte('fecha', qHasta),
     db.from('facturas_conductores').select('neto_usd, costo_real_usd').eq('pagada', false),
@@ -3444,7 +3448,7 @@ async function cargarInicio() {
     db.rpc('admin_dias_no_trabajados'),
     db.from('facturas_empresas_real').select('factura_id, forma_pago, real_usd'),
     db.from('facturas_empresas').select('id, empresa_id, desde, hasta, base_usd, monto_usd').lte('desde', qHasta).gte('hasta', qDesde),
-    pm.data?.length ? db.from('facturas_conductores_renglones').select('factura_id, tipo, monto_usd, empresa_id').in('factura_id', pm.data.map(p => p.id)) : { data: [] },
+    pm.data?.length ? db.from('facturas_conductores_renglones').select('factura_id, tipo, monto_usd, empresa_id, viajes(monto_cobro_usd, solicitudes(servicio_fijo_id))').in('factura_id', pm.data.map(p => p.id)) : { data: [] },
   ]);
   if (sesion !== sesionAdmin) return;   // salió mientras cargaba: no se pinta ninguna cifra
   // Al chofer solo se le paga por viaje lo extra (Evolve o viaje extra); lo demás lo cubre su base. Misma regla que las facturas.
@@ -3485,7 +3489,7 @@ async function cargarInicio() {
       <p class="text-xs text-slate-400">${esc(c.titulo)} · día ${c.diaN} de ${c.diasTotal}</p>
       <p class="cuentas-cifra ${!margenMal && margenQ < 0 ? 'text-rose-300' : ''}">${margenMal ? '—' : (margenQ < 0 ? '−' : '') + usd(Math.abs(margenQ))}</p>
       ${margenMal || !c.quedaEmpresas?.length ? '' : `<ul class="queda-empresas" aria-label="Te queda por empresa">${c.quedaEmpresas.map(x => `<li><span>${esc(x.nombre)}</span><span class="${x.monto < 0 ? 'text-amber-300' : ''}">${(x.monto < 0 ? '−' : '') + usd(Math.abs(x.monto))}</span></li>`).join('')}</ul>`}
-      ${margenMal ? '' : '<div class="mb-2">' + queda('la base fija', c.quedaBase) + queda('los extras', c.quedaExtra) + '</div>'}
+      ${margenMal ? '' : '<div class="mb-2">' + queda('la base fija', c.quedaBase) + (c.pagoFijos ? `<p class="text-xs text-slate-400">Ya descontado el servicio fijo: ${usd(c.pagoFijos)}</p>` : '') + queda('los extras', c.quedaExtra) + '</div>'}
       ${margenMal ? '' : c.otrasFechas.map(n => `<p class="text-sm text-amber-300">Hay una factura de ${esc(n)} con otras fechas que no está en esta cuenta</p>`).join('')}
       ${margenMal ? `<p class="text-sm text-rose-300">${NO_CARGO}</p>` : barra ? `<div class="cuentas-barra" aria-hidden="true">${partes.map(p => `<i style="flex:${p[1]} 0 0;--c:${p[2]}"></i>`).join('')}</div>
       <p class="cuentas-clave">${partes.map((p, i) => `<span><i style="--c:${p[2]}"></i>${p[0]} ${pcts[i] || 'menos de 1'} %</span>`).join('')}</p>` : margenQ < 0 ? '<p class="text-sm text-rose-300">Lo que cobras no cubre los choferes y los gastos operativos.</p>' : ''}
@@ -3508,10 +3512,24 @@ let grisesEmp = null;      // pasajeros con punto que no van en ninguna ruta: { 
 let rutaSelEmp = null;     // ruta elegida en ese mapa (null = todas)
 let notaEmp = '';          // aviso general bajo ese mapa (pasajeros sin ubicar)
 
+// Servicios fijos en los mapas: no llevan pasajeros con casa marcada, así que se dibujan de su salida a su destino
+const FIJO_COLUMNAS = 'id, empresa_id, dia, hora, origen, origen_lat, origen_lng, destino, destino_lat, destino_lng, pasajero_id, mensaje, num_pasajeros, conductor_id, desde, activo, pago_chofer_usd';
+const leerFijos = () => db.from('servicios_fijos').select(FIJO_COLUMNAS).eq('quitado', false).eq('activo', true).order('hora').order('dia');
+const fijoNombre = (g) => 'Servicio fijo ' + hora(g.hora);
+const fijoQuien = (g) => String(g.mensaje || '').split('.')[0].trim() || 'Servicio fijo';
+function fijoPuntos(g, porId) {
+  const casa = g.pasajero_id ? porId.get(g.pasajero_id) : null, lat = casa ? casa.lat : g.destino_lat, lng = casa ? casa.lng : g.destino_lng;
+  return g.origen_lat == null || g.origen_lng == null || lat == null || lng == null ? []
+    : [{ nombre: fijoQuien(g), lat: g.origen_lat, lng: g.origen_lng }, { nombre: g.destino, lat, lng }];
+}
+// El sitio donde se busca, con su letrero siempre a la vista
+const marcaFijo = (p, texto, color) => L.circleMarker([p.lat, p.lng], { radius: 8, color: '#fff', weight: 2, fillColor: color, fillOpacity: 1 })
+  .bindTooltip(esc(texto), { permanent: true, direction: 'top', offset: [0, -8], className: 'etiqueta-sede' });
+
 async function cargarRutas() {
   $('empresa-contenido').innerHTML = '<p class="text-sm text-slate-400">Cargando…</p>';
   const fecha = hoy();
-  const [rt, ej, em, pa, dia, ausentes, cambios] = await Promise.all([
+  const [rt, ej, em, pa, dia, ausentes, cambios, fijos] = await Promise.all([
     db.from('rutas').select('id, empresa_id, nombre, turno, hora_inicio, destino, dias, conductor_id, conductores(nombre, telefono), ruta_paradas(orden, pasajero_id, pasajeros(nombre))')
       .eq('activa', true).order('nombre'),
     db.from('ruta_ejecuciones').select('ruta_id, iniciada_en, finalizada_en').eq('fecha', hoy()),
@@ -3521,11 +3539,12 @@ async function cargarRutas() {
     db.from('ruta_paradas_dia').select('ruta_id, pasajero_id, orden').eq('fecha', fecha).order('orden'),
     ausentesHoy(fecha),
     reemplazosDe(fecha),
+    leerFijos(),
   ]);
   const delDia = {};
   (dia.data || []).forEach(x => (delDia[x.ruta_id] ||= []).push(x.pasajero_id));
   adminEmp = {
-    empresas: em.data || [], rutas: rt.data || [], ejecs: ej.data || [], pasajeros: pa.data || [],
+    empresas: em.data || [], rutas: rt.data || [], ejecs: ej.data || [], pasajeros: pa.data || [], fijos: fijos.data || [],
     rutasHoy: conChoferDelDia(rt.data || [], cambios),   // para mostrar; «Gestionar rutas» sigue con el chofer fijo
     errorRutas: rt.error ? rt.error.message : null,
     fecha, delDia, ausentes, errorDia: dia.error ? dia.error.message : null,
@@ -4145,7 +4164,8 @@ function pintarMapaEmpresa(emp) {
   const porId = new Map(adminEmp.pasajeros.map(p => [p.id, p]));
   const misPas = adminEmp.pasajeros.filter(p => p.empresa_id === emp.id);
   const misRutas = rutasEmpHoy().filter(r => r.empresa_id === emp.id && armadaEmp(r));
-  if (!misRutas.some(r => r.id === rutaSelEmp)) rutaSelEmp = null;
+  const misFijos = sfServicios(sfAgrupar((adminEmp.fijos || []).filter(x => x.empresa_id === emp.id)));
+  if (!misRutas.some(r => r.id === rutaSelEmp) && !misFijos.some(l => 'fijo-' + l[0].ids[0] === rutaSelEmp)) rutaSelEmp = null;
   $('em-compartir').classList.toggle('hidden', !misRutas.length);
   const conRutas = adminEmp.rutas.some(r => r.empresa_id === emp.id);   // el enlace sirve todos los días, aunque hoy no esté armada
   $('em-enlace').classList.toggle('hidden', !conRutas);
@@ -4160,6 +4180,14 @@ function pintarMapaEmpresa(emp) {
       trazarEnCapa(c.capa, c.puntos, c.color);
     }
     return c;
+  });
+  misFijos.forEach(l => {
+    const g = l[0], color = COLORES_RUTA[capasEmp.length % COLORES_RUTA.length], capa = L.layerGroup();
+    const tramos = l.map(x => fijoPuntos(x, porId)).filter(p => p.length);
+    tramos.forEach(p => trazarEnCapa(capa, p, color));
+    if (tramos.length) marcaFijo(tramos[0][0], hora(g.hora) + ' · ' + fijoQuien(g), color).addTo(capa);
+    capasEmp.push({ id: 'fijo-' + g.ids[0], nombre: fijoNombre(g), color, puntos: tramos.flat(), capa,
+      nota: l.map(x => sfDiasTxt(x.dias) + ' → ' + x.destino).join('. ') + '.' + (g.desde > hoy() ? ' Empieza el ' + fechaC(g.desde) + '.' : '') });
   });
   const sueltos = misPas.filter(p => conPunto(p) && !enRuta.has(p.id));
   grisesEmp = { puntos: sueltos, capa: L.layerGroup() };
@@ -4194,7 +4222,7 @@ function mostrarRutasEmp() {
   $('em-rutas').classList.toggle('hidden', capasEmp.length < 2);
   $('em-rutas').innerHTML = capasEmp.length < 2 ? '' : chip(null, 'Todas') + capasEmp.map(c => chip(c.id, c.nombre, c.color)).join('');
   const sinTrazo = capasEmp.some(c => c.id === rutaSelEmp && !c.puntos.length);
-  $('em-nota').textContent = sinTrazo ? 'Esta ruta todavía no tiene suficientes puntos para dibujarla.' : notaEmp;
+  $('em-nota').textContent = sinTrazo ? 'Esta ruta todavía no tiene suficientes puntos para dibujarla.' : capasEmp.find(c => c.id === rutaSelEmp)?.nota || notaEmp;
 }
 
 function encuadrarMapaEmp() {
@@ -5436,7 +5464,7 @@ async function cargarRutasEV() {
     db.from('rutas')
       .select('id, nombre, turno, hora_inicio, destino, empresa_id, conductor_id, conductores(nombre), ruta_paradas(orden, pasajero_id, pasajeros(nombre, lat, lng)), ruta_paradas_dia(orden, pasajero_id, pasajeros(nombre, lat, lng))')
       .eq('ruta_paradas_dia.fecha', hoy()).eq('activa', true).order('nombre').order('hora_inicio'),
-    db.from('empresas').select('id, nombre, activa, opciones_panel, origen_predeterminado, origen_lat, origen_lng'),
+    db.from('empresas').select('id, nombre, activa, opciones_panel, origen_predeterminado, origen_lat, origen_lng, pausa_hasta'),
     ausentesHoy(),
     db.from('pasajeros').select('nombre, empresa_id, lat, lng').eq('activo', true),
     reemplazosDe(hoy()),
@@ -5502,6 +5530,7 @@ function dibujarEV(r) {
   if (rutaVisibleEV(r.id)) capa.addTo(mapaEV.mapa);       // solo se muestran las rutas elegidas
   trazosEV[r.id] = { capa, firma: JSON.stringify([r.puntos, r.color]) };
   trazarEnCapa(capa, r.puntos, r.color);
+  if (r.fijo) marcaFijo(r.puntos[0], r.fijo, r.color).addTo(capa);
 }
 
 /* ---------- Viajes pedidos de hoy, de cualquier empresa ---------- */
@@ -5509,16 +5538,17 @@ function dibujarEV(r) {
 async function leerViajesEV() {
   try {
     const { data, error } = await db.from('solicitudes')
-      .select('id, empresa_id, fecha, hora, origen, destino, sentido, num_pasajeros, pasajero_ids, aceptada_por, aceptada_chofer, aceptada_placa, servicio_iniciado_en, servicio_finalizado_en')
+      .select('id, empresa_id, fecha, hora, origen, destino, sentido, num_pasajeros, pasajero_ids, aceptada_por, aceptada_chofer, aceptada_placa, servicio_iniciado_en, servicio_finalizado_en, servicio_fijo_id')
       .eq('tipo', 'servicio_extra').neq('estado', 'Rechazada')
       .or(`fecha.eq.${hoy()},and(servicio_iniciado_en.not.is.null,servicio_finalizado_en.is.null)`).order('hora');
     if (error) return null;
-    const ids = [...new Set((data || []).flatMap(v => v.pasajero_ids || []))];
+    const fijos = (await leerFijos()).data || [];   // si fallan, los viajes salen igual
+    const ids = [...new Set((data || []).flatMap(v => v.pasajero_ids || []).concat(fijos.map(x => x.pasajero_id).filter(Boolean)))];
     const [pas, chs] = await Promise.all([
       ids.length ? db.from('pasajeros').select('id, nombre, lat, lng').in('id', ids) : { data: [] },
-      (data || []).some(v => v.aceptada_por) ? db.from('conductores').select('id, perfil_id') : { data: [] },
+      (data || []).some(v => v.aceptada_por) || fijos.some(x => x.conductor_id) ? db.from('conductores').select('id, perfil_id, nombre') : { data: [] },
     ]);
-    return pas.error || chs.error ? null : { viajes: data || [], pasajeros: pas.data || [], choferes: chs.data || [] };
+    return pas.error || chs.error ? null : { viajes: data || [], pasajeros: pas.data || [], choferes: chs.data || [], fijos };
   } catch (e) { return null; }
 }
 function estadoViajeEV(v) {
@@ -5527,7 +5557,20 @@ function estadoViajeEV(v) {
   if (!v.aceptada_por && !v.aceptada_chofer) return 'esperando_chofer';
   return !v.hora || v.fecha > hoy() || minutosDe(v.hora) > ahoraCaracas().min ? 'programada' : 'por_iniciar';
 }
-function armarViajeEV(v, porId, choferes) {
+// El próximo viaje de cada servicio fijo que hoy no tiene uno: así se ve en el mapa aunque todavía no toque
+function proximosFijosEV(viajes, fijos) {
+  return sfServicios(sfAgrupar(fijos)).filter(l => !viajes.some(v => l.some(x => x.ids.includes(v.servicio_fijo_id)))).map(l => {
+    const pausa = empresasEV.find(e => e.id === l[0].empresa_id)?.pausa_hasta;
+    let f = planSumar(hoy(), 1);
+    if (l[0].desde > f) f = l[0].desde;
+    if (pausa >= f) f = planSumar(pausa, 1);
+    for (let i = 0; i < 7; i++, f = planSumar(f, 1)) {
+      const dia = new Date(f + 'T12:00:00Z').getUTCDay() || 7, x = l.find(g => g.dias.includes(dia));
+      if (x) return { ...x, id: 'fijo-' + l[0].ids[0], servicio_fijo_id: x.ids[0], fecha: f, proximo: true, aceptada_por: x.conductor_id };
+    }
+  }).filter(Boolean);
+}
+function armarViajeEV(v, porId, choferes, fijos = []) {
   // aceptada_por puede traer el id del chofer o el de su usuario; el carro se busca por el del chofer
   const chofer = v.aceptada_por && choferes.find(c => c.id === v.aceptada_por || c.perfil_id === v.aceptada_por);
   const emp = empresasEV.find(e => e.id === v.empresa_id), sede = sedeDe(emp);
@@ -5538,12 +5581,15 @@ function armarViajeEV(v, porId, choferes) {
   const sedeEn = v.sentido === 'entrada' ? 'fin' : v.sentido === 'salida' ? 'inicio' : fija && v.origen === fija ? 'inicio' : fija && v.destino === fija ? 'fin' : null;
   if (sede && sedeEn === 'inicio') puntos.unshift(sede);
   if (sede && sedeEn === 'fin') puntos.push(sede);
+  const fijo = v.servicio_fijo_id && fijos.find(x => x.id === v.servicio_fijo_id);
+  if (fijo && !puntos.length) puntos.push(...fijoPuntos(fijo, porId));
   colorViajeEV[v.id] ||= COLORES_RUTA[(rutasEV.filter(r => !r.esViaje).length + Object.keys(colorViajeEV).length) % COLORES_RUTA.length];
   const cual = v.sentido === 'entrada' ? 'Entrada' : v.sentido === 'salida' ? 'Salida' : 'Viaje';
   return { id: v.id, esViaje: true, empresaNombre: emp?.nombre || 'Sin empresa', color: colorViajeEV[v.id], puntos, pasajeros, num: v.num_pasajeros,
-    nombre: cual + (v.hora ? ' ' + hora(v.hora) : ''), hora_inicio: v.hora, origen: v.origen, destino: v.destino,
-    conductor_id: chofer?.id || v.aceptada_por, conductores: { nombre: v.aceptada_chofer }, placa: v.aceptada_placa,
-    estado: estadoViajeEV(v), iniciada_en: v.servicio_iniciado_en, finalizada_en: v.servicio_finalizado_en };
+    fijo: fijo && hora(v.hora) + ' · ' + fijoQuien(fijo),
+    nombre: (fijo ? fijoNombre(v) : cual + (v.hora ? ' ' + hora(v.hora) : '')) + (v.proximo ? ' · ' + fechaC(v.fecha) : ''), hora_inicio: v.hora, origen: v.origen, destino: v.destino,
+    conductor_id: chofer?.id || v.aceptada_por, conductores: { nombre: v.aceptada_chofer || (v.proximo && chofer?.nombre) || null }, placa: v.aceptada_placa,
+    estado: v.proximo ? 'programada' : estadoViajeEV(v), iniciada_en: v.servicio_iniciado_en, finalizada_en: v.servicio_finalizado_en };
 }
 // Devuelve true si hay que repintar la leyenda. Los trazos solo se rehacen si cambió su recorrido
 function ponerViajesEV(lectura) {
@@ -5552,7 +5598,8 @@ function ponerViajesEV(lectura) {
     return viajesFallaEV = true;
   }
   const porId = new Map(lectura.pasajeros.map(p => [p.id, p]));
-  const nuevos = lectura.viajes.map(v => armarViajeEV(v, porId, lectura.choferes)).sort((a, b) => String(a.hora_inicio).localeCompare(String(b.hora_inicio)));
+  const fijos = lectura.fijos || [];
+  const nuevos = lectura.viajes.concat(proximosFijosEV(lectura.viajes, fijos)).map(v => armarViajeEV(v, porId, lectura.choferes, fijos)).sort((a, b) => String(a.hora_inicio).localeCompare(String(b.hora_inicio)));
   const viejos = rutasEV.filter(r => r.esViaje);
   rutasEV = rutasEV.filter(r => !r.esViaje).concat(nuevos);
   viajesCargadosEV = true; viajesFallaEV = false;
@@ -10281,7 +10328,7 @@ async function sfCargar() {
   let r;
   try {
     r = await Promise.all([
-      db.from('servicios_fijos').select('id, empresa_id, dia, hora, origen, origen_lat, origen_lng, destino, destino_lat, destino_lng, pasajero_id, mensaje, num_pasajeros, conductor_id, desde, activo, pago_chofer_usd').eq('quitado', false).order('hora').order('dia'),
+      db.from('servicios_fijos').select(FIJO_COLUMNAS).eq('quitado', false).order('hora').order('dia'),
       db.from('empresas').select('id, nombre, activa, tarifa_base_mensual_usd').order('nombre'),
       db.from('conductores').select('id, nombre, activo, perfil_id').order('nombre'),
       db.from('pasajeros').select('id, nombre, empresa_id').order('nombre'),
@@ -10432,11 +10479,12 @@ function sfServicios(grupos) {
 function sfFilaHtml(l) {
   const g = l[0], linea = 'text-base sm:text-sm break-words', emp = sf.empresas.find(e => e.id === g.empresa_id);
   const chofer = (x) => x.conductor_id ? sf.choferes.find(c => c.id === x.conductor_id)?.nombre || 'Chofer' : '';
+  const semana = l.filter(x => x.activo).reduce((s, x) => s + Number(x.pago_chofer_usd || 0) * x.dias.length, 0);
   return `<li class="py-3 space-y-2"><div><p class="text-slate-100 font-semibold break-words">${esc(emp?.nombre || 'Empresa')} · ${esc(hora(g.hora))}</p>
       ${g.mensaje ? `<p class="${linea} text-slate-200">${esc(g.mensaje)}</p>` : ''}
       <p class="${linea} text-slate-200">Sale de: ${esc(g.origen)}</p>
       ${g.desde > hoy() ? `<p class="${linea} text-amber-300">Empieza el ${esc(fechaC(g.desde))}. Antes no sale ningún viaje.</p>` : ''}
-      ${Number(emp?.tarifa_base_mensual_usd) > 0 ? `<p class="${linea} text-slate-400">Va en la factura dentro de la base: no se le cobra aparte.</p>` : ''}</div>
+      ${Number(emp?.tarifa_base_mensual_usd) > 0 ? `<p class="${linea} text-slate-400">Va en la factura dentro de la base: no se le cobra aparte.${semana ? ` El pago al chofer sale de esa base: ${usd(semana)} por semana, ${usd(semana * 2)} por quincena.` : ''}</p>` : ''}</div>
     <ul class="divide-y divide-slate-800">${l.map(x => {
       const id = esc(x.ids[0]), dias = sfDiasTxt(x.dias);
       const boton = (k, accion, texto) => `<button type="button" id="sf-${k}-${id}" class="${FZ_GRIS}" onclick="${accion}" aria-label="${texto} ${esc(dias)}" ${sf.ocupado ? 'disabled' : ''}>${texto}</button>`;
@@ -10466,7 +10514,7 @@ function gananciaPorEmpresa({ desde, hasta, empresas, facturas, reales, renglone
     if (!filas.has(id)) filas.set(id, { id, nombre: empresas.find(e => e.id === id)?.nombre || 'Empresa', cobrado: 0, choferes: 0, otros: 0, sinFactura: true, sinReal: false });
     return filas.get(id);
   };
-  let baseCobrada = 0, baseChoferes = 0, sinEmpresa = 0, nSinEmpresa = 0, descuentos = 0, solos = 0, pagosFuera = 0;
+  let baseCobrada = 0, baseChoferes = 0, fijosBase = 0, sinEmpresa = 0, nSinEmpresa = 0, descuentos = 0, solos = 0, pagosFuera = 0;
   const basesFuera = [];
 
   facturas.forEach(f => {
@@ -10491,7 +10539,8 @@ function gananciaPorEmpresa({ desde, hasta, empresas, facturas, reales, renglone
       junto += Number(r.monto_usd || 0);
       const v = r2(r2(junto * factor) - dado);
       dado = r2(dado + v);
-      if (r.empresa_id) fila(r.empresa_id).choferes = r2(fila(r.empresa_id).choferes + v);
+      if (vaEnLaBase(r.viajes)) fijosBase = r2(fijosBase + v);
+      else if (r.empresa_id) fila(r.empresa_id).choferes = r2(fila(r.empresa_id).choferes + v);
       else { sinEmpresa = r2(sinEmpresa + v); nSinEmpresa++; }
     });
     descuentos = r2(descuentos + r2(suma(rs.filter(r => r.tipo === 'descuento')) * factor));
@@ -10513,8 +10562,8 @@ function gananciaPorEmpresa({ desde, hasta, empresas, facturas, reales, renglone
   const lista = [...filas.values()].sort((a, b) => a.nombre.localeCompare(b.nombre))
     .map(g => ({ ...g, cobrado: g.sinReal ? null : g.cobrado, deja: g.sinReal ? null : r2(g.cobrado - g.choferes - g.otros) }));
   const falta = lista.some(g => g.sinReal);
-  const total = falta ? null : r2(lista.reduce((t, g) => t + g.deja, 0) - sinEmpresa + baseCobrada - baseChoferes + descuentos - gastosNegocio);
-  return { filas: lista, sinEmpresa, nSinEmpresa, baseCobrada: falta ? null : baseCobrada, baseChoferes, descuentos, gastosNegocio, total, basesFuera, pagosFuera, solos };
+  const total = falta ? null : r2(lista.reduce((t, g) => t + g.deja, 0) - sinEmpresa + baseCobrada - baseChoferes - fijosBase + descuentos - gastosNegocio);
+  return { filas: lista, sinEmpresa, nSinEmpresa, baseCobrada: falta ? null : baseCobrada, baseChoferes, fijosBase, descuentos, gastosNegocio, total, basesFuera, pagosFuera, solos };
 }
 
 function ganHtml(c) {
@@ -10529,7 +10578,7 @@ function ganHtml(c) {
     + (c.filas.length ? c.filas.map(g => `<div class="border-t border-slate-800 pt-3 space-y-1"><h4 class="font-semibold text-white break-words">${esc(g.nombre)}</h4>
         ${g.sinFactura ? aviso('Sin factura en estas fechas.') : ''}${linea('Extras cobrados', g.cobrado)}${linea('Extras de choferes', -g.choferes || 0)}${g.otros ? linea('Otros gastos de estos viajes', -g.otros) : ''}${linea('<strong>Te deja</strong>', g.deja, 'font-bold text-emerald-300')}</div>`).join('')
       : '<p class="text-base sm:text-sm text-slate-400">No hay viajes de empresas en estas fechas.</p>')
-    + `<div class="border-t border-slate-800 pt-3 space-y-1">${linea('Extras de choferes sin empresa', -c.sinEmpresa || 0)}${linea('Base fija cobrada', c.baseCobrada)}${linea('Base fija de choferes', -c.baseChoferes || 0)}${linea('Descuentos a choferes', c.descuentos)}${linea('Gastos operativos', -c.gastosNegocio || 0)}${linea('<strong>Total</strong>', c.total, 'font-bold text-white')}</div>
+    + `<div class="border-t border-slate-800 pt-3 space-y-1">${linea('Extras de choferes sin empresa', -c.sinEmpresa || 0)}${linea('Base fija cobrada', c.baseCobrada)}${linea('Base fija de choferes', -c.baseChoferes || 0)}${c.fijosBase ? linea('Servicio fijo pagado con la base', -c.fijosBase) : ''}${linea('Descuentos a choferes', c.descuentos)}${linea('Gastos operativos', -c.gastosNegocio || 0)}${linea('<strong>Total</strong>', c.total, 'font-bold text-white')}</div>
     <p class="text-base sm:text-xs text-slate-400">Sale de las facturas y pagos que están guardados y de los gastos operativos.</p>`;
 }
 
@@ -10563,13 +10612,13 @@ async function graficaCargar(cual = 'grafica') {
     const lista = quincenasDe(dia, facturas.data), vieja = lista[lista.length - 1], desde = inicioCorte(vieja.desde, vieja.hasta), hasta = lista[0].hasta;
     const ids = (pagos.data || []).filter(p => p.hasta >= desde).map(p => p.id);
     const [viajes, gastos, empresas, choferes, dias, renglonesPago, activos] = await Promise.all([
-      todasLasFilas(() => db.from('viajes').select('fecha, fecha_pago, pago_resuelto, empresa_id, conductor_id, monto_cobro_usd, monto_pago_conductor_usd, es_viaje_extra, empresas(nombre)').eq('estado', 'Completado')
+      todasLasFilas(() => db.from('viajes').select('fecha, fecha_pago, pago_resuelto, empresa_id, conductor_id, monto_cobro_usd, monto_pago_conductor_usd, es_viaje_extra, empresas(nombre), solicitudes(servicio_fijo_id)').eq('estado', 'Completado')
         .or(`and(fecha.gte.${desde},fecha.lte.${hasta}),and(fecha_pago.gte.${desde},fecha_pago.lte.${hasta})`)),
       todasLasFilas(() => db.from('gastos_operativos').select('fecha, monto_usd, empresa_id').gte('fecha', desde).lte('fecha', hasta)),
       db.from('empresas').select('id, nombre, tarifa_base_mensual_usd, activa, forma_pago'),
       db.from('conductores').select('id, base_botinfy_usd').eq('activo', true),
       db.rpc('admin_dias_no_trabajados'),
-      ids.length ? todasLasFilas(() => db.from('facturas_conductores_renglones').select('factura_id, tipo, monto_usd, empresa_id').in('factura_id', ids)) : { data: [] },
+      ids.length ? todasLasFilas(() => db.from('facturas_conductores_renglones').select('factura_id, tipo, monto_usd, empresa_id, viajes(monto_cobro_usd, solicitudes(servicio_fijo_id))').in('factura_id', ids)) : { data: [] },
       // solo para la línea de abajo: si falla, la gráfica sale igual
       todasLasFilas(() => db.from('pasajeros').select('creado_en').eq('activo', true)).catch(e => ({ error: e })),
     ]);
@@ -10606,7 +10655,7 @@ async function ganCargar() {
       const ini = inicioCorte(desde, hasta);
       r = r.concat(await Promise.all([
         db.from('facturas_empresas_renglones').select('factura_id, fecha, monto_usd').gte('fecha', ini).lte('fecha', hasta),
-        db.from('facturas_conductores_renglones').select('factura_id, fecha, tipo, monto_usd, empresa_id').gte('fecha', ini).lte('fecha', hasta),
+        db.from('facturas_conductores_renglones').select('factura_id, fecha, tipo, monto_usd, empresa_id, viajes(monto_cobro_usd, solicitudes(servicio_fijo_id))').gte('fecha', ini).lte('fecha', hasta),
         db.from('gastos_operativos').select('fecha, monto_usd, empresa_id').gte('fecha', ini).lte('fecha', hasta),
       ]));
     }
