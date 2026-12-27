@@ -2323,7 +2323,7 @@ function detalleRuta(r) {
   const aus = Number(r.ausentes || 0);
   const dato = (t, v) => `<div><dt class="text-slate-400">${t}</dt><dd>${v}</dd></div>`;
   const boton = 'min-h-[44px] text-sm px-4 py-2 rounded-lg text-white';
-  const abrir = !esDiaria(r.turno) ? "mostrar('rutas')" : r.turno === 'Tarde' ? "rt.turno='Tarde';mostrar('tarde')" : "rt.turno='Noche';mostrar('tarde')";
+  const abrir = !esDiaria(r.turno) ? `gr.ir='${esc(r.ruta_id || '')}';mostrar('rutas')` : r.turno === 'Tarde' ? "rt.turno='Tarde';mostrar('tarde')" : "rt.turno='Noche';mostrar('tarde')";
   const abierto = !!r.ruta_id && rzEs(r.ruta_id, hoy());
   const cambiable = !!r.ruta_id && !r.iniciada_en && r.estado !== 'no_opera_hoy';
   const tel = vaTarde(r) ? telWhatsApp(r.telefono) : '';   // si va tarde, lo primero es llamar
@@ -2536,7 +2536,7 @@ async function cargarPorResolver() {
   if (sol.count) items.push(punto('solicitudes', pl(sol.count, 'solicitud de las empresas sin responder', 'solicitudes de las empresas sin responder'), 'Servicios extra, avisos y reportes.', 'Responder', "mostrar('solicitudes')"));
   if (ru.data?.length) {
     const partes = ru.data.map(r => (r.empresas?.nombre ? r.empresas.nombre + ' · ' : '') + nomRuta(r));
-    items.push(punto('rutas-sin-chofer', pl(ru.data.length, 'ruta sin chofer', 'rutas sin chofer'), partes.join(', '), 'Asignar chofer', ru.data.every(r => esDiaria(r.turno)) ? (ru.data.some(r => r.turno === 'Tarde') ? "rt.turno='Tarde';mostrar('tarde')" : "rt.turno='Noche';mostrar('tarde')") : "gr.abierta=true;mostrar('rutas')", { partes }));
+    items.push(punto('rutas-sin-chofer', pl(ru.data.length, 'ruta sin chofer', 'rutas sin chofer'), partes.join(', '), 'Asignar chofer', ru.data.every(r => esDiaria(r.turno)) ? (ru.data.some(r => r.turno === 'Tarde') ? "rt.turno='Tarde';mostrar('tarde')" : "rt.turno='Noche';mostrar('tarde')") : "gr.ir='falta';mostrar('rutas')", { partes }));
   }
   if (plv.count) items.push(punto('viajes-plan', pl(plv.count, 'viaje planificado sin chofer', 'viajes planificados sin chofer'), 'De hoy a los próximos 7 días.', 'Asignar chofer', "mostrar('tarde')"));
   const debidas = (deb.data || []).filter(f => Number(f.monto_usd) > 0);
@@ -2950,7 +2950,7 @@ function detalleJornada() {
     const linea = [s.empresa ? esc(s.empresa) : '', n === 0 ? 'Nadie viaja' : esc(n) + (n === 1 ? ' pasajero' : ' pasajeros'), quien].filter(Boolean).join(' · ');
     // lo mismo que hace el punto de «Falta hacer» para cada caso
     const ir = s.tipo === 'extra' ? (s.nombre === 'Entrada' || s.nombre === 'Salida' ? "mostrar('tarde')" : "mostrar('solicitudes')")
-      : s.turno === 'Tarde' ? "rt.turno='Tarde';mostrar('tarde')" : s.turno === 'Noche' ? "rt.turno='Noche';mostrar('tarde')" : "gr.abierta=true;mostrar('rutas')";
+      : s.turno === 'Tarde' ? "rt.turno='Tarde';mostrar('tarde')" : s.turno === 'Noche' ? "rt.turno='Noche';mostrar('tarde')" : `gr.ir='${esc(s.id)}';mostrar('rutas')`;
     return `<li class="${fila}"><div class="min-w-[12rem] flex-1"><p class="text-slate-100">${esc(hora(s.hora))} · ${esc(s.tipo === 'extra' ? s.nombre : nombreTurno(s))}</p>
       <p class="text-xs text-slate-400">${linea}</p></div>
       <div class="flex flex-wrap gap-2">${falta ? `<button type="button" data-f="pj-asig-${esc(s.tipo)}-${esc(s.id)}" onclick="${ir}" class="${boton} bg-blue-600 hover:bg-blue-500">Asignar chofer</button>` : ''}${cambiable && !abierto ? rzBotonHtml(s.id, fecha, falta ? 'Solo ese día' : 'Cambiar', (falta ? 'Poner chofer solo ese día: ' : 'Cambiar chofer solo ese día: ') + nombreTurno(s)) : ''}</div>
@@ -3550,7 +3550,7 @@ const marcaFijo = (p, texto, color) => L.circleMarker([p.lat, p.lng], { radius: 
 async function cargarRutas() {
   $('empresa-contenido').innerHTML = '<p class="text-sm text-slate-400">Cargando…</p>';
   const fecha = hoy();
-  const [rt, ej, em, pa, dia, ausentes, cambios, fijos] = await Promise.all([
+  const [rt, ej, em, pa, dia, ausentes, cambios, fijos, ch] = await Promise.all([
     db.from('rutas').select('id, empresa_id, nombre, turno, hora_inicio, destino, dias, conductor_id, conductores(nombre, telefono), ruta_paradas(orden, pasajero_id, pasajeros(nombre))')
       .eq('activa', true).order('nombre'),
     db.from('ruta_ejecuciones').select('ruta_id, iniciada_en, finalizada_en').eq('fecha', hoy()),
@@ -3561,18 +3561,48 @@ async function cargarRutas() {
     ausentesHoy(fecha),
     reemplazosDe(fecha),
     leerFijos(),
+    db.from('conductores').select('id, nombre, telefono').eq('activo', true).order('nombre'),
   ]);
+  if (ch.data) gr.conductores = ch.data;
   const delDia = {};
   (dia.data || []).forEach(x => (delDia[x.ruta_id] ||= []).push(x.pasajero_id));
   adminEmp = {
     empresas: em.data || [], rutas: rt.data || [], ejecs: ej.data || [], pasajeros: pa.data || [], fijos: fijos.data || [],
     rutasHoy: conChoferDelDia(rt.data || [], cambios),   // para mostrar; «Gestionar rutas» sigue con el chofer fijo
     errorRutas: rt.error ? rt.error.message : null,
-    fecha, delDia, ausentes, errorDia: dia.error ? dia.error.message : null,
+    fecha, delDia, ausentes, cambios, errorDia: dia.error ? dia.error.message : null,
   };
+  const ir = gr.ir && adminEmp.rutas.find(r => gr.ir === 'falta' ? !esDiaria(r.turno) && !r.conductor_id : r.id === gr.ir);   // viene de «Asignar chofer»
+  gr.ir = null; gr.avisoChofer = null;
+  if (ir) empSel = ir.empresa_id;
   if (!adminEmp.empresas.some(e => e.id === empSel)) empSel = adminEmp.empresas[0]?.id ?? null;
   renderEmpresa();
   renderGestionRutas();
+  if (ir) { const el = $('rc-' + ir.id); el?.scrollIntoView({ block: 'center' }); el?.focus({ preventScroll: true }); }
+}
+
+/* Chofer fijo de una ruta de la mañana, en su misma fila */
+function choferFijoHtml(id, reemplazo) {
+  const r = adminEmp.rutas.find(x => x.id === id), fijo = r.conductor_id || '';
+  const lista = fijo && !gr.conductores.some(c => c.id === fijo) ? [{ id: fijo, nombre: r.conductores?.nombre || 'Chofer inactivo' }, ...gr.conductores] : gr.conductores;
+  return `<select id="rc-${esc(id)}" onchange="cambiarChoferFijo('${esc(id)}', this)" aria-label="Chofer de ${esc(r.nombre)}" class="w-full min-w-[11rem] min-h-[44px] bg-slate-800 border ${fijo ? 'border-slate-700' : 'border-amber-500'} rounded-lg px-3 py-2 text-sm text-white">
+      <option value="">${fijo ? 'Sin chofer' : 'Elige el chofer…'}</option>${lista.map(c => `<option value="${esc(c.id)}" ${c.id === fijo ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}</select>
+    ${reemplazo ? `<p class="text-xs text-slate-300 mt-1">Hoy la hace ${esc(reemplazo)}</p>` : ''}<p role="status" class="text-xs text-slate-300 mt-1 empty:hidden">${gr.avisoChofer?.id === id ? esc(gr.avisoChofer.t) : ''}</p>`;
+}
+async function cambiarChoferFijo(id, sel) {
+  const r = adminEmp.rutas.find(x => x.id === id), v = sel.value, c = gr.conductores.find(x => x.id === v);
+  const otra = v && adminEmp.rutas.find(x => x.id !== id && x.conductor_id === v && x.turno === r.turno && x.hora_inicio === r.hora_inicio);
+  if (!confirm(!v ? '¿Dejar la ' + r.nombre + ' sin chofer?' : '¿' + (c?.nombre || 'Este chofer') + ' hará la ' + r.nombre + ' desde ahora?' + (otra ? '\n\nOjo: ya hace la ' + otra.nombre + ' a la misma hora.' : ''))) { sel.value = r.conductor_id || ''; return; }
+  sel.disabled = true;
+  let error;
+  try { ({ error } = await db.from('rutas').update({ conductor_id: v || null }).eq('id', id)); } catch (e) { error = e; }
+  if (error) { sel.disabled = false; sel.value = r.conductor_id || ''; alert('No se pudo cambiar el chofer: ' + textoFallo(error)); return; }
+  r.conductor_id = v || null; r.conductores = c ? { nombre: c.nombre, telefono: c.telefono } : null;
+  adminEmp.rutasHoy = conChoferDelDia(adminEmp.rutas, adminEmp.cambios);
+  gr.avisoChofer = { id, t: c ? 'Guardado. Avísale a ' + c.nombre + ' de su ruta.' : 'Guardado: quedó sin chofer.' };
+  renderEmpresa();
+  if (!gr.cambios) renderGestionRutas();   // si hay pasajeros a medio cambiar, no se tocan
+  $('rc-' + id)?.focus({ preventScroll: true });
 }
 
 
@@ -3614,10 +3644,6 @@ async function renderGestionRutas() {
       <div class="flex flex-wrap gap-2">
         <button type="button" onclick="grGuardar(this)" class="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-sm px-4 py-2 rounded-lg transition">Guardar pasajeros</button>
         <button type="button" id="gr-volver" onclick="grVolverFija(this)" class="hidden bg-slate-700 hover:bg-slate-600 text-white text-sm px-4 py-2 rounded-lg transition">Volver a la lista fija ese día</button>
-      </div>
-      <div class="pt-3 border-t border-slate-800 flex flex-wrap gap-2 items-end">
-        <label class="text-xs text-slate-400">Chofer de esta ruta<select id="gr-chofer" class="${cls} block mt-1">${optChofer(rutas.find(r => r.id === gr.rutaId)?.conductor_id)}</select></label>
-        <button type="button" onclick="grGuardarChofer(this)" class="bg-sky-700 hover:bg-sky-600 disabled:opacity-50 text-white text-sm px-4 py-2 rounded-lg transition">Cambiar chofer</button>
       </div>
       </div>
     </details>
@@ -3701,15 +3727,6 @@ async function grVolverFija(btn) {
   const { error } = await db.rpc('admin_guardar_paradas_dia', { p_ruta_id: gr.rutaId, p_fecha: gr.fecha, p_ids: [] });
   btn.disabled = false;
   if (error) { alert('No se pudo: ' + textoFallo(error)); return; }
-  await cargarRutas();
-}
-
-async function grGuardarChofer(btn) {
-  const v = $('gr-chofer').value || null;
-  btn.disabled = true;
-  const { error } = await db.from('rutas').update({ conductor_id: v }).eq('id', gr.rutaId);
-  btn.disabled = false;
-  if (error) { alert('No se pudo cambiar el chofer: ' + textoFallo(error)); return; }
   await cargarRutas();
 }
 
@@ -4304,7 +4321,7 @@ function renderEmpresa() {
             : `<span class="text-slate-300">Finalizada ${esc(horaLocal(e.iniciada_en))} a ${esc(horaLocal(e.finalizada_en))}</span>`;
           return `<tr class="hover:bg-slate-800/40">
             <td data-label="Ruta" class="px-4 py-3 text-slate-200">${esc(nombreTurno(r))}</td>
-            <td data-label="Chofer" class="px-4 py-3 text-slate-200">${chofer}</td>
+            <td data-label="Chofer" class="${esDiaria(r.turno) ? '' : 'ancho '}px-4 py-3 text-slate-200">${esDiaria(r.turno) ? chofer : choferFijoHtml(r.id, r.reemplazo ? r.conductores?.nombre : '')}</td>
             <td data-label="Salida" class="px-4 py-3 text-slate-200">${hora(r.hora_inicio)}</td>
             <td data-label="Destino" class="px-4 py-3 text-slate-200">${escd(r.destino)}</td>
             <td data-label="Recorrido" class="ancho px-4 py-3 text-slate-300">${recorridoFinal || '-'}
