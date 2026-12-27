@@ -3230,7 +3230,13 @@ function docsVigentes(docs, clave, dia) {
 // Un servicio fijo que la empresa ya paga en su base: lo que cobra el chofer sale de esa base, no de los extras
 const vaEnLaBase = (viaje) => !!viaje && !Number(viaje.monto_cobro_usd) && (viaje.solicitudes || []).some(s => s.servicio_fijo_id);
 // Cada argumento es la respuesta de una consulta ({ data, error }). null = no se puede saber. Con `rango` se calculan esas fechas
-function cuentaQuincena({ dia, rango, facturas, reales, pagos, viajes, empresas, choferes, dias, gastos, renglonesPago, renglonesCobro }) {
+// Última tasa leída: { bcv, euro, binance }. Lo que se paga o se cobra en bolívares vale su monto por tasa ÷ Binance
+const leerTasa = () => db.from('tasas').select('bcv, euro, binance').order('leida_en', { ascending: false }).limit(1);
+function alCambio(tasas, forma) {
+  const t = tasas?.data?.[0], n = forma === 'dolares' ? 0 : Number(forma === 'euro' ? t?.euro || t?.bcv : t?.bcv);
+  return n > 0 && Number(t.binance) > 0 ? n / Number(t.binance) : 1;
+}
+function cuentaQuincena({ dia, rango, facturas, reales, pagos, viajes, empresas, choferes, dias, gastos, tasas, renglonesPago, renglonesCobro }) {
   const { desde, hasta } = rango || rangoCuenta(dia, facturas.data, (pagos.data || []).filter(p => p.manual !== false));
   const sinDocs = !!(facturas.error || pagos.error);   // sin saber qué documentos hay, tampoco se sabe el rango
   const r2 = (n) => Math.round(n * 100) / 100;
@@ -3259,8 +3265,10 @@ function cuentaQuincena({ dia, rango, facturas, reales, pagos, viajes, empresas,
     const extra = monto ? r2((monto - Number(d.base_usd || 0)) * total / monto) : 0;
     return { base: r2(total - extra), extra };
   });
-  const fija = suma(conBase, e => e.tarifa_base_mensual_usd) / 2;
-  const sinTrabajar = conBase.reduce((t, e) => t + descuentoDias((dias.data || []).filter(d => d.empresa_id === e.id), desde, hasta, Number(e.tarifa_base_mensual_usd) / 2), 0);
+  // Lo que todavía no tiene factura también va en lo que de verdad se recibe
+  const cambioE = (id) => alCambio(tasas, (empresas.data || []).find(e => e.id === id)?.forma_pago || 'dolares');
+  const fija = suma(conBase, e => e.tarifa_base_mensual_usd * cambioE(e.id)) / 2;
+  const sinTrabajar = conBase.reduce((t, e) => t + descuentoDias((dias.data || []).filter(d => d.empresa_id === e.id), desde, hasta, Number(e.tarifa_base_mensual_usd) / 2) * cambioE(e.id), 0);
   const enFactura = new Set(), deSemana = [];
   (facturas.data || []).filter(d => semanales.has(d.empresa_id)).forEach(d => {
     const rs = (renglonesCobro?.data || []).filter(r => r.factura_id === d.id);
@@ -3272,23 +3280,27 @@ function cuentaQuincena({ dia, rango, facturas, reales, pagos, viajes, empresas,
     if (r2(total) !== r2(monto)) convertido = true;
     deSemana.push({ empresa_id: d.empresa_id, monto_cobro_usd: monto ? r2(suma(mios, r => r.monto_usd) * total / monto) : 0 });
   });
-  const viajesCobro = enRango.filter(x => !porEmpresa.has(x.empresa_id) && !enFactura.has(x.id)).concat(deSemana);
+  const sueltos = enRango.filter(x => !porEmpresa.has(x.empresa_id) && !enFactura.has(x.id)).map(x => ({ ...x, monto_cobro_usd: Number(x.monto_cobro_usd || 0) * cambioE(x.empresa_id) }));
+  if (sueltos.some(x => x.monto_cobro_usd && cambioE(x.empresa_id) !== 1)) convertido = true;
+  const viajesCobro = sueltos.concat(deSemana);
   const cobroBase = r2(suma(cobrados, d => d.base) + fija - sinTrabajar);
   const cobroExtra = r2(suma(cobrados, d => d.extra) + suma(viajesCobro, x => x.monto_cobro_usd));
 
   const activos = choferes.data || [];
   const porChofer = docsVigentes((pagos.data || []).filter(p => p.manual !== false && activos.some(c => c.id === p.conductor_id)), 'conductor_id', dia);
   const docsP = [...porChofer.values()].flat(), partes = docsP.map(partesPago);
-  const sinDoc = activos.filter(c => !porChofer.has(c.id));
-  const viajesPago = enPago.filter(x => x.conductor_id !== null && !porChofer.has(x.conductor_id) && esExtra(x));
+  // A los choferes se les paga en bolívares a tasa BCV: cuesta menos dólares. Si el pago de este corte ya está guardado, vale su tasa
+  const cambioC = (id) => { const p = (pagos.data || []).find(x => x.manual === false && x.conductor_id === id && x.desde === desde && x.hasta === hasta && x.costo_real_usd != null); return p ? factorPago(p) : alCambio(tasas, 'bcv'); };
+  const sinDoc = activos.filter(c => !porChofer.has(c.id)).map(c => ({ ...c, base_botinfy_usd: Number(c.base_botinfy_usd || 0) * cambioC(c.id) }));
+  const viajesPago = enPago.filter(x => x.conductor_id !== null && !porChofer.has(x.conductor_id) && esExtra(x)).map(x => ({ ...x, monto_pago_conductor_usd: Number(x.monto_pago_conductor_usd || 0) * cambioC(x.conductor_id) }));
   const pagoBase = r2(suma(partes, p => p.base) + suma(sinDoc, c => c.base_botinfy_usd) / 2);
   const pagoFijos = r2(suma(viajesPago.filter(vaEnLaBase), x => x.monto_pago_conductor_usd)
     + suma(docsP, p => suma((renglonesPago?.data || []).filter(x => x.factura_id === p.id && x.tipo === 'extra' && vaEnLaBase(x.viajes)), x => x.monto_usd) * factorPago(p)));
   const pagoExtra = r2(suma(partes, p => p.extra) + suma(viajesPago, x => x.monto_pago_conductor_usd) - pagoFijos);
   const pagoDesc = r2(suma(partes, p => p.desc));
 
-  const cobro = sinDocs || sinReal || (reales.error && (docsE.length || deSemana.length)) || renglonesCobro?.error || viajes.error || empresas.error || dias.error ? null : r2(cobroBase + cobroExtra);
-  const pago = sinDocs || viajes.error || choferes.error ? null : r2(pagoBase + pagoFijos + pagoExtra - pagoDesc);
+  const cobro = sinDocs || sinReal || tasas?.error || (reales.error && (docsE.length || deSemana.length)) || renglonesCobro?.error || viajes.error || empresas.error || dias.error ? null : r2(cobroBase + cobroExtra);
+  const pago = sinDocs || tasas?.error || viajes.error || choferes.error ? null : r2(pagoBase + pagoFijos + pagoExtra - pagoDesc);
   const gasto = sinDocs || gastos.error ? null : r2(suma(gastos.data || [], x => x.monto_usd));
   const margen = cobro === null || pago === null || gasto === null ? null : r2(cobro - pago - gasto);
   const quedaBase = margen === null ? null : r2(cobroBase - pagoBase - pagoFijos);
@@ -3300,7 +3312,7 @@ function cuentaQuincena({ dia, rango, facturas, reales, pagos, viajes, empresas,
     const montos = new Map();
     const sumar = (id, n) => { if (id && Number(n)) montos.set(id, (montos.get(id) || 0) + Number(n)); };
     docsE.forEach((d, i) => sumar(d.empresa_id, cobrados[i].base + cobrados[i].extra));
-    conBase.forEach(e => sumar(e.id, Number(e.tarifa_base_mensual_usd) / 2 - descuentoDias((dias.data || []).filter(d => d.empresa_id === e.id), desde, hasta, Number(e.tarifa_base_mensual_usd) / 2)));
+    conBase.forEach(e => sumar(e.id, (Number(e.tarifa_base_mensual_usd) / 2 - descuentoDias((dias.data || []).filter(d => d.empresa_id === e.id), desde, hasta, Number(e.tarifa_base_mensual_usd) / 2)) * cambioE(e.id)));
     viajesCobro.forEach(x => sumar(x.empresa_id, x.monto_cobro_usd));
     viajesPago.forEach(x => sumar(x.empresa_id, -Number(x.monto_pago_conductor_usd || 0)));
     docsP.forEach(p => (renglonesPago.data || []).filter(x => x.factura_id === p.id && x.tipo === 'extra').forEach(x => sumar(x.empresa_id, -Number(x.monto_usd || 0) * factorPago(p))));
@@ -3326,8 +3338,8 @@ function cuentaQuincena({ dia, rango, facturas, reales, pagos, viajes, empresas,
   // Con un documento delante, el texto dice de dónde sale y el desglose sigue en minúscula
   const frase = (origen, texto) => origen ? origen + ': ' + texto : texto[0].toUpperCase() + texto.slice(1);
   const deDonde = docsE.length > 1 ? 'Según las ' + docsE.length + ' facturas de estas fechas' : docsE[0]?.desde === desde && docsE[0]?.hasta === hasta ? 'Según la factura ' + periodo : 'Según la factura de estas fechas';
-  const origenCobro = docsE.length ? deDonde + (conBase.length || viajesCobro.some(x => Number(x.monto_cobro_usd)) ? ' (y las demás empresas)' : '') + (convertido ? ', en lo que recibes de verdad' : '') : '';
-  const origenPago = !docsP.length ? ''
+  const origenCobro = docsE.length ? deDonde + (conBase.length || viajesCobro.some(x => Number(x.monto_cobro_usd)) ? ' (y las demás empresas)' : '') + (convertido ? ', en lo que recibes de verdad' : '') : convertido ? 'Lo que recibes de verdad' : '';
+  const origenPago = !docsP.length ? (alCambio(tasas, 'bcv') !== 1 && pago ? 'Lo que te cuesta pagarles, al cambio de Binance' : '')
     : (docsP.some(p => p.costo_real_usd != null) ? 'Lo que te cuesta pagarles, al cambio de Binance' : 'Según el pago ' + periodo)
       + (sinDoc.some(c => Number(c.base_botinfy_usd)) || viajesPago.length ? ' (y los demás choferes)' : '');
   const notaCobro = frase(origenCobro, 'base fija ' + usd(cobroBase + sinTrabajar) + (sinTrabajar ? ' − días no trabajados ' + usd(sinTrabajar) : '') + ' + extras ' + usd(cobroExtra));
@@ -3346,12 +3358,12 @@ function quincenasDe(dia, facturas) {
   }
   return lista;
 }
-function quincenasGrafica({ hoy: dia, facturas, reales, pagos, viajes, empresas, choferes, dias, gastos, renglonesPago, renglonesCobro }) {
+function quincenasGrafica({ hoy: dia, facturas, reales, pagos, viajes, empresas, choferes, dias, gastos, tasas, renglonesPago, renglonesCobro }) {
   return quincenasDe(dia, facturas.data).map(rango => {
     const actual = rango.hasta >= dia;
     // Los gastos son lo único que cuentaQuincena no filtra por fecha
     const delRango = { data: (gastos.data || []).filter(x => x.fecha >= inicioCorte(rango.desde, rango.hasta) && x.fecha <= rango.hasta), error: gastos.error };
-    const c = cuentaQuincena({ dia: actual ? dia : rango.hasta, rango, facturas, reales, pagos, viajes, empresas, choferes, dias, gastos: delRango, renglonesPago, renglonesCobro });
+    const c = cuentaQuincena({ dia: actual ? dia : rango.hasta, rango, facturas, reales, pagos, viajes, empresas, choferes, dias, gastos: delRango, tasas, renglonesPago, renglonesCobro });
     return { ...rango, actual, titulo: c.titulo, cobro: c.cobro, margen: c.margen, empresas: c.quedaEmpresas, otrasFechas: c.otrasFechas };
   });
 }
@@ -3455,7 +3467,7 @@ async function cargarInicio() {
     db.from('facturas_conductores').select('id, conductor_id, desde, hasta, base_usd, extras_usd, descuentos_usd, neto_usd, costo_real_usd, tasa_bcv, tasa_binance, manual').eq('manual', true).lte('desde', tope).gte('hasta', dia),
   ]);
   const { desde: qDesde, hasta: qHasta } = rangoCuenta(dia, fe.data, pm.data), qIni = inicioCorte(qDesde, qHasta);
-  const [v, vAnt, vq, g, a, emps, chs, dnt, fr, fx, rp, rc] = await Promise.all([
+  const [v, vAnt, vq, g, a, emps, chs, dnt, fr, fx, rp, rc, ts] = await Promise.all([
     db.from('viajes').select('estado, es_viaje_extra, empresas(nombre)').gte('fecha', desde),
     db.from('viajes').select('estado, es_viaje_extra, empresas(nombre)').gte('fecha', desdeAnt).lte('fecha', hastaAnt),
     // También los que pasan a pagarse en esta quincena (fecha_pago)
@@ -3470,6 +3482,7 @@ async function cargarInicio() {
     db.from('facturas_empresas').select('id, empresa_id, desde, hasta, base_usd, monto_usd').lte('desde', qHasta).gte('hasta', qIni),
     pm.data?.length ? db.from('facturas_conductores_renglones').select('factura_id, tipo, monto_usd, empresa_id, viajes(monto_cobro_usd, solicitudes(servicio_fijo_id))').in('factura_id', pm.data.map(p => p.id)) : { data: [] },
     db.from('facturas_empresas_renglones').select('factura_id, viaje_id, fecha, monto_usd').gte('fecha', qIni).lte('fecha', qHasta),
+    leerTasa(),
   ]);
   if (sesion !== sesionAdmin) return;   // salió mientras cargaba: no se pinta ninguna cifra
   // Al chofer solo se le paga por viaje lo extra (Evolve o viaje extra); lo demás lo cubre su base. Misma regla que las facturas.
@@ -3477,7 +3490,7 @@ async function cargarInicio() {
   const nExtra = q => (q.data || []).filter(x => x.estado !== 'Cancelado' && esExtra(x)).length;
   const adel = (a.data || []).reduce((t, x) => t + costoPago(x), 0);   // pagos guardados a choferes que siguen por pagar
   // Te queda = por cobrar − choferes − gastos operativos. Los pagos guardados solo cuentan si están cargados a mano
-  const c = cuentaQuincena({ dia, facturas: { data: fx.data, error: fe.error || fx.error }, reales: fr, pagos: pm, viajes: vq, empresas: emps, choferes: chs, dias: dnt, gastos: g, renglonesPago: rp, renglonesCobro: rc });
+  const c = cuentaQuincena({ dia, facturas: { data: fx.data, error: fe.error || fx.error }, reales: fr, pagos: pm, viajes: vq, empresas: emps, choferes: chs, dias: dnt, gastos: g, tasas: ts, renglonesPago: rp, renglonesCobro: rc });
   const { cobro: cobroQ, pago: pagoQ, gastos: gastosQ, margen: margenQ } = c;
   const margenMal = margenQ === null;   // con un dato de menos, el margen saldría falso
 
@@ -10667,12 +10680,12 @@ async function graficaCargar(cual = 'grafica') {
     const [facturas, reales, pagos] = await Promise.all([
       db.from('facturas_empresas').select('id, empresa_id, desde, hasta, base_usd, monto_usd'),
       db.from('facturas_empresas_real').select('factura_id, forma_pago, real_usd'),
-      db.from('facturas_conductores').select('id, conductor_id, desde, hasta, base_usd, extras_usd, descuentos_usd, neto_usd, costo_real_usd, tasa_bcv, tasa_binance, manual').eq('manual', true),
+      db.from('facturas_conductores').select('id, conductor_id, desde, hasta, base_usd, extras_usd, descuentos_usd, neto_usd, costo_real_usd, tasa_bcv, tasa_binance, manual'),
     ]);
     if (turno !== gan[cual]) return;
     const lista = quincenasDe(dia, facturas.data), vieja = lista[lista.length - 1], desde = inicioCorte(vieja.desde, vieja.hasta), hasta = lista[0].hasta;
-    const ids = (pagos.data || []).filter(p => p.hasta >= desde).map(p => p.id);
-    const [viajes, gastos, empresas, choferes, dias, renglonesPago, renglonesCobro, activos] = await Promise.all([
+    const ids = (pagos.data || []).filter(p => p.manual !== false && p.hasta >= desde).map(p => p.id);
+    const [viajes, gastos, empresas, choferes, dias, renglonesPago, renglonesCobro, tasas, activos] = await Promise.all([
       todasLasFilas(() => db.from('viajes').select('id, fecha, fecha_pago, pago_resuelto, empresa_id, conductor_id, monto_cobro_usd, monto_pago_conductor_usd, es_viaje_extra, empresas(nombre), solicitudes(servicio_fijo_id)').eq('estado', 'Completado')
         .or(`and(fecha.gte.${desde},fecha.lte.${hasta}),and(fecha_pago.gte.${desde},fecha_pago.lte.${hasta})`)),
       todasLasFilas(() => db.from('gastos_operativos').select('fecha, monto_usd, empresa_id').gte('fecha', desde).lte('fecha', hasta)),
@@ -10681,11 +10694,12 @@ async function graficaCargar(cual = 'grafica') {
       db.rpc('admin_dias_no_trabajados'),
       ids.length ? todasLasFilas(() => db.from('facturas_conductores_renglones').select('factura_id, tipo, monto_usd, empresa_id, viajes(monto_cobro_usd, solicitudes(servicio_fijo_id))').in('factura_id', ids)) : { data: [] },
       todasLasFilas(() => db.from('facturas_empresas_renglones').select('factura_id, viaje_id, fecha, monto_usd').gte('fecha', desde).lte('fecha', hasta)),
+      leerTasa(),
       // solo para la línea de abajo: si falla, la gráfica sale igual
       todasLasFilas(() => db.from('pasajeros').select('creado_en').eq('activo', true)).catch(e => ({ error: e })),
     ]);
     personas = activos;
-    d = { facturas, reales, pagos, viajes, gastos, empresas, choferes, dias, renglonesPago, renglonesCobro };
+    d = { facturas, reales, pagos, viajes, gastos, empresas, choferes, dias, tasas, renglonesPago, renglonesCobro };
   } catch (e) { d = { facturas: { error: e } }; }
   if (turno !== gan[cual]) return;
   if (Object.values(d).some(x => x.error)) {
