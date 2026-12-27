@@ -5937,7 +5937,7 @@ async function planRpcChofer(nombre, args, textoBien, en) {
   try { r = await db.rpc(nombre, args); }
   catch (e) { r = { error: e }; }
   if (token !== plan.token) return;
-  planAvisar(r.error ? 'No se pudo asignar: ' + (textoFallo(r.error) || 'revisa tu conexión') : textoBien(r.data), !r.error, en);
+  planAvisar(r.error ? 'No se pudo guardar: ' + (textoFallo(r.error) || 'revisa tu conexión') : textoBien(r.data), !r.error, en);
   await planCargar(true);
 }
 function planAsignar(k, conductor) {
@@ -5979,6 +5979,13 @@ function planGuardarOtra() {
   if (planHaceRato(v) && !confirm('El gasto se registra ya y este cambio no se deshace desde aquí. ¿Guardar?')) return;
   return planRpcChofer('admin_extra_otra_persona', { p_id: v.id, p_nombre: nombre, p_pago: pago }, (t) => { plan.otra = null; return t || 'Guardado.'; }, v.id);
 }
+// el chofer lo hizo y olvidó tocar «Iniciar»: se registra con su día y su hora
+function planHecho(k) {
+  const v = planViaje(k);
+  if (!v?.id || !v.conductor_id || !planPuedeOtra(v) || planBloqueado() || planCambios()) return;
+  if (!confirm('¿Registrar que ' + (v.chofer || 'el chofer') + ' hizo este viaje? Cuenta para su pago y para la factura de la empresa. No se deshace desde aquí.')) return;
+  return planRpcChofer('admin_extra_hecho', { p_id: v.id }, (t) => t || 'Viaje registrado.', v.id);
+}
 function planOtraHtml(v) {
   if (!plan.esAdmin || !v.id) return '';
   if (plan.otra?.id === v.id) {
@@ -5989,7 +5996,9 @@ function planOtraHtml(v) {
   }
   const fijo = planFijo(v);
   if (v.externo) return `<div class="flex flex-wrap items-center gap-2"><p class="text-sm text-slate-300">${fijo ? '' : esc(v.chofer || '') + ' · '}Se le paga ${usd(v.externo_pago)} · va a Gastos operativos</p>${!fijo || planPuedeOtra(v) ? planBoton('otra-cambiar-' + v.k, `planOtra(${v.k})`, 'Cambiar') : ''}</div>`;
-  return fijo && planPuedeOtra(v) ? planBoton('otra-abrir-' + v.k, `planOtra(${v.k})`, 'Lo hizo otra persona') : '';
+  if (!fijo || !planPuedeOtra(v)) return '';
+  const suyo = v.conductor_id ? planBoton('hecho-' + v.k, `planHecho(${v.k})`, 'Sí lo hizo ' + esc(v.chofer || 'el chofer'), 'bg-emerald-600 hover:bg-emerald-500', planCambios() ? 'disabled' : '') : '';
+  return `${v.conductor_id ? '<p class="text-sm text-amber-300">No quedó registrado: nadie tocó «Iniciar».</p>' : ''}<div class="flex flex-wrap gap-2">${suyo}${planBoton('otra-abrir-' + v.k, `planOtra(${v.k})`, 'Lo hizo otra persona')}</div>`;
 }
 function planAsignarSemana() {
   const conductor = $('plan-faltan').value;
