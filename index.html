@@ -6712,6 +6712,15 @@ function quincenaC(dia = hoy()) {
   const fin = new Date(Date.UTC(Number(a), Number(m), 0)).toISOString().slice(8, 10);
   return Number(d) <= 15 ? { desde: `${a}-${m}-01`, hasta: `${a}-${m}-15` } : { desde: `${a}-${m}-16`, hasta: `${a}-${m}-${fin}` };
 }
+// Quita los viajes que ya van en la factura de OTRO período, para no cobrarlos dos veces
+async function sinFacturados(viajes, desde, hasta) {
+  const ids = viajes.map(x => x.id).filter(Boolean);
+  if (!ids.length) return { data: viajes };
+  const { data, error } = await db.from('facturas_empresas_renglones').select('viaje_id, facturas_empresas(desde, hasta)').in('viaje_id', ids);
+  if (error) return { error };
+  const ya = new Set((data || []).filter(r => r.facturas_empresas && !(r.facturas_empresas.desde === desde && r.facturas_empresas.hasta === hasta)).map(r => r.viaje_id));
+  return { data: viajes.filter(x => !ya.has(x.id)) };
+}
 // Pago quincenal = mitad de la base mensual + servicios extra de la quincena
 function pagoQuincenaC(viajes, dias = []) {
   const q = quincenaC();
@@ -6852,8 +6861,10 @@ async function cargarInicioC() {
       if (hoyV) ponerViajesC(hoyV); else if (!viajesFirma) viajesFalla = true;
     }
     const viajes = (vj.data || []).filter(x => x.estado !== 'Cancelado');
+    const q = quincenaC(), porCobrar = vj.error ? vj : await sinFacturados(viajes, q.desde, q.hasta);
+    if (ctx !== clienteCtx) return;
     const semana = viajes.filter(x => esExtraC(x) && x.fecha >= inicioSemana() && x.fecha <= hoy());
-    kpiC = { viajes: vj.error ? null : semana.length, pago: vj.error ? null : pagoQuincenaC(viajes, dias), pend: pend.count ?? 0, factura: facturaDeHoy(fac.data, hoy()), deben: facturasVencidasC(fac.data, hoy()) };
+    kpiC = { viajes: vj.error ? null : semana.length, pago: porCobrar.error ? null : pagoQuincenaC(porCobrar.data, dias), pend: pend.count ?? 0, factura: facturaDeHoy(fac.data, hoy()), deben: facturasVencidasC(fac.data, hoy()) };
     pintarKpisC(0);
     cargarGraficoC(kpiC.pago);   // sin await
     pintarRutasMapaC();
@@ -7057,10 +7068,12 @@ async function cargarCobrosC() {
     if (tieneOpcionC('dias_no_trabajados')) pintarListaDiasC(dias);
     if (error) throw new Error(error.message);
     const todos = data || [];
+    const q = quincenaC(), porCobrar = await sinFacturados(todos, q.desde, q.hasta);
+    if (porCobrar.error) throw new Error(porCobrar.error.message);
     const delMes = todos.filter(x => x.fecha >= mesDesde && x.fecha <= hoy());
     const desc = descuentoDias(dias, mesDesde, mesDesde.slice(0, 8) + '31', baseC());
     const mes = sumaCobroC(delMes) + baseC() - desc;
-    kpisCobrosC = { pago: pagoQuincenaC(todos, dias),
+    kpisCobrosC = { pago: pagoQuincenaC(porCobrar.data, dias),
       mes: tarjeta('Cobro estimado (mes)', dias === null ? '-' : usd(mes), dias === null ? SIN_DIAS : desc ? 'Viajes del mes + base mensual ' + usd(baseC()) + ' − días no trabajados ' + usd(desc) : 'Viajes del mes + base mensual completa', 'text-emerald-300') };
     pintarKpisCobrosC();
     const e = empresaC;
@@ -8198,7 +8211,7 @@ async function generarFacturaE() {
   $('fe-generar').disabled = true;
   const ini = inicioCorte(desde, hasta);
   const [v, sp, dn] = await Promise.all([
-    db.from('viajes').select('fecha, hora, pasajeros, origen, destino, monto_cobro_usd')
+    db.from('viajes').select('id, fecha, hora, pasajeros, origen, destino, monto_cobro_usd')
       .eq('empresa_id', emp.id).eq('estado', 'Completado').gt('monto_cobro_usd', 0).gte('fecha', ini).lte('fecha', hasta).order('fecha').order('hora'),
     db.from('solicitudes').select('id', { count: 'exact', head: true }).eq('empresa_id', emp.id).eq('tipo', 'servicio_extra')
       .not('servicio_finalizado_en', 'is', null).is('viaje_id', null)
@@ -8206,11 +8219,12 @@ async function generarFacturaE() {
       .or(`and(fecha.gte.${ini},fecha.lte.${hasta}),and(fecha.is.null,servicio_finalizado_en.gte.${ini}T00:00:00-04:00,servicio_finalizado_en.lte.${hasta}T23:59:59-04:00)`),
     db.rpc('admin_dias_no_trabajados'),
   ]);
+  const nuevos = v.error ? v : await sinFacturados(v.data || [], desde, hasta);
   $('fe-generar').disabled = false;
   if (turno !== turnoFE) return;
-  if (v.error || sp.error || dn.error) return decir(['No se pudo generar: ' + textoFallo(v.error || sp.error || dn.error)]);
+  if (nuevos.error || sp.error || dn.error) return decir(['No se pudo generar: ' + textoFallo(nuevos.error || sp.error || dn.error)]);
   // Las rutas diarias van en la base (cobro 0): solo se listan los servicios que se cobran aparte
-  const viajes = v.data || [], mensual = Number(emp.tarifa_base_mensual_usd || 0);
+  const viajes = nuevos.data, mensual = Number(emp.tarifa_base_mensual_usd || 0);
   const b = mensual > 0 ? basePeriodoE(mensual, desde, hasta) : null;
   const base = b ? round2(b.monto) : 0, extras = round2(viajes.reduce((s, x) => s + Number(x.monto_cobro_usd), 0));
   const dias = diasEntre((dn.data || []).filter(d => d.empresa_id === emp.id), desde, hasta).sort((a, b) => a.fecha.localeCompare(b.fecha));
