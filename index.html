@@ -5444,7 +5444,7 @@ let entradaEV = 0, lecturaEV = 0, leidaEV = 0, viajesPedidosEV = 0, viajesLeidos
 const esDiaria = (turno) => turno === 'Tarde' || turno === 'Noche';
 const nombreTurno = (r) => esDiaria(r.turno) ? 'Ruta de ' + r.turno.toLowerCase() : r.nombre + (r.turno ? ' ' + r.turno.toLowerCase() : '');
 // Donde hay varias para elegir, las de tarde y noche se distinguen por el chofer
-const nombreConChofer = (r, chofer) => nombreTurno(r) + (esDiaria(r.turno) ? ' · ' + (chofer || 'sin chofer') : '');
+const nombreConChofer = (r, chofer) => nombreTurno(r) + ' · ' + (chofer || 'sin chofer');
 // Paradas de hoy: si la oficina cargó una lista para hoy, manda esa; si no, la fija (misma regla que _paradas_efectivas)
 const paradasDeHoy = (r) => (r.ruta_paradas_dia?.length ? r.ruta_paradas_dia : r.ruta_paradas || []).slice().sort((a, b) => a.orden - b.orden);
 // Pasajeros que avisaron que hoy no viajan (misma regla que _paradas_que_viajan). Devuelve turno => ids:
@@ -6935,7 +6935,7 @@ function pintarTurnosC() {
   $('c-leyenda').innerHTML = botonesTurnoHtml(turno, 'elegirTurnoC')
     + (del.length > 1 ? `<div class="w-full flex flex-wrap gap-2" role="group" aria-label="Rutas de ${turno.toLowerCase()}">${del.map(r =>
       chipRutaHtml(`elegirRutaC(${rutaSelC === r.id ? 'null' : "'" + esc(r.id) + "'"})`, rutaSelC === r.id,
-        compactoC() ? (esDiaria(r.turno) ? r.chofer || 'Sin chofer' : r.nombre) : nombreTurno(r) + (r.chofer ? ' · ' + r.chofer : esDiaria(r.turno) ? ' · sin chofer' : ''), colorRutaC(r.id))).join('')}</div>` : '')
+        compactoC() ? (esDiaria(r.turno) ? r.chofer || 'Sin chofer' : r.nombre + ' · ' + (r.chofer || 'sin chofer')) : nombreConChofer(r, r.chofer), colorRutaC(r.id))).join('')}</div>` : '')
     + avisoTurnoHtml(turno, del, r => !r.esViaje && !(r.paradas || []).length, 'Todavía no hay lista para hoy.');
 }
 function elegirTurnoC(turno) {
