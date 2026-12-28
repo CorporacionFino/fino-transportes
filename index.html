@@ -9225,7 +9225,7 @@ async function verViajesPorSumar() { vsum.ir = true; await mostrar('adelantos');
 
 /* ---------- Facturas de empresas: cliente (solo lectura) ---------- */
 // sesion solo sube al salir: una recarga a mitad de un envío no descarta su resultado
-const CF_NADA = () => ({ lista: [], falla: false, abierta: null, renglones: {}, msg: '', enlace: '', ocupado: false, abrioSola: false, pagos: [], metodos: [], fallaPago: false, pagar: null, forms: {}, eligiendo: null, enviando: null, aviso: null, enfocar: '', ir: null });
+const CF_NADA = () => ({ lista: [], falla: false, abierta: null, renglones: {}, msg: '', enlace: '', ocupado: false, abrioSola: false, pagos: [], metodos: [], fallaPago: false, pagar: null, forms: {}, eligiendo: null, enviando: null, aviso: null, enfocar: '', ir: null, tasa: null, tasaHora: 0 });
 const cf = { turno: 0, sesion: 0, ...CF_NADA() };
 function cfLimpiar() {
   kpisCobrosC = null;
@@ -9281,6 +9281,7 @@ async function cargarFacturasC() {
   cf.fallaPago = !!(p.error || m.error);
   if (!p.error) cf.pagos = p.data || [];
   if (!m.error) cf.metodos = (m.data || []).filter(x => !x.empresa_ids || x.empresa_ids.includes(empresa));
+  cfLeerTasa();
   const pendiente = !cf.abrioSola && cf.lista.find(f => !f.pagada);   // la lista viene de la más reciente a la más antigua
   if (pendiente) { cf.abrioSola = true; cf.abierta ||= pendiente.id; }
   cfPintar();
@@ -9328,16 +9329,35 @@ function cfArchivo(id) {
 /* Pagar una factura: datos de la oficina y comprobante. Enviarlo no la marca pagada: eso lo confirma la oficina */
 const cfForm = (id) => cf.forms[id] ||= { metodo: '', archivo: null, referencia: '', nota: '', msg: '', copiado: '' };
 const cfMetodo = (d) => cf.metodos.length === 1 ? cf.metodos[0] : cf.metodos.find(x => x.id === d.metodo);
+/* Opción «monto_bs»: al pagar en bolívares ve el monto ya calculado con la última tasa BCV y copia todos los datos juntos */
+const cfEnBs = (m) => tieneOpcionC('monto_bs') && (m?.tipo === 'Pago móvil' || m?.tipo === 'Transferencia');
+const cfMontoBs = (f, m) => cfEnBs(m) && cf.tasa ? round2(Number(f.monto_usd || 0) * cf.tasa) : null;
+async function cfLeerTasa() {
+  if (!tieneOpcionC('monto_bs') || Date.now() - cf.tasaHora < 300000) return;
+  const sesion = cf.sesion;
+  let r;
+  cf.tasaHora = Date.now();
+  try { r = await db.rpc('cliente_tasa_pago'); } catch (e) { r = { error: e }; }
+  if (sesion !== cf.sesion) return;
+  if (r.error) { cf.tasaHora = 0; cf.tasa = null; } else cf.tasa = Number(r.data) || null;   // sin tasa al día no se muestra un monto viejo
+  if (cf.pagar) cfPintar();
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && clienteCtx && cf.pagar) cfLeerTasa(); });
 function cfPagar(id) {
   cf.pagar = cf.pagar === id ? null : id; cfPintar();
+  if (cf.pagar) cfLeerTasa();
   if (cf.pagar) $('cf-pago-' + id)?.scrollIntoView({ block: 'nearest' });
 }
 function cfElegirMetodo(id, metodo) { const d = cfForm(id); d.metodo = metodo; d.copiado = ''; d.msg = ''; cfPintar(); }
 async function cfCopiar(id, campo) {
   const d = cfForm(id), m = cfMetodo(d), sesion = cf.sesion;
-  if (!m?.[campo]) return;
-  let texto = 'Copiado: ' + mpEtiqueta(m.tipo, campo) + '.';
-  try { await navigator.clipboard.writeText(m[campo]); }
+  const bs = cfMontoBs(cf.lista.find(x => x.id === id) || {}, m);
+  const valor = campo === 'monto' ? (bs === null ? '' : bs.toFixed(2).replace('.', ','))
+    : campo === 'todo' ? [m.tipo, ...['banco', 'telefono', 'cuenta', 'documento', 'titular', 'correo'].filter(k => m[k]).map(k => mpEtiqueta(m.tipo, k) + ': ' + m[k]), ...(bs === null ? [] : ['Monto: Bs ' + FMT_USD.format(bs)])].join('\n')
+    : m?.[campo];
+  if (!m || !valor) return;
+  let texto = campo === 'todo' ? 'Copiados todos los datos.' : 'Copiado: ' + (campo === 'monto' ? 'Monto' : mpEtiqueta(m.tipo, campo)) + '.';
+  try { await navigator.clipboard.writeText(valor); }
   catch (e) { texto = 'No se pudo copiar. Mantén el dedo sobre el dato para copiarlo.'; }
   if (sesion !== cf.sesion) return;
   d.copiado = texto; cfPintar();
@@ -9404,15 +9424,19 @@ function cfPagoHtml(f) {
   const caja = (dentro) => `<div id="cf-pago-${id}" class="border-t border-slate-800 pt-3 space-y-3 min-w-0">${titulo('Total: ' + usd(f.monto_usd))}${dentro}</div>`;
   if (cf.fallaPago) return caja(`<p role="alert" class="text-base sm:text-sm text-rose-400">No se pudieron cargar los datos de pago.</p><button type="button" id="cf-reintentar-${id}" class="${FZ_AZUL}" onclick="cargarFacturasC()">Reintentar</button>`);
   if (!cf.metodos.length) return caja('<p class="text-base sm:text-sm text-amber-300">La oficina todavía no ha puesto sus datos de pago. Llámanos.</p>');
+  const enBs = cfEnBs(m), bs = cfMontoBs(f, m), copiado = `<p role="status" class="text-base sm:text-sm text-emerald-300 empty:hidden">${esc(d.copiado)}</p>`;
   const filas = !m ? '' : Object.keys(MP_ETIQUETAS).filter(k => m[k]).map(k => `<div class="flex items-center justify-between gap-2 py-1">
       <div class="min-w-0"><dt class="text-slate-400">${mpEtiqueta(m.tipo, k)}</dt><dd class="text-slate-100 break-all">${esc(m[k])}</dd></div>
       <button type="button" id="cf-copiar-${id}-${k}" class="${FZ_GRIS} shrink-0" onclick="cfCopiar('${id}', '${k}')" aria-label="Copiar ${mpEtiqueta(m.tipo, k)}">Copiar</button></div>`).join('');
   const campo = (k, texto, max) => `<label class="block text-base sm:text-sm text-slate-300">${texto}<input id="cf-${k}-${id}" value="${esc(d[k])}" oninput="cfForm('${id}').${k}=this.value" maxlength="${max}" autocomplete="off" class="${FZ_CAMPO}" ${off}></label>`;
   return caja(`<fieldset class="space-y-1 min-w-0"><legend class="font-semibold text-white text-base sm:text-sm">1. Paga a una de estas cuentas</legend>${cf.metodos.map(x => `<label class="flex items-center gap-3 min-h-[44px] text-base sm:text-sm text-slate-100"><input type="radio" id="cf-m-${id}-${esc(x.id)}" name="cf-m-${id}" ${m?.id === x.id ? 'checked' : ''} onchange="cfElegirMetodo('${id}', '${esc(x.id)}')" ${off}><span class="min-w-0 break-words">${esc(x.nombre)}${x.nombre === x.tipo ? '' : ` <span class="text-slate-400">(${esc(x.tipo)})</span>`}</span></label>`).join('')}</fieldset>
-    ${m ? `${filas ? `<dl class="text-base sm:text-sm divide-y divide-slate-800">${filas}</dl>` : ''}
+    ${m && enBs ? (bs !== null ? `<div class="flex items-center justify-between gap-2 border-t border-slate-800 pt-3"><div class="min-w-0"><p class="text-base sm:text-sm text-slate-400">Monto a pagar</p>
+      <p class="text-2xl font-bold text-white break-words">Bs ${FMT_USD.format(bs)}</p><p class="text-base sm:text-sm text-slate-400">Tasa BCV: ${String(cf.tasa).replace('.', ',')}</p></div>
+      <button type="button" id="cf-copiar-${id}-monto" class="${FZ_GRIS} shrink-0" onclick="cfCopiar('${id}', 'monto')" aria-label="Copiar monto">Copiar</button></div>` : '') + (filas ? `<button type="button" id="cf-copiar-${id}-todo" class="${FZ_AZUL} w-full sm:w-auto" onclick="cfCopiar('${id}', 'todo')">Copiar todos los datos</button>` : '') : ''}
+    ${m ? `${enBs ? copiado : ''}${filas ? `<dl class="text-base sm:text-sm divide-y divide-slate-800">${filas}</dl>` : ''}
     ${m.nota ? `<p class="text-base sm:text-sm text-slate-300 break-words whitespace-pre-line">${esc(m.nota)}</p>` : ''}
-    ${m.tipo === 'Transferencia' || m.tipo === 'Pago móvil' ? '<p class="text-base sm:text-sm text-amber-300">Si pagas en bolívares, confirma la tasa con la oficina.</p>' : ''}
-    <p role="status" class="text-base sm:text-sm text-emerald-300 empty:hidden">${esc(d.copiado)}</p>` : ''}
+    ${bs === null && (m.tipo === 'Transferencia' || m.tipo === 'Pago móvil') ? '<p class="text-base sm:text-sm text-amber-300">Si pagas en bolívares, confirma la tasa con la oficina.</p>' : ''}
+    ${enBs ? '' : copiado}` : ''}
     <form onsubmit="cfEnviar(event, '${id}')" novalidate class="space-y-3 border-t border-slate-800 pt-3">${titulo('2. Carga el comprobante')}
       <p class="text-base sm:text-sm text-slate-400">PDF, JPG o PNG, hasta 10 MB.</p>
       ${d.archivo ? `<p class="text-base sm:text-sm text-slate-100 break-all">${esc(d.archivo.name)}</p>` : ''}
