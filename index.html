@@ -2062,8 +2062,8 @@ const conIcono = (k, texto) => `<span class="con-ico"><svg class="ico" viewBox="
 const GRUPOS_MENU = [
   ['hoy', 'Hoy', ['inicio']],
   ['mapa', 'Mapa', ['envivo']],
-  ['viajes', 'Rutas y viajes', ['rutas', 'tarde', 'fijos', 'viajes', 'solicitudes']],
-  ['pagos', 'Facturas y pagos', ['adelantos', 'gastos', 'metodos']],
+  ['viajes', 'Rutas y viajes', ['rutas', 'tarde', 'fijos', 'gastos', 'viajes', 'solicitudes']],
+  ['pagos', 'Facturas y pagos', ['adelantos', 'metodos']],
   ['gastos', 'Gastos', ['operativos']],
   ['pasajeros', 'Pasajeros y empresas', ['pasajeros', 'empresas', 'posibles']],
   ['carros', 'Choferes y carros', ['conductores', 'vehiculos', 'papeles']],
@@ -8010,7 +8010,7 @@ function solicitudConAcciones(s, donde, choferes) {
       ? `<button type="button" onclick="resolverSolicitud('${esc(s.id)}','Aprobada',this)" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg transition">Aprobar</button>
          <button type="button" onclick="resolverSolicitud('${esc(s.id)}','Rechazada',this)" class="text-xs bg-rose-600 hover:bg-rose-500 text-white px-3 py-1.5 rounded-lg transition">Rechazar</button>`
       : `<button type="button" onclick="resolverSolicitud('${esc(s.id)}','Atendida',this)" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg transition">Marcar atendida</button>`}</div>`;
-  return itemSolicitud(s, true).replace(/<\/li>$/, () => controlChoferHtml(s, donde, choferes) + acciones + xnCancelarHtml(s) + '</li>');
+  return itemSolicitud(s, true).replace(/<\/li>$/, () => controlChoferHtml(s, donde, choferes) + acciones + xnCobroHtml(s) + xnCancelarHtml(s) + '</li>');
 }
 
 /* ---------- Pestaña Extras: servicios extra finalizados, para ponerles el precio ---------- */
@@ -8155,7 +8155,7 @@ let sxFiltro = 'proximos';
 async function cargarExtrasEmpresas() {
   $('sx-filtros').innerHTML = [['proximos', 'Pendientes y próximos'], ['todos', 'Todos']].map(([k, t]) =>
     `<button type="button" aria-pressed="${sxFiltro === k}" onclick="sxFiltro='${k}'; cargarExtrasEmpresas()" class="chip-ruta text-sm px-3 py-1 rounded-full border ${sxFiltro === k ? 'chip-on' : ''}">${t}</button>`).join('');
-  let q = db.from('solicitudes').select('*, empresas(nombre), extras_externos(pago_usd)').eq('tipo', 'servicio_extra')
+  let q = db.from('solicitudes').select('*, empresas(nombre), extras_externos(pago_usd), extras_cobro(cobro_usd)').eq('tipo', 'servicio_extra')
     .order('fecha', { ascending: sxFiltro === 'proximos', nullsFirst: false }).order('creado_en', { ascending: false }).limit(100);
   if (sxFiltro === 'proximos') q = q.or(`estado.eq.Pendiente,fecha.gte.${hoy()}`).neq('estado', 'Rechazada');
   const [res, choferes] = await Promise.all([q, choferesExtra()]), error = res.error;
@@ -8172,7 +8172,7 @@ async function cargarExtrasEmpresas() {
 }
 
 /* ---------- Pestaña Extras: el administrador carga un servicio extra a nombre de una empresa ---------- */
-const XN_NADA = () => ({ form: null, empresas: null, choferes: [], pasajeros: [], falla: '', msg: '', ocupado: false, enfocar: '' });
+const XN_NADA = () => ({ form: null, empresas: null, choferes: [], pasajeros: [], tarifas: [], falla: '', msg: '', ocupado: false, enfocar: '' });
 const xn = { sesion: 0, ...XN_NADA() };
 function xnLimpiar() { xn.sesion++; Object.assign(xn, XN_NADA()); $('xn-cuerpo').innerHTML = ''; }
 function xnEntrar() { if (!xn.ocupado) xn.msg = ''; xnPintar(); }
@@ -8188,9 +8188,10 @@ async function xnNuevo() {
   let r;
   try {
     r = await Promise.all([
-      db.from('empresas').select('id, nombre, origen_predeterminado, conductor_habitual_id').eq('activa', true).order('nombre'),
+      db.from('empresas').select('id, nombre, origen_predeterminado, conductor_habitual_id, tarifa_por_pasajero_usd').eq('activa', true).order('nombre'),
       db.from('pasajeros').select('id, nombre, empresa_id').eq('activo', true).order('nombre'),
       db.from('conductores').select('id, nombre, perfil_id').eq('activo', true).not('perfil_id', 'is', null).order('nombre'),
+      db.from('tarifas_trabajador').select('pasajero_id, cobro_empresa_usd'),
     ]);
   } catch (e) { r = [{ error: e }]; }
   if (sesion !== xn.sesion) return;
@@ -8198,8 +8199,8 @@ async function xnNuevo() {
   const error = r.find(x => x.error)?.error;
   if (error) xn.falla = 'No se pudo abrir: ' + (textoFallo(error) || 'revisa tu conexión.');
   else {
-    [xn.empresas, xn.pasajeros, xn.choferes] = r.map(x => x.data || []);
-    xn.form = { empresa: '', fecha: hoy(), hora: '', ids: [], contar: false, num: '', origen: '', destino: '', conductor: '', externo: '', pago: '', mensaje: '', msg: '' };
+    [xn.empresas, xn.pasajeros, xn.choferes, xn.tarifas] = r.map(x => x.data || []);
+    xn.form = { empresa: '', fecha: hoy(), hora: '', ids: [], contar: false, num: '', origen: '', destino: '', conductor: '', externo: '', pago: '', cobro: '', mensaje: '', msg: '' };
     xn.enfocar = 'xn-empresa';
   }
   xnPintar();
@@ -8214,7 +8215,21 @@ function xnEmpresa(id) {
 function xnPersona(id, si) {
   xn.form.ids = xn.form.ids.filter(x => x !== id).concat(si ? [id] : []);
   $('xn-cuantos').textContent = xnCuantos();
+  xnPistaCobro();
 }
+// Lo que se cobraría sin escribir nada: la misma cuenta que hace la base al terminar; null si no hay tarifa
+function xnTarifa() {
+  const v = xn.form, n = v.contar ? Number(v.num) || 0 : v.ids.length, porPersona = xnEmpresaDe(v.empresa)?.tarifa_por_pasajero_usd;
+  const suyas = v.contar ? [] : v.ids.map(id => xn.tarifas.find(x => x.pasajero_id === id)).filter(Boolean);
+  if (n && suyas.length === n) return round2(suyas.reduce((s, x) => s + Number(x.cobro_empresa_usd), 0));
+  return porPersona != null && n ? round2(n * Number(porPersona)) : null;
+}
+function xnTextoCobro() {
+  const n = xnTarifa();
+  return n != null ? 'Si lo dejas vacío se cobra la tarifa de siempre: ' + usd(n) + '.'
+    : xnEmpresaDe(xn.form.empresa)?.tarifa_por_pasajero_usd != null ? 'Si lo dejas vacío se cobra la tarifa de siempre.' : 'Si lo dejas vacío y no hay tarifa, pones el precio al terminar.';
+}
+function xnPistaCobro() { const p = $('xn-pista-cobro'); if (p) p.textContent = xnTextoCobro(); }
 const xnCuantos = () => xn.form.ids.length ? xn.form.ids.length + (xn.form.ids.length === 1 ? ' marcada' : ' marcadas') : '';
 function xnChofer(id) { xn.form.conductor = id; xn.enfocar = id === 'otra' ? 'xn-externo' : 'xn-chofer'; xnPintar(); }
 function xnModo() { xn.form.contar = !xn.form.contar; xn.enfocar = 'xn-modo'; xnPintar(); }
@@ -8222,6 +8237,11 @@ function xnModo() { xn.form.contar = !xn.form.contar; xn.enfocar = 'xn-modo'; xn
 const XN_RESPUESTA = 'Cargado por Fino Transportes';
 const xnCancelarHtml = (s) => extraSinCerrar(s) && s.respuesta === XN_RESPUESTA
   ? `<div class="pt-1"><button type="button" onclick="xnCancelarServicio('${esc(s.id)}', this)" class="min-h-[44px] text-base sm:text-sm text-rose-300 underline">Cancelar este servicio</button></div>` : '';
+// El monto que se escribió al cargarlo; ya terminado, manda el del viaje
+const xnCobroHtml = (s) => {
+  const c = (Array.isArray(s.extras_cobro) ? s.extras_cobro[0] : s.extras_cobro)?.cobro_usd;
+  return c == null || !extraSinCerrar(s) ? '' : `<p class="text-base sm:text-sm text-slate-300">Se le cobra a la empresa: ${usd(c)}</p>`;
+};
 async function xnCancelarServicio(id, boton) {
   if (!await preguntar('¿Cancelar este servicio? Si ya tiene chofer, se le avisa.', 'Cancelar servicio', true)) return;
   boton.disabled = true;
@@ -8247,6 +8267,8 @@ async function xnGuardar(ev) {
   const externo = v.conductor === 'otra' ? v.externo.trim() : '', pago = externo ? planMonto(v.pago) : null;
   const malExterno = v.conductor === 'otra' && planMalOtra(externo, pago);
   if (malExterno) return mal(malExterno, externo ? 'xn-pago' : 'xn-externo');
+  const cobro = planMonto(v.cobro);
+  if (cobro !== null && !(cobro >= 0 && cobro <= 10000)) return mal('Revisa cuánto le cobras a la empresa.', 'xn-cobro');
   const sesion = xn.sesion;
   v.msg = ''; xn.ocupado = true; xnPintar();
   let falla = '';
@@ -8261,7 +8283,7 @@ async function xnGuardar(ev) {
     if (sesion !== xn.sesion) return;
     const { data, error } = await db.rpc('admin_crear_extra', { p_empresa: v.empresa, p_fecha: v.fecha, p_hora: v.hora, p_origen: v.origen.trim(), p_destino: v.destino.trim() || null,
       p_pasajeros: v.contar ? null : v.ids, p_numero: v.contar ? num : null, p_mensaje: v.mensaje.trim() || null, p_conductor: externo ? null : v.conductor || null,
-      ...(externo ? { p_externo: externo, p_pago: pago } : {}) });
+      ...(externo ? { p_externo: externo, p_pago: pago } : {}), ...(cobro !== null ? { p_cobro: cobro } : {}) });
     if (error) throw error;
     if (sesion !== xn.sesion) return;
     const s = (Array.isArray(data) ? data[0] : data) || {}, chofer = xn.choferes.find(c => c.id === s.aceptada_por);
@@ -8276,7 +8298,7 @@ async function xnGuardar(ev) {
 }
 function xnFormHtml() {
   const v = xn.form, off = xn.ocupado ? 'disabled' : '', rotulo = 'block text-base sm:text-sm text-slate-300';
-  const campo = (k, texto, tipo = 'text', mas = '') => `<label class="${rotulo}">${texto}<input id="xn-${k}" type="${tipo}" value="${esc(v[k])}" oninput="xn.form.${k}=this.value" autocomplete="off" class="${FZ_CAMPO}" ${mas}></label>`;
+  const campo = (k, texto, tipo = 'text', mas = '') => `<label class="${rotulo}">${texto}<input id="xn-${k}" type="${tipo}" value="${esc(v[k])}" oninput="xn.form.${k}=this.value${k === 'num' ? '; xnPistaCobro()' : ''}" autocomplete="off" class="${FZ_CAMPO}" ${mas}></label>`;
   const opcion = (valor, texto, elegido) => `<option value="${esc(valor)}" ${valor === elegido ? 'selected' : ''}>${esc(texto)}</option>`;
   const personas = v.empresa ? xnPersonas() : [];
   const quienes = v.contar ? campo('num', '¿Cuántas personas van?', 'number', 'min="1" max="60" step="1"')
@@ -8290,6 +8312,8 @@ function xnFormHtml() {
     <label class="${rotulo}">Chofer<select id="xn-chofer" onchange="xnChofer(this.value)" class="${FZ_CAMPO}">${xnHabitual() ? '' : opcion('', 'Sin chofer: lo toma el primero que lo acepte', v.conductor)}${xn.choferes.map(c => opcion(c.id, c.nombre, v.conductor)).join('')}${opcion('otra', 'Chofer externo (de fuera)', v.conductor)}</select></label>
     ${v.conductor !== 'otra' ? '' : `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${campo('externo', 'Nombre del chofer externo', 'text', 'maxlength="80"')}${campo('pago', 'Cuánto le pagas ($ a tasa BCV)', 'text', 'inputmode="decimal"')}</div>
     <p class="text-base sm:text-sm text-slate-400">Ese pago va a Gastos operativos. La empresa ve el nombre, no el pago.</p>`}
+    <div>${campo('cobro', 'Cuánto le cobras a la empresa ($)', 'text', 'inputmode="decimal" aria-describedby="xn-pista-cobro"')}
+      <p id="xn-pista-cobro" class="mt-1 text-base sm:text-sm text-slate-400">${xnTextoCobro()}</p></div>
     ${campo('mensaje', 'Nota para el chofer (opcional)', 'text', 'maxlength="1000"')}`;
   return `<form id="xn-form" onsubmit="xnGuardar(event)" novalidate class="space-y-3">
     <h3 class="font-semibold text-white">Cargar servicio extra</h3>
