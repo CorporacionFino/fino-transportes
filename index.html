@@ -1322,7 +1322,7 @@
           </div></div>
           <div id="cc-cobros" role="tabpanel" aria-labelledby="cc-tab-cobros" class="space-y-6">
           <div id="cf-bloque" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
-            <h3 class="font-semibold text-white">Tus facturas</h3>
+            <h3 id="cf-titulo" class="font-semibold text-white">Tus facturas</h3>
             <div id="cf-cuerpo" class="space-y-3"></div>
             <input type="file" id="cf-archivo" accept="application/pdf,image/jpeg,image/png" class="hidden" aria-label="Comprobante de pago" onchange="cfElegido(this)" />
           </div>
@@ -1330,7 +1330,7 @@
           <div id="c-cond" class="bg-slate-900 border border-slate-800 rounded-xl p-4">
             <h3 class="font-semibold text-white mb-2">Condiciones del servicio</h3>
             <ul id="c-condiciones" class="text-sm space-y-1"></ul>
-            <p class="text-xs text-slate-400 mt-3">Los montos son estimados con los viajes registrados. La factura final la confirma Fino Transportes.</p>
+            <p class="text-xs text-slate-400 mt-3">Los montos son estimados con los viajes registrados. <span id="cc-final">La factura final la</span> confirma Fino Transportes.</p>
           </div>
           <div id="c-mes" class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
             <div class="px-4 py-3 border-b border-slate-800"><h3 class="font-semibold text-white">Detalle del mes</h3></div>
@@ -2977,7 +2977,7 @@ function textoPasosAvisos(nombre, empresa) {
   return [
     'Hola' + (primero ? ', ' + primero : '') + '.',
     '',
-    'Activa los avisos de Fino Transportes en tu teléfono. ' + (empresa ? 'Así te enteras cuando tu transporte sale, cuando llega y cuando tu factura está lista.' : 'Así te llega un recordatorio 15 minutos antes de tu ruta y un aviso cuando te asignen un servicio.'),
+    'Activa los avisos de Fino Transportes en tu teléfono. ' + (empresa ? 'Así te enteras cuando tu transporte sale, cuando llega y cuando hay un pago pendiente.' : 'Así te llega un recordatorio 15 minutos antes de tu ruta y un aviso cuando te asignen un servicio.'),
     '',
     '1. Abre https://corporacionfino.github.io/fino-transportes/ en Chrome (Android). En iPhone ábrelo en Safari, toca Compartir, luego «Agregar a pantalla de inicio» y abre el panel desde ese icono.',
     '2. Escribe tu correo y tu contraseña y toca «Entrar».',
@@ -6327,6 +6327,8 @@ const ICONO_CLIENTE = { 'c-plan': 'tarde', 'c-inicio': 'inicio', 'c-viajes': 'ru
 /* Cada panel de cliente es personalizado: la base dice qué opciones tiene la empresa ('menu_lateral', 'turnos'). Sin ellas, el panel de siempre */
 let opcionesC = [];
 const tieneOpcionC = (o) => opcionesC.includes(o);
+// Opción «recibo_pago»: esa empresa lee «recibo de pago» donde las demás leen «factura»
+const docC = (factura, recibo) => tieneOpcionC('recibo_pago') ? recibo : factura;
 async function leerOpcionesC() {
   try {
     const { data, error } = await db.rpc('cliente_opciones');
@@ -6519,6 +6521,7 @@ async function panelCliente(p, opciones = []) {
   if (compactoC()) ponerCompactoC(true);
   $('cc-tabs').hidden = !tieneOpcionC('dias_no_trabajados');
   pintarTitulosC();
+  $('cc-final').textContent = docC('La factura final la', 'El recibo de pago final lo');
   clienteCtx = { empresaId: p.empresa_id, nombre: p.nombre_completo };
   const pantallas = TABS_CLIENTE.filter(([k]) => k !== 'c-plan' || tieneOpcionC('plan_semanal'));
   $('c-accesos').innerHTML = accesosHtmlC(pantallas.map(x => x[0]));
@@ -6822,13 +6825,14 @@ function pagoQuincenaC(viajes, dias = []) {
 const facturaDeHoy = (lista, dia) => (lista || []).find(f => cubre(f, dia));
 // Ya terminó y sigue sin pagar: se queda en Inicio (la cerrada no, porque ya sale en el aviso de arriba)
 const facturasVencidasC = (lista, dia) => (lista || []).filter(f => !f.pagada && !f.cerrada_en && f.hasta < dia && !cubre(f, dia));
+const debeTxtC = (n) => n === 1 ? docC('Factura por pagar', 'Recibo de pago pendiente') : n + docC(' facturas por pagar', ' recibos de pago pendientes');
 function tarjetaDebeC(l) {
-  return !l?.length ? '' : tarjeta(l.length === 1 ? 'Factura por pagar' : l.length + ' facturas por pagar', usd(round2(l.reduce((s, x) => s + Number(x.monto_usd || 0), 0))), l.length === 1 ? fzPeriodoTxt(l[0]) : 'Toca para verlas en Cobros', 'text-amber-300', 'c-cobros');
+  return !l?.length ? '' : tarjeta(debeTxtC(l.length), usd(round2(l.reduce((s, x) => s + Number(x.monto_usd || 0), 0))), l.length === 1 ? fzPeriodoTxt(l[0]) : 'Toca para verlas en Cobros', 'text-amber-300', 'c-cobros');
 }
 // Con una factura pendiente, el estimado solo sale si ya hay algo que cobrar
 const sobraEstimadoC = () => !!kpiC.deben?.length && !kpiC.factura && !!kpiC.pago && kpiC.pago.total === 0;
 const tarjetasQuincenaC = (p, destino = '', factura = null) => factura
-  ? tarjeta('Tu factura', usd(factura.monto_usd), fzPeriodoTxt(factura) + ' · ' + (factura.pagada ? 'Pagada' : 'Por pagar'), factura.pagada ? 'text-emerald-300' : 'text-amber-300', destino)
+  ? tarjeta(docC('Tu factura', 'Tu recibo de pago'), usd(factura.monto_usd), fzPeriodoTxt(factura) + ' · ' + (factura.pagada ? docC('Pagada', 'Pagado') : 'Por pagar'), factura.pagada ? 'text-emerald-300' : 'text-amber-300', destino)
   : tieneOpcionC('pago_semanal') ? tarjeta('Pago de esta semana', p && p.total !== null ? usd(p.total) : '-', p ? p.periodo : '', 'text-emerald-300', destino)
   : tarjeta('Servicios extra (quincena)', p ? usd(p.extras) : '-', p ? p.n + ' servicio' + (p.n === 1 ? '' : 's') + ' ' + p.periodo : '', 'text-emerald-300', destino) +
     tarjeta('Pago quincenal', p && p.total !== null ? usd(p.total) : '-',
@@ -8266,7 +8270,7 @@ function limpiarFacturaE() {
   $('factura-doc-e').classList.add('hidden'); $('fe-imprimir').classList.add('hidden'); $('fe-msg').textContent = '';
 }
 async function prepararFacturaE() {
-  const { data, error } = await db.from('empresas').select('id, nombre, rif, persona_contacto, telefono, tarifa_base_mensual_usd').eq('activa', true).order('nombre');
+  const { data, error } = await db.from('empresas').select('id, nombre, rif, persona_contacto, telefono, tarifa_base_mensual_usd, opciones_panel').eq('activa', true).order('nombre');
   if (error) { $('fe-msg').textContent = 'No se pudieron cargar las empresas: ' + textoFallo(error); return; }
   facturaEmpresas = data || [];
   const previo = $('fe-empresa').value;
@@ -8332,7 +8336,7 @@ async function generarFacturaE() {
         <img src="logo.jpg" alt="" style="height:56px;width:auto" />
         <div><h4>Fino Transportes</h4><div style="font-size:.8rem;color:#55625b">RIF: 274321250 · 0412-8809811</div></div>
       </div>
-      <div style="text-align:right"><h4>Factura de servicios${num ? ' N.º ' + esc(num) : ''}</h4>
+      <div style="text-align:right"><h4>${emp.opciones_panel?.includes('recibo_pago') ? 'Recibo de pago' : 'Factura de servicios'}${num ? ' N.º ' + esc(num) : ''}</h4>
         <div style="font-size:.8rem;color:#55625b">Emitida: ${esc(fechaC(hoy()))}<br>Período: ${esc(fechaC(desde))} al ${esc(fechaC(hasta))}</div></div>
     </div>
     <div style="margin-top:14px;font-size:.9rem"><strong>Cliente:</strong> ${esc(emp.nombre)}
@@ -8468,10 +8472,10 @@ const fdocCabeza = (derecha) => `
       <div style="text-align:right">${derecha}</div>
     </div>`;
 function fzDocHtml(f, rs, emp, resumen) {
-  const e = emp || {}, grupos = fzGrupos(rs);
+  const e = emp || {}, grupos = fzGrupos(rs), recibo = (e.opciones_panel || opcionesC).includes('recibo_pago');
   const fila = (t, v, clase = '') => `<tr class="${clase}"><td>${esc(t)}</td><td class="der">${usd(v)}</td></tr>`;
-  return `${fdocCabeza(`<h4>Factura de servicios${f.numero ? ' N.º ' + esc(f.numero) : ''}</h4>
-        <div style="font-size:.8rem;color:#55625b">Emitida: ${esc(fechaC(hoy()))}<br>Período: ${esc(fechaC(f.desde))} al ${esc(fechaC(f.hasta))}${f.vence ? '<br>Vence: ' + esc(fechaC(f.vence)) : ''}${f.pagada ? '<br><strong>Pagada' + (f.pagada_en ? ' el ' + esc(fechaC(f.pagada_en)) : '') + '</strong>' : ''}</div>`)}
+  return `${fdocCabeza(`<h4>${recibo ? 'Recibo de pago' : 'Factura de servicios'}${f.numero ? ' N.º ' + esc(f.numero) : ''}</h4>
+        <div style="font-size:.8rem;color:#55625b">${recibo ? 'Emitido' : 'Emitida'}: ${esc(fechaC(hoy()))}<br>Período: ${esc(fechaC(f.desde))} al ${esc(fechaC(f.hasta))}${f.vence ? '<br>Vence: ' + esc(fechaC(f.vence)) : ''}${f.pagada ? '<br><strong>' + (recibo ? 'Pagado' : 'Pagada') + (f.pagada_en ? ' el ' + esc(fechaC(f.pagada_en)) : '') + '</strong>' : ''}</div>`)}
     <div style="margin-top:14px;font-size:.9rem"><strong>Cliente:</strong> ${esc(e.nombre)}
       ${e.rif ? ' · <strong>RIF:</strong> ' + esc(e.rif) : ''}${e.persona_contacto ? ' · <strong>Contacto:</strong> ' + esc(e.persona_contacto) : ''}${e.telefono ? ' · <strong>Tel.:</strong> ' + esc(e.telefono) : ''}</div>
     <table><tbody>${fila('Base fija', f.base_usd, 'tot')}</tbody></table>
@@ -8547,7 +8551,7 @@ async function fzCargar() {
   let em, fa, re;
   try {
     [em, fa, re] = await Promise.all([
-      db.from('empresas').select('id, nombre, rif, persona_contacto, telefono, tarifa_base_mensual_usd, activa, forma_pago').order('nombre'),
+      db.from('empresas').select('id, nombre, rif, persona_contacto, telefono, tarifa_base_mensual_usd, activa, forma_pago, opciones_panel').order('nombre'),
       db.from('facturas_empresas').select(FZ_COLUMNAS).order('desde', { ascending: false }),
       db.from('facturas_empresas_real').select(FZ_REAL),
       fzLeerPagos(turno),
@@ -8874,7 +8878,7 @@ async function fzCerrar(si) {
 function fzRecordar() {
   const f = fzActual();
   if (!f || f.pagada) return;
-  enviarRutaWA('Hola, *' + fzNombre(f.empresa_id) + '*. 👋\n\nTe recordamos la factura de *Fino Transportes* ' + fzPeriodoTxt(f) + ':\n*' + usd(f.monto_usd) + '*\n\nPuedes ver el detalle, pagar y cargar tu comprobante aquí:\n'
+  enviarRutaWA('Hola, *' + fzNombre(f.empresa_id) + '*. 👋\n\nTe recordamos ' + (fzEmpresa(f.empresa_id)?.opciones_panel?.includes('recibo_pago') ? 'el recibo de pago' : 'la factura') + ' de *Fino Transportes* ' + fzPeriodoTxt(f) + ':\n*' + usd(f.monto_usd) + '*\n\nPuedes ver el detalle, pagar y cargar tu comprobante aquí:\n'
     + location.href.split(/[?#]/)[0] + '\n\nSi ya pagaste, carga tu comprobante. ¡Gracias! 💚', fzEmpresa(f.empresa_id)?.telefono);
 }
 function fzElegirArchivo() { if (!fz.ocupado) $('fz-archivo').click(); }
@@ -9233,7 +9237,7 @@ function pintarCobroC() {
   const l = cob.lista, f = l[0], el = $('c-cobro');
   el.hidden = !f || !$('c-cobros').classList.contains('hidden');
   el.innerHTML = !f ? '' : `<div class="flex items-center justify-between gap-4 border-y border-slate-800 py-4">
-    <p class="min-w-0 text-base font-semibold text-amber-300 break-words">${l.length === 1 ? 'Factura por pagar' : l.length + ' facturas por pagar'}${l.length === 1 ? '<span class="hidden sm:inline"> ' + esc(fzPeriodoTxt(f)) + '</span>' : ''}: ${usd(round2(l.reduce((s, x) => s + Number(x.monto_usd || 0), 0)))}</p>
+    <p class="min-w-0 text-base font-semibold text-amber-300 break-words">${debeTxtC(l.length)}${l.length === 1 ? '<span class="hidden sm:inline"> ' + esc(fzPeriodoTxt(f)) + '</span>' : ''}: ${usd(round2(l.reduce((s, x) => s + Number(x.monto_usd || 0), 0)))}</p>
     <button type="button" class="${FZ_AZUL} shrink-0" onclick="irCobroC('${esc(f.id)}')">Pagar</button></div>`;
 }
 async function cargarCobroC() {
@@ -9412,14 +9416,15 @@ function cfPagoHtml(f) {
       <button type="submit" id="cf-enviar-${id}" class="${FZ_AZUL}" ${off}>${cf.enviando === f.id ? 'Enviando…' : 'Enviar comprobante'}</button></form>`);
 }
 function cfPintar() {
+  $('cf-titulo').textContent = docC('Tus facturas', 'Tus recibos de pago');
   // Recogido: a la vista las que faltan por pagar (o la última) y las demás en «Facturas anteriores»
   const vista = !compactoC() ? cf.lista : cf.lista.some(f => !f.pagada) ? cf.lista.filter(f => !f.pagada) : cf.lista.slice(0, 1);
   const otras = (cf.lista || []).filter(f => !vista.includes(f));
   $('cf-bloque').classList.toggle('hidden', !cf.falla && !cf.lista.length);
   const boton = (clase, accion, texto, id = '', extra = '') => `<button type="button"${id ? ` id="${id}"` : ''} class="${clase}" onclick="${accion}" ${extra} ${cf.ocupado ? 'disabled' : ''}>${texto}</button>`;
-  cf.enfocar = pintarConFoco($('cf-cuerpo'), cf.falla ? `<p class="text-base sm:text-sm text-rose-400">No se pudieron cargar tus facturas.</p>${boton(FZ_AZUL, 'cargarFacturasC()', 'Reintentar')}`
+  cf.enfocar = pintarConFoco($('cf-cuerpo'), cf.falla ? `<p class="text-base sm:text-sm text-rose-400">No se pudieron cargar tus ${docC('facturas', 'recibos de pago')}.</p>${boton(FZ_AZUL, 'cargarFacturasC()', 'Reintentar')}`
     : `<p role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(cf.msg)}</p>${fzEnlaceHtml(cf.enlace)}
-    ${cfListaHtml(vista, boton)}${otras.length ? plegadoHtml('facturas', '<span class="font-semibold text-white">Facturas anteriores</span>', String(otras.length), cfListaHtml(otras, boton)) : ''}`, cf.enfocar);
+    ${cfListaHtml(vista, boton)}${otras.length ? plegadoHtml('facturas', '<span class="font-semibold text-white">' + docC('Facturas anteriores', 'Recibos anteriores') + '</span>', String(otras.length), cfListaHtml(otras, boton)) : ''}`, cf.enfocar);
 }
 function cfListaHtml(lista, boton) {
   return `<ul class="divide-y divide-slate-800">${lista.map(f => {
@@ -9428,8 +9433,8 @@ function cfListaHtml(lista, boton) {
       const verBoton = ver ? boton(FZ_GRIS, `cfVerPago('${esc(p.id)}')`, 'Ver comprobante', 'cf-ver-' + id) : '';
       const pagar = f.pagada ? '' : boton(revisando ? FZ_GRIS : FZ_AZUL, `cfPagar('${id}')`, cf.pagar === f.id ? 'Ocultar datos de pago' : revisando ? 'Cambiar comprobante' : 'Pagar', 'cf-pagar-' + id, `aria-expanded="${cf.pagar === f.id}"`);
       return `<li class="py-3 space-y-3">
-      <div class="flex flex-wrap items-center justify-between gap-2"><div><p class="text-slate-100">Factura ${esc(fzPeriodoTxt(f))}</p>
-        <span class="inline-block text-base sm:text-sm px-2 py-0.5 rounded-full border ${f.pagada ? OK : WARN}">${f.pagada ? 'Pagada' : 'Por pagar'}</span></div>
+      <div class="flex flex-wrap items-center justify-between gap-2"><div><p class="text-slate-100">${docC('Factura', 'Recibo de pago')} ${esc(fzPeriodoTxt(f))}</p>
+        <span class="inline-block text-base sm:text-sm px-2 py-0.5 rounded-full border ${f.pagada ? OK : WARN}">${f.pagada ? docC('Pagada', 'Pagado') : 'Por pagar'}</span></div>
         <div><span class="text-2xl font-bold text-white whitespace-nowrap">${usd(f.monto_usd)}</span><p class="text-base sm:text-sm text-slate-400">${fzPartesTxt(f)}</p></div></div>
       ${revisando ? `<p role="status" class="text-base sm:text-sm text-amber-300">Comprobante enviado el ${esc(cpFecha(p.creado_en))}. La oficina lo está revisando.</p>`
         : !f.pagada && p?.estado === 'Rechazado' ? `<p role="alert" class="text-base sm:text-sm text-rose-400 break-words">La oficina no aceptó el comprobante: ${esc(p.motivo)}</p>` : ''}
