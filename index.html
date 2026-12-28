@@ -6521,6 +6521,8 @@ async function panelCliente(p, opciones = []) {
   if (compactoC()) ponerCompactoC(true);
   $('cc-tabs').hidden = !tieneOpcionC('dias_no_trabajados');
   pintarTitulosC();
+  // Pago semanal: cada viaje entra solo en su recibo; los estimados con base mensual y las condiciones sobran
+  ['c-cobros-kpis', 'c-cond'].forEach(id => $(id).classList.toggle('hidden', tieneOpcionC('pago_semanal')));
   $('cc-final').textContent = docC('La factura final la', 'El recibo de pago final lo');
   clienteCtx = { empresaId: p.empresa_id, nombre: p.nombre_completo };
   const pantallas = TABS_CLIENTE.filter(([k]) => k !== 'c-plan' || tieneOpcionC('plan_semanal'));
