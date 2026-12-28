@@ -1714,6 +1714,7 @@ async function salir() {
   fzLimpiar();
   pgLimpiar();
   ganLimpiar();
+  await quitarAvisosApp();
   await db.auth.signOut();
 }
 
@@ -5146,7 +5147,7 @@ async function pintarDispositivos() {
 }
 // Desde «Falta hacer»: activar en este equipo, o decir cómo si no se puede con un toque
 async function activarAvisosAdmin() {
-  if (pushSoportado() && Notification.permission === 'denied') {
+  if (pushSoportado() && estadoAvisos() === 'bloqueado') {
     alert('Los avisos están bloqueados en este navegador. Abre los ajustes del sitio (el icono junto a la dirección), permite las notificaciones y recarga la página.');
     return;
   }
@@ -13314,6 +13315,8 @@ async function instalarApp() {
 /* ---------- Ayuda para activar los avisos ---------- */
 // 'activo', 'pedir', 'bloqueado', 'instalar' (iPhone sin la app en la pantalla de inicio) o 'nada'
 function estadoAvisos() {
+  const app = appAvisos()?.avisos();
+  if (app) return app === 'si' ? 'activo' : app === 'permiso' ? 'pedir' : 'nada';
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const instalada = navigator.standalone === true || !!window.matchMedia?.('(display-mode: standalone)').matches;
   if (ios && !instalada && !('Notification' in window && 'PushManager' in window)) return 'instalar';
@@ -13398,7 +13401,7 @@ function pintarAvisosCliente() {
   }
   // mientras la tarjeta esté a la vista, el botón de la cabecera sobra
   if (pushRevisado) $('btn-avisos').classList.toggle('hidden', (ver && !$('c-inicio').classList.contains('hidden'))
-    || !pushSoportado() || pushActivo || Notification.permission === 'denied');
+    || !pushSoportado() || pushActivo || estadoAvisos() === 'bloqueado');
 }
 function verPasosAvisosC() { verPasosC = true; pintarAvisosCliente(); }
 function posponerAvisosC() { guardarAvisosLuego(usuarioActual); pintarAvisosCliente(); }
@@ -14136,20 +14139,27 @@ async function olvideClave() {
 }
 
 /* ---------- Tocar el aviso de una ruta: el service worker abre ./?ir=ruta, o manda { ir: 'ruta' } si ya estaba abierta ---------- */
-let irPendiente = location.search.slice(1).split('&').includes('ir=ruta');   // espera a que termine de entrar
-function irAMiRuta() {
-  irPendiente = false;
-  const otros = location.search.slice(1).split('&').filter(x => x && x !== 'ir=ruta').join('&');   // lo demás y el # no se tocan
-  if (location.search.includes('ir=ruta')) history.replaceState(history.state, '', location.pathname + (otros ? '?' + otros : '') + location.hash);
+const IR_A = { 'ir=ruta': 'ruta', 'ir=extras': 'extras' };   // pestañas del chofer que un aviso puede abrir
+let irPendiente = IR_A[location.search.slice(1).split('&').find(x => IR_A[x])] || '';   // espera a que termine de entrar
+function irAMiRuta(sec = irPendiente || 'ruta') {
+  irPendiente = '';
+  const otros = location.search.slice(1).split('&').filter(x => x && !IR_A[x]).join('&');   // lo demás y el # no se tocan
+  if (location.search.slice(1).split('&').some(x => IR_A[x])) history.replaceState(history.state, '', location.pathname + (otros ? '?' + otros : '') + location.hash);
   if (rolActual !== 'conductor') return false;
   cerrarMenu(false);
-  mostrarChofer('ruta');   // sube arriba
+  mostrarChofer(sec);   // sube arriba
   return true;
+}
+// La app de choferes la llama al tocar un aviso con el panel ya abierto
+function abrirAviso(sec) {
+  if (sec !== 'ruta' && sec !== 'extras') return;
+  if (!usuarioActual) { irPendiente = sec; return; }
+  if (irAMiRuta(sec)) panelChofer();
 }
 navigator.serviceWorker?.addEventListener?.('message', (e) => {
   if (e.source?.scriptURL !== new URL('sw.js', location.href).href || e.data?.ir !== 'ruta') return;   // solo de nuestro service worker
-  if (!usuarioActual) { irPendiente = true; return; }
-  if (irAMiRuta()) panelChofer();
+  if (!usuarioActual) { irPendiente = 'ruta'; return; }
+  if (irAMiRuta('ruta')) panelChofer();
 });
 
 if (navigator.onLine === false) pintarRed(true);
@@ -14169,7 +14179,24 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 /* ---------- Notificaciones push: llegan aunque la app esté cerrada ---------- */
 var pushActivo = false;   // var: se consulta desde funciones que pueden correr antes de llegar aquí
 var pushRevisado = false;   // ya se comprobó si este dispositivo está suscrito
-function pushSoportado() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
+/* Dentro de la app de choferes los avisos los recibe la propia app, no el navegador.
+   avisos(): 'si', 'permiso' (falta aceptarlos), 'espera' (preparándose) o 'no' (este teléfono o esta versión no puede) */
+function appAvisos() {
+  const a = window.FinoApp;
+  return typeof a?.avisos === 'function' && a.avisos() !== 'no' ? a : null;
+}
+async function registrarAvisosApp(a) {
+  if (a.avisos() !== 'si') return false;
+  const { error } = await db.rpc('push_registrar_app', { p_token: a.tokenAvisos() });
+  if (error) throw error;
+  return true;
+}
+async function quitarAvisosApp() {
+  const t = appAvisos()?.tokenAvisos();
+  if (t) try { await db.rpc('push_quitar', { p_endpoint: 'fcm:' + t }); } catch (e) { console.warn('Avisos:', e); }
+}
+function repasarAvisosApp() { if (usuarioActual && appAvisos()) revisarPush(); }   // la llama la app cuando cambia el permiso o ya está lista
+function pushSoportado() { return !!appAvisos() || 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
   && location.protocol === 'https:'; }
 function claveB64(b64) {
   const pad = '='.repeat((4 - b64.length % 4) % 4);
@@ -14213,14 +14240,16 @@ document.addEventListener('visibilitychange', repasarPush);
 async function revisarPush() {
   const b = $('btn-avisos'), uid = usuarioActual;
   let activo = false;
+  const app = appAvisos();
   if (!usuarioActual || !pushSoportado()) b.classList.add('hidden');
   else {
     try {
-      if (Notification.permission === 'granted') { await asegurarSuscripcion(); activo = true; }
+      if (app) activo = await registrarAvisosApp(app);
+      else if (Notification.permission === 'granted') { await asegurarSuscripcion(); activo = true; }
     } catch (e) { console.warn('Avisos:', e); }
     if (uid !== usuarioActual) return;   // salió o entró otra cuenta mientras tanto
     pushActivo = activo;
-    b.classList.toggle('hidden', pushActivo || Notification.permission === 'denied');
+    b.classList.toggle('hidden', pushActivo || ['bloqueado', 'nada'].includes(estadoAvisos()));
   }
   pushRevisado = true; pushVisto = Date.now();
   pintarAvisosCliente();
@@ -14234,6 +14263,7 @@ async function activarPush() {
       : 'Este navegador no admite avisos con la app cerrada.');
     return;
   }
+  if (appAvisos()) { appAvisos().pedirAvisos(); return; }   // la app pregunta y luego llama a repasarAvisosApp
   b.disabled = true;
   try {
     const permiso = await Notification.requestPermission();
