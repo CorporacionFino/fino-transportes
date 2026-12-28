@@ -1858,6 +1858,8 @@ const SECCIONES = {
     campos: [
       { k: 'nombre', l: 'Nombre', t: 'text', req: true },
       { k: 'rif', l: 'RIF', t: 'text' },
+      { k: 'razon_social', l: 'Razón social (sale en la factura)', t: 'text' },
+      { k: 'domicilio_fiscal', l: 'Domicilio fiscal (sale en la factura)', t: 'text' },
       { k: 'persona_contacto', l: 'Persona de contacto', t: 'text' },
       { k: 'telefono', l: 'Teléfono', t: 'text' },
       { k: 'dia_corte', l: 'Día de corte', t: 'select', ops: () => opciones(['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo']) },
@@ -5214,7 +5216,7 @@ async function descargarCopia() {
 const HIST_PAGINA = 30;
 let histFilas = [], histMas = false, histTurno = 0, histNombres = null, histCargando = false;
 const CAMPOS_HIST = {
-  nombre: 'Nombre', nombre_completo: 'Nombre', rif: 'RIF', cedula: 'Cédula', telefono: 'Teléfono', persona_contacto: 'Persona de contacto', dia_corte: 'Día de corte',
+  nombre: 'Nombre', nombre_completo: 'Nombre', rif: 'RIF', razon_social: 'Razón social', domicilio_fiscal: 'Domicilio fiscal', cedula: 'Cédula', telefono: 'Teléfono', persona_contacto: 'Persona de contacto', dia_corte: 'Día de corte',
   tarifa_por_pasajero_usd: 'Tarifa por pasajero', tarifa_base_mensual_usd: 'Base mensual', periodo_facturacion: 'Período de facturación',
   rutas_incluidas_manana: 'Rutas de la mañana incluidas', rutas_incluidas_tarde: 'Rutas de la tarde incluidas', rutas_incluidas_noche: 'Rutas de la noche incluidas',
   origen_predeterminado: 'Origen habitual', hora_salida_predeterminada: 'Hora de salida habitual', activa: 'Activa', activo: 'Activo',
@@ -8272,7 +8274,7 @@ function limpiarFacturaE() {
   $('factura-doc-e').classList.add('hidden'); $('fe-imprimir').classList.add('hidden'); $('fe-msg').textContent = '';
 }
 async function prepararFacturaE() {
-  const { data, error } = await db.from('empresas').select('id, nombre, rif, persona_contacto, telefono, tarifa_base_mensual_usd, opciones_panel').eq('activa', true).order('nombre');
+  const { data, error } = await db.from('empresas').select('id, nombre, rif, razon_social, domicilio_fiscal, persona_contacto, telefono, tarifa_base_mensual_usd, opciones_panel').eq('activa', true).order('nombre');
   if (error) { $('fe-msg').textContent = 'No se pudieron cargar las empresas: ' + textoFallo(error); return; }
   facturaEmpresas = data || [];
   const previo = $('fe-empresa').value;
@@ -8341,8 +8343,7 @@ async function generarFacturaE() {
       <div style="text-align:right"><h4>${emp.opciones_panel?.includes('recibo_pago') ? 'Recibo de pago' : 'Factura de servicios'}${num ? ' N.º ' + esc(num) : ''}</h4>
         <div style="font-size:.8rem;color:#55625b">Emitida: ${esc(fechaC(hoy()))}<br>Período: ${esc(fechaC(desde))} al ${esc(fechaC(hasta))}</div></div>
     </div>
-    <div style="margin-top:14px;font-size:.9rem"><strong>Cliente:</strong> ${esc(emp.nombre)}
-      ${emp.rif ? ' · <strong>RIF:</strong> ' + esc(emp.rif) : ''}${emp.persona_contacto ? ' · <strong>Contacto:</strong> ' + esc(emp.persona_contacto) : ''}${emp.telefono ? ' · <strong>Tel.:</strong> ' + esc(emp.telefono) : ''}</div>
+    <div style="margin-top:14px;font-size:.9rem">${fdocCliente(emp)}</div>
     <table>
       <thead><tr><th>Concepto</th><th class="der">Monto</th></tr></thead>
       <tbody>${b ? `<tr><td>Transporte de personal, servicio fijo (base mensual ${usd(mensual)} · ${esc(b.nota)})</td><td class="der">${usd(base)}</td></tr>` : ''}
@@ -8473,13 +8474,15 @@ const fdocCabeza = (derecha) => `
       </div>
       <div style="text-align:right">${derecha}</div>
     </div>`;
+// A nombre de quién va: con domicilio fiscal, solo los datos fiscales; sin él, los de contacto
+const fdocCliente = (e) => `<strong>Cliente:</strong> ${esc(e.razon_social || e.nombre)}${e.rif ? ' · <strong>RIF:</strong> ' + esc(e.rif) : ''}` + (e.domicilio_fiscal ? '<br><strong>Domicilio fiscal:</strong> ' + esc(e.domicilio_fiscal)
+  : (e.persona_contacto ? ' · <strong>Contacto:</strong> ' + esc(e.persona_contacto) : '') + (e.telefono ? ' · <strong>Tel.:</strong> ' + esc(e.telefono) : ''));
 function fzDocHtml(f, rs, emp, resumen) {
   const e = emp || {}, grupos = fzGrupos(rs), recibo = (e.opciones_panel || opcionesC).includes('recibo_pago');
   const fila = (t, v, clase = '') => `<tr class="${clase}"><td>${esc(t)}</td><td class="der">${usd(v)}</td></tr>`;
   return `${fdocCabeza(`<h4>${recibo ? 'Recibo de pago' : 'Factura de servicios'}${f.numero ? ' N.º ' + esc(f.numero) : ''}</h4>
         <div style="font-size:.8rem;color:#55625b">${recibo ? 'Emitido' : 'Emitida'}: ${esc(fechaC(hoy()))}<br>Período: ${esc(fechaC(f.desde))} al ${esc(fechaC(f.hasta))}${f.vence ? '<br>Vence: ' + esc(fechaC(f.vence)) : ''}${f.pagada ? '<br><strong>' + (recibo ? 'Pagado' : 'Pagada') + (f.pagada_en ? ' el ' + esc(fechaC(f.pagada_en)) : '') + '</strong>' : ''}</div>`)}
-    <div style="margin-top:14px;font-size:.9rem"><strong>Cliente:</strong> ${esc(e.nombre)}
-      ${e.rif ? ' · <strong>RIF:</strong> ' + esc(e.rif) : ''}${e.persona_contacto ? ' · <strong>Contacto:</strong> ' + esc(e.persona_contacto) : ''}${e.telefono ? ' · <strong>Tel.:</strong> ' + esc(e.telefono) : ''}</div>
+    <div style="margin-top:14px;font-size:.9rem">${fdocCliente(e)}</div>
     <table><tbody>${fila('Base fija', f.base_usd, 'tot')}</tbody></table>
     <h4 style="margin-top:14px">Servicios extra</h4>
     ${grupos.map(g => `<table>
@@ -8553,7 +8556,7 @@ async function fzCargar() {
   let em, fa, re;
   try {
     [em, fa, re] = await Promise.all([
-      db.from('empresas').select('id, nombre, rif, persona_contacto, telefono, tarifa_base_mensual_usd, activa, forma_pago, opciones_panel').order('nombre'),
+      db.from('empresas').select('id, nombre, rif, razon_social, domicilio_fiscal, persona_contacto, telefono, tarifa_base_mensual_usd, activa, forma_pago, opciones_panel').order('nombre'),
       db.from('facturas_empresas').select(FZ_COLUMNAS).order('desde', { ascending: false }),
       db.from('facturas_empresas_real').select(FZ_REAL),
       fzLeerPagos(turno),
