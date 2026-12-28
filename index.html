@@ -3770,9 +3770,11 @@ const rt = { turno: 'Tarde', id: null, fecha: null, empresa: null, chofer: '', h
   rutas: [], empresas: [], pasajeros: [], conductores: [], delDia: {}, ausentes: new Set(), externos: { falla: false, lista: [] } };
 let rtBorrador = null;   // la ruta a medio armar, para reponerla al volver a la sección
 function rtApartar() {
-  if (rt.cambios) rtBorrador = { fecha: rt.fecha, turno: rt.turno, id: rt.id, empresa: rt.empresa, chofer: rt.chofer, hora: rt.hora, sel: [...rt.sel] };
+  if (rt.cambios) rtBorrador = { fecha: rt.fecha, turno: rt.turno, id: rt.id, empresa: rt.empresa, chofer: rt.chofer, hora: rt.hora, pago: rt.pago, sel: [...rt.sel] };
 }
 const rtTardes = () => rt.rutas.filter(r => r.turno === rt.turno);   // las del turno que se está viendo
+// La ruta extra de la noche (incluida en la base): se arma aquí, pero les sale a los choferes como servicio extra
+const rtExtra = () => rt.rutas.find(r => r.id === rt.id && r.extra);
 const rtHoraDef = () => rt.turno === 'Noche' ? '20:00' : '18:00';
 // Lista fija: solo la usan las rutas de mañana, para copiar sus pasajeros
 const rtFija = (r) => (r.ruta_paradas || []).slice().sort((a, b) => a.orden - b.orden).map(x => x.pasajero_id);
@@ -3786,15 +3788,17 @@ const rtSede = () => sedeRuta(rt.empresas.find(e => e.id === rt.empresa));
 async function cargarTarde(elegir) {
   rt.fecha = hoy();
   $('tarde-cuerpo').innerHTML = '<p class="text-sm text-slate-400">Cargando…</p>';
-  const [ru, em, pa, co] = await Promise.all([
+  const [ru, em, pa, co, no] = await Promise.all([
     db.from('rutas').select('id, empresa_id, nombre, turno, hora_inicio, dias, conductor_id, ruta_paradas(orden, pasajero_id)').eq('activa', true).order('nombre'),
     rtPedirEmpresas(),
     db.from('pasajeros').select('id, nombre, zona, direccion, empresa_id, lat, lng').eq('activo', true).order('nombre'),
     db.from('conductores').select('id, nombre, telefono').eq('activo', true).order('nombre'),
+    db.from('servicios_fijos').select('id, empresa_id, hora').eq('por_noche', true),
   ]);
-  const falla = ru.error || em.error || pa.error || co.error;
+  const falla = ru.error || em.error || pa.error || co.error || no.error;
   if (falla) { $('tarde-cuerpo').innerHTML = `<p class="text-sm text-rose-400">No se pudo cargar: ${esc(textoFallo(falla))} · Revisa tu conexión y vuelve a entrar.</p>`; return; }
-  Object.assign(rt, { rutas: ru.data || [], empresas: em.data || [], pasajeros: pa.data || [], conductores: co.data || [] });
+  const extras = (no.data || []).map(x => ({ id: 'extra-' + x.empresa_id, extra: true, fijo: x.id, empresa_id: x.empresa_id, nombre: 'Ruta', turno: 'Noche', hora_inicio: x.hora, horaFija: x.hora, conductor_id: null, dias: 'Lunes a viernes' }));
+  Object.assign(rt, { rutas: [...(ru.data || []), ...extras], empresas: em.data || [], pasajeros: pa.data || [], conductores: co.data || [] });
   // el turno se fija antes de pedir el día, para que ausentes y anotados sean de ese turno
   const pedida = rt.rutas.find(x => x.id === elegir);
   if (rtBorrador?.fecha === rt.fecha) rt.turno = rtBorrador.turno;
@@ -3875,13 +3879,22 @@ let tokenRT = 0;
 async function rtCargarDia() {
   const token = ++tokenRT;
   rt.cargando = true; rtResumen();   // mientras llega la lista del día no se puede guardar la anterior
-  const [dia, aus, ext, cambios] = await Promise.all([
-    db.from('ruta_paradas_dia').select('ruta_id, pasajero_id, orden').eq('fecha', rt.fecha).order('orden'), ausentesHoy(rt.fecha), leerExternosTarde(rt.fecha), reemplazosDe(rt.fecha)]);
+  const extras = rt.rutas.filter(r => r.extra);
+  const [dia, aus, ext, cambios, sol] = await Promise.all([
+    db.from('ruta_paradas_dia').select('ruta_id, pasajero_id, orden').eq('fecha', rt.fecha).order('orden'), ausentesHoy(rt.fecha), leerExternosTarde(rt.fecha), reemplazosDe(rt.fecha),
+    extras.length ? db.from('solicitudes').select('servicio_fijo_id, hora, pasajero_ids, aceptada_por, aceptada_chofer, servicio_iniciado_en, extras_noche(pago_usd)')
+      .eq('fecha', rt.fecha).in('servicio_fijo_id', extras.map(r => r.fijo)).neq('estado', 'Rechazada').order('creado_en') : { data: [] }]);
   if (token !== tokenRT) return false;
   rt.reemplazos = cambios;
   rt.cargando = false;
-  if (dia.error) { $('tarde-cuerpo').innerHTML = `<p class="text-sm text-rose-400">No se pudo cargar la lista de hoy: ${esc(textoFallo(dia.error))} · Revisa tu conexión y vuelve a entrar.</p>`; return false; }
+  if (dia.error || sol.error) { $('tarde-cuerpo').innerHTML = `<p class="text-sm text-rose-400">No se pudo cargar la lista de hoy: ${esc(textoFallo(dia.error || sol.error))} · Revisa tu conexión y vuelve a entrar.</p>`; return false; }
   rt.delDia = {}; (dia.data || []).forEach(x => (rt.delDia[x.ruta_id] ||= []).push(x.pasajero_id));
+  extras.forEach(r => {
+    const s = (sol.data || []).filter(x => x.servicio_fijo_id === r.fijo).pop();
+    const pago = [s?.extras_noche].flat()[0]?.pago_usd;
+    Object.assign(r, { conductor_id: s?.aceptada_por || null, quien: s?.aceptada_chofer || '', hora_inicio: s?.hora || r.horaFija, salio: !!s?.servicio_iniciado_en, pago: pago == null ? '' : String(pago) });
+    if (s?.pasajero_ids?.length) rt.delDia[r.id] = [...s.pasajero_ids];
+  });
   rt.ausentes = aus(rt.turno);
   rt.externos = ext;
   return true;
@@ -3898,7 +3911,7 @@ function rtPoner(id) {
     const empresa = rt.empresas.some(e => e.id === rt.empresa) ? rt.empresa : rt.empresas[0]?.id || null;
     Object.assign(rt, { empresa, chofer: '', hora: rtHoraDef(), sel: [] });
   }
-  Object.assign(rt, { cambios: false, buscar: '' });
+  Object.assign(rt, { cambios: false, buscar: '', pago: r?.pago || '' });
   pintarTarde();
 }
 function rtElegir(id) { if (rtSeguir()) rtPoner(id); }
@@ -4043,7 +4056,8 @@ function pintarTarde() {
   const guardada = !!actual && armada(actual);
   const finde = [0, 6].includes(new Date(rt.fecha + 'T00:00:00Z').getUTCDay());
   const variasEmpresas = new Set(rtTardes().map(r => r.empresa_id)).size > 1;
-  const textoRutaChip = r => [variasEmpresas ? nomEmp(r.empresa_id) : '', nomCh(r.conductor_id) || 'sin chofer', armada(r) ? '' : 'sin armar'].filter(Boolean).join(' · ');
+  const extra = rtExtra();
+  const textoRutaChip = r => [variasEmpresas ? nomEmp(r.empresa_id) : '', r.extra ? 'Extra' : '', r.extra ? r.quien || (armada(r) ? 'sin chofer' : '') : nomCh(r.conductor_id) || 'sin chofer', r.salio ? 'ya salió' : armada(r) ? '' : 'sin armar'].filter(Boolean).join(' · ');
   const foco = rtFocoK();
   $('tarde-cuerpo').innerHTML = `
     ${chips('Turno', ['Tarde', 'Noche'].map(t => chip('turno-' + t, rt.turno === t, `rtTurno('${t}')`, t)).join(''))}
@@ -4057,7 +4071,7 @@ function pintarTarde() {
     ${rtNueva() ? paso('Empresa', rt.empresas.length <= 4
       ? chips('Empresa', rt.empresas.map(e => chip('emp-' + e.id, e.id === rt.empresa, `rtEmpresa('${esc(e.id)}')`, e.nombre)).join(''))
       : `<select data-k="empresa" aria-label="Empresa" onchange="rtEmpresa(this.value)" class="${cls}">${rt.empresas.map(e => `<option value="${esc(e.id)}" ${e.id === rt.empresa ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select>`) : ''}
-    ${paso('¿Quién maneja?', chips('Chofer', rt.conductores.map(c => chipChofer(c.id, c.nombre + (ocupado(c.id) ? ' · ya lleva otra hoy' : ''))).join('') + chipChofer('', 'Sin chofer')))}
+    ${paso('¿Quién maneja?', chips('Chofer', rt.conductores.map(c => chipChofer(c.id, c.nombre + (ocupado(c.id) ? ' · ya lleva otra hoy' : ''))).join('') + (extra ? extra.quien ? '' : chipChofer('', 'El primero que la acepte') : chipChofer('', 'Sin chofer'))))}${extra ? `<label class="block text-sm font-semibold text-white">Pago al chofer ($)<input type="number" inputmode="decimal" min="0.5" max="500" step="0.5" data-k="pago" value="${esc(rt.pago)}" placeholder="Lo que cobra siempre por un extra" oninput="rt.pago=this.value;rt.cambios=true;rtResumen()" class="${cls} font-normal"></label>` : ''}
     <div id="rt-externos" class="empty:hidden"></div>
     <div>
       <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
@@ -4080,8 +4094,8 @@ function pintarTarde() {
     <div class="rt-barra border-t border-slate-800 pt-3 space-y-2">
       <p id="rt-resumen" role="status" class="text-sm text-slate-100 max-h-16 overflow-y-auto"></p>
       <div class="flex flex-wrap gap-2">
-        <button type="button" id="rt-guardar" data-k="guardar" onclick="rtGuardar()" class="rt-t w-full sm:w-auto bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-sm font-semibold px-4 py-2 rounded-lg transition">Guardar ruta de hoy</button>
-        ${guardada ? '<button type="button" data-k="nosale" onclick="rtHoyNoSale(this)" class="rt-t w-full sm:w-auto bg-slate-700 hover:bg-slate-600 disabled:opacity-50 text-white text-sm px-4 py-2 rounded-lg transition">Hoy no sale</button>' : ''}
+        <button type="button" id="rt-guardar" data-k="guardar" onclick="rtGuardar()" class="rt-t w-full sm:w-auto bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-sm font-semibold px-4 py-2 rounded-lg transition">${extra && !guardada ? 'Guardar y avisar a los choferes' : 'Guardar ruta de hoy'}</button>
+        ${guardada && !actual.salio ? '<button type="button" data-k="nosale" onclick="rtHoyNoSale(this)" class="rt-t w-full sm:w-auto bg-slate-700 hover:bg-slate-600 disabled:opacity-50 text-white text-sm px-4 py-2 rounded-lg transition">Hoy no sale</button>' : ''}
       </div>
       ${!guardada ? '' : `<div class="flex flex-wrap items-center gap-2">
         ${telWhatsApp(rtChoferDia(actual)?.telefono) ? '<button type="button" data-k="wa-chofer" onclick="compartirRutaTarde(true)" class="rt-t rt-wa flex-1 sm:flex-none bg-slate-700 hover:bg-slate-600 disabled:opacity-50 text-white text-sm px-4 py-2 rounded-lg transition">Enviar al chofer</button>' : ''}
@@ -4141,9 +4155,11 @@ function rtResumen() {
   const chofer = rt.conductores.find(c => c.id === rt.chofer)?.nombre || 'El chofer';
   linea.textContent = !rt.sel.length ? 'Toca al menos un pasajero.'
     : !rt.hora ? 'Falta la hora de salida.'
+    : rtExtra()?.salio ? 'Esta ruta ya salió: hoy no se puede cambiar.'
+    : !rt.chofer && rtExtra() ? `Hoy, ${hora(rt.hora)} · ` + (van.length ? `Van ${van.length}: ${nombres(van)}. La hace el primer chofer que la acepte.` : 'No va nadie.') + (no.length ? ` No viaja: ${nombres(no)}.` : '')
     : !rt.chofer ? 'Falta elegir el chofer (puedes guardar sin él).'
     : `Hoy, ${hora(rt.hora)} · ` + (van.length ? `${chofer} lleva a ${van.length}: ${nombres(van)}.` : `${chofer} no lleva a nadie.`) + (no.length ? ` No viaja: ${nombres(no)}.` : '');
-  $('rt-guardar').disabled = !rt.sel.length || rt.cargando || rt.guardando;
+  $('rt-guardar').disabled = !rt.sel.length || !!rtExtra()?.salio || rt.cargando || rt.guardando;
   $('tarde-cuerpo').querySelectorAll('.rt-wa').forEach(b => { b.disabled = rt.cambios || rt.cargando || rt.guardando; });   // se envía lo guardado
   $('rt-wa-nota')?.classList.toggle('hidden', !rt.cambios);
 }
@@ -4161,6 +4177,7 @@ async function rtGuardar() {
   if (!rt.hora) { alert('Falta la hora de salida.'); return; }
   if (!rt.sel.length) { alert('Agrega al menos un pasajero.'); return; }
   if (!rtSigueSiendoHoy()) return;
+  if (rtExtra()) return rtGuardarExtra(rtExtra());
   const nueva = rtNueva(), turno = rt.turno;
   rt.guardando = true; rtResumen();
   const { data, error } = await db.rpc('admin_montar_ruta_tarde', { p_ruta_id: rt.id, p_empresa_id: rt.empresa, p_nombre: 'Ruta', p_conductor_id: rt.chofer || null,
@@ -4172,14 +4189,32 @@ async function rtGuardar() {
   await cargarTarde(data);
 }
 
+async function rtGuardarExtra(r) {
+  const pago = String(rt.pago ?? '').trim() === '' ? null : Number(rt.pago);
+  if (pago !== null && !(pago > 0 && pago <= 500)) { alert('Revisa el pago al chofer, o déjalo vacío.'); return; }
+  // quien avisó que no viaja no entra en el servicio extra
+  const ids = rt.sel.filter(id => !rt.ausentes.has(id));
+  if (!ids.length) { alert('Todos avisaron que hoy no viajan.'); return; }
+  const antes = !!rt.delDia[r.id]?.length;
+  rt.guardando = true; rtResumen();
+  const { error } = await db.rpc('admin_extra_noche', { p_empresa: r.empresa_id, p_ids: ids, p_hora: rt.hora, p_conductor: rt.chofer || null, p_pago: pago });
+  rt.guardando = false; rtResumen();
+  if (error) { alert('No se pudo guardar: ' + textoFallo(error)); return; }
+  rt.cambios = false;
+  alert(rt.chofer ? 'Guardado. Le aparece al chofer en sus servicios extra.' : (antes ? 'Guardado.' : 'Listo.') + ' Ya les aparece a los choferes y la hace el primero que la acepte. Si alguno no tiene notificaciones, envíasela con «Compartir».');
+  await cargarTarde(r.id);
+}
+
 async function rtHoyNoSale(btn) {
   if (rt.cargando || rt.guardando || !rtSigueSiendoHoy()) return;
   if (!confirm('¿Hoy no sale esta ruta? Se borra la lista de hoy.')) return;
   btn.disabled = true; rt.guardando = true; rtResumen();
-  const { error } = await db.rpc('admin_guardar_paradas_dia', { p_ruta_id: rt.id, p_fecha: hoy(), p_ids: [] });
+  const extra = rtExtra();
+  const { error } = extra ? await db.rpc('admin_extra_noche_no_sale', { p_empresa: extra.empresa_id })
+    : await db.rpc('admin_guardar_paradas_dia', { p_ruta_id: rt.id, p_fecha: hoy(), p_ids: [] });
   btn.disabled = false; rt.guardando = false; rtResumen();
   if (error) { alert('No se pudo: ' + textoFallo(error)); return; }
-  alert('Listo: hoy esta ruta no sale.' + await textoAvisoTarde(rt.id));
+  alert('Listo: hoy esta ruta no sale.' + (extra ? '' : await textoAvisoTarde(rt.id)));
   await cargarTarde(rt.id);
 }
 
