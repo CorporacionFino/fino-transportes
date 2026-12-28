@@ -12016,9 +12016,23 @@ async function iniciarGPS() {
   if (!navigator.geolocation) { msgGps('Este navegador no permite compartir la ubicación.', 'aviso'); return; }
   if (!(await idConductor())) { msgGps('Tu usuario no está vinculado a un chofer; no se puede compartir la ubicación.', 'aviso'); return; }
   msgGps('Pidiendo acceso a tu ubicación...', 'aviso');
+  seguirGPS();
+  await pantallaEncendida();
+}
+function seguirGPS() {
+  if (gpsId !== null) navigator.geolocation.clearWatch(gpsId);
+  gpsUlt = 0;   // la primera lectura se envía enseguida
   gpsId = navigator.geolocation.watchPosition(enviarPosicion, errorGPS,
     { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
-  try { gpsLock = await navigator.wakeLock?.request('screen'); } catch { /* sin bloqueo de pantalla */ }
+}
+// El teléfono suelta este permiso cada vez que se sale de la app: hay que volver a pedirlo al regresar
+async function pantallaEncendida() {
+  if (gpsLock && !gpsLock.released) return;
+  try {
+    const l = await navigator.wakeLock?.request('screen');
+    if (gpsId === null || (gpsLock && !gpsLock.released)) await l?.release();   // terminó o ya había otro mientras se pedía
+    else gpsLock = l || null;
+  } catch { /* el teléfono no lo permite */ }
 }
 
 async function enviarPosicion(pos) {
@@ -12036,7 +12050,7 @@ async function enviarPosicion(pos) {
     actualizado_en: new Date().toISOString(),
   });
   if (error) msgGps('No se pudo enviar tu ubicación: ' + textoFallo(error), 'aviso');
-  else msgGps('Compartiendo tu ubicación en vivo con la oficina · ' + horaLocal(new Date().toISOString()) + '. Mantén esta pantalla abierta.', 'ok');
+  else msgGps('Compartiendo tu ubicación en vivo con la oficina · ' + horaLocal(new Date().toISOString()) + '. Mantén esta pantalla abierta: si bloqueas el teléfono o abres otra app, se pausa.', 'ok');
 }
 
 function errorGPS(e) {
@@ -12056,10 +12070,11 @@ async function detenerGPS(borrar) {
   }
 }
 
-document.addEventListener('visibilitychange', async () => {
-  if (document.visibilityState === 'visible' && gpsId !== null && !gpsLock) {
-    try { gpsLock = await navigator.wakeLock?.request('screen'); } catch {}
-  }
+// Al volver a la app con un recorrido en curso, la ubicación se retoma sin que el chofer toque nada
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || gpsId === null) return;
+  seguirGPS();
+  pantallaEncendida();
 });
 
 /* =====================================================================
