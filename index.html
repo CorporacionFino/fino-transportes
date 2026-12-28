@@ -3252,11 +3252,14 @@ function cuentaQuincena({ dia, rango, facturas, reales, pagos, viajes, empresas,
 
   // Cuentan todas las facturas que caben completas en el rango; las que se cruzan y no caben se avisan
   // Las facturas semanales pueden caer entre dos quincenas: esas cuentan renglón por renglón, por su fecha
+  // Igual las que se cruzan con el corte, si todo su monto está en renglones con fecha
   const semanales = new Set((empresas.data || []).filter(pagaSemanal).map(e => e.id));
-  const porPeriodo = (facturas.data || []).filter(d => !semanales.has(d.empresa_id));
+  const seCruza = (d) => d.desde <= hasta && d.hasta >= desde && !(d.desde >= desde && d.hasta <= hasta);
+  const porRenglon = (d) => semanales.has(d.empresa_id) || (seCruza(d) && !Number(d.base_usd) && (renglonesCobro?.data || []).some(r => r.factura_id === d.id));
+  const porPeriodo = (facturas.data || []).filter(d => !porRenglon(d));
   const docsE = porPeriodo.filter(d => d.desde >= desde && d.hasta <= hasta);
   const porEmpresa = new Set(docsE.map(d => d.empresa_id));
-  const otrasFechas = [...new Set(porPeriodo.filter(d => d.desde <= hasta && d.hasta >= desde && !(d.desde >= desde && d.hasta <= hasta))
+  const otrasFechas = [...new Set(porPeriodo.filter(seCruza)
     .map(d => (empresas.data || []).find(e => e.id === d.empresa_id)?.nombre || 'una empresa'))];
   const conBase = (empresas.data || []).filter(e => e.activa !== false && !porEmpresa.has(e.id) && Number(e.tarifa_base_mensual_usd) > 0);
   // Cada factura vigente, a lo que de verdad se recibe: los extras en la misma proporción y los céntimos a la base fija
@@ -3274,7 +3277,7 @@ function cuentaQuincena({ dia, rango, facturas, reales, pagos, viajes, empresas,
   const fija = suma(conBase, e => e.tarifa_base_mensual_usd * cambioE(e.id)) / 2;
   const sinTrabajar = conBase.reduce((t, e) => t + descuentoDias((dias.data || []).filter(d => d.empresa_id === e.id), desde, hasta, Number(e.tarifa_base_mensual_usd) / 2) * cambioE(e.id), 0);
   const enFactura = new Set(), deSemana = [];
-  (facturas.data || []).filter(d => semanales.has(d.empresa_id)).forEach(d => {
+  (facturas.data || []).filter(porRenglon).forEach(d => {
     const rs = (renglonesCobro?.data || []).filter(r => r.factura_id === d.id);
     rs.forEach(r => { if (r.viaje_id) enFactura.add(r.viaje_id); });
     const mios = rs.filter(r => cae(r.fecha)), monto = Number(d.monto_usd || 0);
@@ -3353,9 +3356,10 @@ function cuentaQuincena({ dia, rango, facturas, reales, pagos, viajes, empresas,
     otrasFechas, titulo, diaN: Math.max(1, entre(desde, dia)), diasTotal: entre(desde, hasta), notaCobro, notaPago };
 }
 
-// Las quincenas de la gráfica: de la actual hacia atrás hasta la del `desde` más viejo de las facturas, máximo 6; la más nueva primero
+// Las quincenas de la gráfica: de la actual hacia atrás hasta la más vieja con facturas, máximo 6; la más nueva primero
+// Una factura que se cruza con el corte no abre la quincena anterior: de esa solo habría una parte
 function quincenasDe(dia, facturas) {
-  const primera = (facturas || []).reduce((a, f) => f.desde < a ? f.desde : a, quincenaCorte(dia).desde);
+  const primera = (facturas || []).reduce((a, f) => { const d = quincenaCorte(f.hasta).desde; return d < a ? d : a; }, quincenaCorte(dia).desde);
   const lista = [quincenaCorte(dia)];
   while (lista.length < 6 && lista[lista.length - 1].desde > primera) {
     const d = new Date(lista[lista.length - 1].desde + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - 10);   // 10 días atrás cae siempre en el corte anterior
