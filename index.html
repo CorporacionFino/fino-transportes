@@ -2644,7 +2644,8 @@ function quienHtml(filas, conTitulo = true) {
     return `<div class="space-y-1">${conTitulo ? `<p class="font-semibold text-slate-100 break-words">${esc(titulo)}</p>` : ''}
       <ul class="text-base sm:text-sm">${g.map(p => `<li class="flex justify-between gap-3 py-1"><span class="min-w-0 break-words text-slate-200">${esc(p.pasajero)}</span>${
         p.estado === 'subio' ? `<span class="whitespace-nowrap text-emerald-300">${esc(horaLocal(p.marcado_en))}</span>`
-          : p.estado === 'no_salio' ? '<span class="whitespace-nowrap text-amber-300">No salió</span>'
+          : p.estado === 'no_salio' ? `<span class="whitespace-nowrap text-amber-300">No salió${p.marcado_en ? ' · ' + esc(horaLocal(p.marcado_en)) : ''}</span>`
+          : p.estado === 'esperando' ? `<span class="whitespace-nowrap text-slate-100">Esperándolo desde ${esc(horaLocal(p.marcado_en))}</span>`
           : '<span class="whitespace-nowrap text-slate-400">Sin marcar</span>'}</li>`).join('')}</ul></div>`;
   }).join('');
 }
@@ -12441,10 +12442,12 @@ var marcas = new Map();   // «ruta|pasajero» o «solicitud|pasajero» -> { id,
 var marcasVersion = 0, marcasSesion = 0;   // una lectura pedida antes de un toque no pisa lo que se tocó
 const claveMarca = (id, pasajero) => id + '|' + pasajero;
 const seMonto = (m) => m?.estado === 'subio' && !m.error;
+const noSalio = (m) => m?.estado === 'no_salio' && !m.error;
+const resuelto = (m) => seMonto(m) || noSalio(m);
 const sinRed = (e) => /fetch|network|load failed/i.test(e?.message || '');
 const rutaEnCurso = (rutaId) => ejecsChofer.some(e => e.ruta_id === rutaId && !e.finalizada_en);
 const marcables = (g) => g.filter(p => !p.ausente && p.pasajero_id != null);
-const sinMarcar = (g) => marcables(g).filter(p => !seMonto(marcas.get(claveMarca(g[0].ruta_id, p.pasajero_id))));
+const sinMarcar = (g) => marcables(g).filter(p => !resuelto(marcas.get(claveMarca(g[0].ruta_id, p.pasajero_id))));
 const textoSinMarcar = (nombres) => 'No marcaste a: ' + nombres.join(', ') + '. ¿Finalizar igual? Queda anotado que no los marcaste.';
 function marcasLimpiar() { marcas = new Map(); telefonos = new Map(); marcasVersion++; marcasSesion++; }
 
@@ -12481,7 +12484,8 @@ async function cargarMarcas() {
   const nuevas = new Map();
   (r.data || []).forEach(f => {
     const id = f.ruta_id || f.solicitud_id;
-    nuevas.set(claveMarca(id, f.pasajero_id), { id, esRuta: !!f.ruta_id, pasajero: f.pasajero_id, orden: f.orden, estado: f.estado, en: f.marcado_en, enviando: false, error: '' });
+    nuevas.set(claveMarca(id, f.pasajero_id), { id, esRuta: !!f.ruta_id, pasajero: f.pasajero_id, orden: f.orden, estado: f.estado, en: f.marcado_en, enviando: false, error: '',
+      ...(f.estado === 'esperando' ? { hasta: Date.now() + (f.espera_seg ?? 0) * 1000, listo: !f.espera_seg } : {}) });
   });
   marcas.forEach((m, k) => {   // las que se están enviando o fallaron siguen siendo las mismas
     if (!m.enviando && !m.error) return;
@@ -12491,6 +12495,7 @@ async function cargarMarcas() {
   const firma = (l) => JSON.stringify([...l].map(([k, m]) => [k, m.orden, m.estado, m.en, m.error, m.aviso || '']).sort());
   const igual = firma(marcas) === firma(nuevas);
   marcas = nuevas;
+  esperaReloj();
   if (!igual) pintarMarcas();   // sin cambios no se repinta: no se mueve el foco cada minuto
 }
 async function marcar(id, esRuta, pasajero, estado) {
@@ -12501,7 +12506,9 @@ async function marcar(id, esRuta, pasajero, estado) {
   // tras un fallo de conexión se vuelve a lo último confirmado, no al intento
   const antes = m.error ? m.antes : { estado: m.estado, en: m.en };
   Object.assign(m, { antes, quiere: estado, estado, en: estado ? new Date().toISOString() : null, enviando: true, error: '', aviso: '' });
+  if (estado === 'esperando') Object.assign(m, { hasta: Date.now() + ESPERA_MS, listo: false });
   marcasVersion++;
+  esperaReloj();
   pintarMarcas();
   let r;
   try { r = await db.rpc('chofer_marcar_abordaje', { p_ruta: esRuta ? id : null, p_solicitud: esRuta ? null : id, p_pasajero: pasajero, p_estado: estado }); }
@@ -12509,7 +12516,7 @@ async function marcar(id, esRuta, pasajero, estado) {
   if (marcas.get(k) !== m) return;   // cambió la sesión
   m.enviando = false;
   marcasVersion++;
-  if (!r.error) { if (estado && r.data) m.en = r.data; }
+  if (!r.error) { if (estado && r.data) m.en = r.data; if (estado === 'esperando') m.hasta = Date.now() + ESPERA_MS; }   // la base cuenta desde que le llegó
   else if (sinRed(r.error)) m.error = 'No se guardó. Revisa tu conexión.';
   else Object.assign(m, antes, { aviso: textoFallo(r.error) || 'No se guardó.' });
   pintarMarcas();
@@ -12525,15 +12532,56 @@ async function marcarTodos(rutaId) {
     await marcar(rutaId, true, p.pasajero_id, 'subio');
   }
 }
-// El botón o el estado de una persona. alLado: el «Llamar» de un extra, que comparte fila con el botón
-function marcaHtml(id, esRuta, pasajero, nombre, alLado = '') {
+/* Espera al buscar a cada quien: «Ya llegué», 5 minutos, y se puede seguir con el siguiente. La base aplica la misma regla */
+const ESPERA_MS = 5 * 60000;
+var relojEspera = null;
+const faltaEspera = (m) => Math.max(0, Math.ceil((m.hasta - Date.now()) / 1000));
+const textoEspera = (m) => { const s = faltaEspera(m); return 'Esperando · ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+function esperaReloj() {
+  const hay = [...marcas.values()].some(m => m.estado === 'esperando' && !m.listo);
+  if (hay && !relojEspera) relojEspera = setInterval(esperaTic, 1000);
+  if (!hay && relojEspera) { clearInterval(relojEspera); relojEspera = null; }
+}
+function esperaTic() {
+  let cumplio = false;
+  marcas.forEach((m, k) => {
+    if (m.estado !== 'esperando' || m.listo) return;
+    if (!faltaEspera(m)) { m.listo = cumplio = true; return; }
+    document.querySelectorAll('[data-espera="' + String(k).replace(/[^\w|-]/g, '') + '"]').forEach(e => { e.textContent = textoEspera(m); });
+  });
+  if (cumplio) { navigator.vibrate?.(300); pintarMarcas(); }
+  esperaReloj();
+}
+// lista: [{ id, nombre }] en orden. toca: es a quien va a buscar ahora. sigue: el siguiente sin resolver
+function esperaDe(id, lista, pasajero) {
+  const marca = (x) => marcas.get(claveMarca(id, x.id)), pend = lista.filter(x => !resuelto(marca(x)));
+  const i = lista.findIndex(x => x.id === pasajero), otros = pend.filter(x => x.id !== pasajero);
+  return { toca: pend[0]?.id === pasajero && !otros.some(x => marca(x)?.estado === 'esperando'),
+    sigue: (otros.find(x => lista.indexOf(x) > i) || otros[0])?.nombre || '' };
+}
+async function seguirSin(id, esRuta, pasajero) {
+  await marcar(id, esRuta, pasajero, 'no_salio');
+  const b = document.querySelector('[data-toca]');   // el siguiente de la lista
+  if (!b || !noSalio(marcas.get(claveMarca(id, pasajero)))) return;
+  b.closest('li')?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  b.focus({ preventScroll: true });
+}
+// El botón o el estado de una persona. espera: solo al buscarlos en su casa. alLado: el «Llamar» de un extra, que comparte fila con el botón
+function marcaHtml(id, esRuta, pasajero, nombre, alLado = '', espera = null) {
   const k = claveMarca(id, pasajero), m = marcas.get(k);
   const boton = (estado, texto, clase) => `<button type="button" data-marca="${esc(k)}" onclick="marcar('${esc(id)}', ${esRuta}, '${esc(pasajero)}', ${estado ? "'" + estado + "'" : 'null'})" aria-label="${texto}: ${esc(nombre)}"${m?.enviando ? ' disabled' : ''} class="min-h-[44px] disabled:opacity-50 ${clase}">${texto}</button>`;
   if (m?.error) return `<div class="flex flex-wrap items-center justify-between gap-2"><p role="alert" class="text-base sm:text-sm text-rose-400">${esc(m.error)}</p>${boton(m.quiere, 'Reintentar', 'px-4 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-base sm:text-sm')}</div>` + (alLado && `<div>${alLado}</div>`);
   const aviso = m?.aviso ? `<p role="alert" class="text-base sm:text-sm text-rose-400 break-words">${esc(m.aviso)}</p>` : '';
   if (seMonto(m)) return aviso + `<div class="flex items-center justify-between gap-3"><p class="text-base sm:text-sm text-emerald-300">Se montó a las ${esc(horaLocal(m.en))}</p>${boton(null, 'Deshacer', 'px-2 text-base sm:text-sm text-slate-300 underline')}</div>`;
+  if (noSalio(m)) return aviso + `<div class="flex items-center justify-between gap-3"><p class="text-base sm:text-sm text-amber-300">No salió. Seguiste a las ${esc(horaLocal(m.en))}</p>${boton(null, 'Deshacer', 'px-2 text-base sm:text-sm text-slate-300 underline')}</div>`;
+  const esperando = m?.estado === 'esperando', llegar = !esperando && espera?.toca;
+  const arriba = !esperando ? '' : `<div class="flex items-center justify-between gap-3">${m.listo ? '<p role="status" class="text-base sm:text-sm text-amber-300">Ya esperaste 5 minutos</p>'
+    : `<p data-espera="${esc(k)}" class="text-base sm:text-sm text-slate-100" style="font-variant-numeric:tabular-nums">${textoEspera(m)}</p>`}${boton(null, 'Deshacer', 'px-2 text-base sm:text-sm text-slate-300 underline')}</div>`;
+  const abajo = esperando && m.listo ? `<button type="button" data-marca="${esc(k)}" onclick="seguirSin('${esc(id)}', ${esRuta}, '${esc(pasajero)}')"${m.enviando ? ' disabled' : ''} class="min-h-[44px] w-full disabled:opacity-50 px-4 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-base font-semibold break-words">${espera?.sigue ? 'No salió, seguir con ' + esc(espera.sigue) : 'No salió, seguir'}</button>` : '';
+  if (llegar) alLado = boton('esperando', 'Ya llegué', 'flex-1 px-4 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-base font-semibold').replace('<button', '<button data-toca') + alLado;
   const montar = boton('subio','Ya se montó', (alLado ? 'flex-1' : 'w-full sm:w-auto') + ' px-4 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-base font-semibold');
-  return aviso + (alLado ? `<div class="flex items-stretch gap-2">${montar}${alLado}</div>` : montar);
+  const fila = alLado ? `<div class="flex items-stretch gap-2">${montar}${alLado}</div>` : montar;
+  return aviso + (esperando ? `<div class="space-y-2">${arriba}${fila}${abajo}</div>` : fila);
 }
 // Repinta solo las listas (el mapa no se toca) y deja el foco en la misma persona
 function pintarMarcas() {
@@ -12826,12 +12874,13 @@ function elegirPersonaHtml(p, o) {
 function listaRutaHtml(g, o) {
   const r = g[0], viajan = g.filter(p => !p.ausente), sede = sedeFila(r);
   const marcando = !o && rutaEnCurso(r.ruta_id);
+  const buscar = marcando && !esRegreso(r.turno) ? marcables(g).map(p => ({ id: p.pasajero_id, nombre: p.pasajero })) : null;
   // con la ruta en curso, cada persona lleva debajo «Ya se montó»; en la mañana, a quien ya subió no hace falta ir
   const persona = (p) => {
-    const conMarca = marcando && p.pasajero_id != null, montado = conMarca && seMonto(marcas.get(claveMarca(r.ruta_id, p.pasajero_id)));
+    const conMarca = marcando && p.pasajero_id != null, marca = conMarca && marcas.get(claveMarca(r.ruta_id, p.pasajero_id)), montado = conMarca && seMonto(marca), fuera = conMarca && noSalio(marca);
     // «Llamar» hasta que se monta o termina la ruta; con él, los dos botones van en columna
-    const llamar = montado || p.pasajero_id == null || rutaTerminada(r.ruta_id) ? '' : llamarHtml(telefonos.get(claveMarca(r.ruta_id, p.pasajero_id))?.tel, p.pasajero);
-    const llegar = montado && !esRegreso(r.turno) ? '' : p.lat != null && p.lng != null
+    const llamar = montado || fuera || p.pasajero_id == null || rutaTerminada(r.ruta_id) ? '' : llamarHtml(telefonos.get(claveMarca(r.ruta_id, p.pasajero_id))?.tel, p.pasajero);
+    const llegar = (montado || fuera) && !esRegreso(r.turno) ? '' : p.lat != null && p.lng != null
           ? `<a href="${enlaceLlegar(p.lat, p.lng)}" target="_blank" rel="noopener" class="${llamar ? CLASE_LADO : 'inline-flex items-center shrink-0 min-h-[44px] sm:min-h-0 text-sm sm:text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition whitespace-nowrap'}">Cómo llegar</a>`
           : '<span class="text-xs text-amber-300 whitespace-nowrap">Sin punto</span>';
     const fila = `<div class="flex items-start gap-3">
@@ -12840,7 +12889,7 @@ function listaRutaHtml(g, o) {
         </div>
         ${llamar ? `<div class="flex flex-col gap-2 shrink-0 text-center">${llegar}${llamar}</div>` : llegar}`;
     return conMarca
-      ? `<li class="px-4 py-3 space-y-2"><div class="flex items-center justify-between gap-3">${fila}</div>${marcaHtml(r.ruta_id, true, p.pasajero_id, p.pasajero)}</li>`
+      ? `<li class="px-4 py-3 space-y-2"><div class="flex items-center justify-between gap-3">${fila}</div>${marcaHtml(r.ruta_id, true, p.pasajero_id, p.pasajero, '', buscar && esperaDe(r.ruta_id, buscar, p.pasajero_id))}</li>`
       : `<li class="px-4 py-3 flex items-center justify-between gap-3">
         ${fila}
       </li>`;
@@ -12868,8 +12917,8 @@ function pintarOrden() {
   $('mr-lista').innerHTML = listaRutaHtml(g, o);
   let montados = '';
   if (!o && rutaEnCurso(g[0].ruta_id) && marcables(g).length) {
-    const total = marcables(g).length, faltan = sinMarcar(g).length;
-    montados = `<div class="px-4 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2"><p role="status" class="text-base text-slate-100">${total - faltan} de ${total} se montaron</p>${
+    const total = marcables(g).length, faltan = sinMarcar(g).length, fuera = marcables(g).filter(p => noSalio(marcas.get(claveMarca(g[0].ruta_id, p.pasajero_id)))).length;
+    montados = `<div class="px-4 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2"><p role="status" class="text-base text-slate-100">${total - faltan - fuera} de ${total} se montaron${fuera ? ' · ' + fuera + (fuera === 1 ? ' no salió' : ' no salieron') : ''}</p>${
       !manana && faltan >= 2 ? `<button type="button" id="mr-todos" onclick="marcarTodos('${esc(g[0].ruta_id)}')" class="${boton} w-full sm:w-auto bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">Se montaron todos</button>` : ''}</div>`;
   }
   $('mr-orden').innerHTML = o
@@ -13343,7 +13392,9 @@ const marcaDeParada = (solicitudId, orden) => [...marcas.values()].find(m => !m.
 const extraMarcasHtml = (paradas, s) => extraListaHtml(paradas, (p) => {
   const m = s.servicio_iniciado_en ? marcaDeParada(s.id, p.orden) : null;   // «Ya se montó» solo con el servicio iniciado
   const llamar = s.servicio_finalizado_en || seMonto(m) ? '' : llamarHtml(telefonoDeParada(s.id, p.orden)?.tel, p.nombre);
-  const dentro = m ? marcaHtml(s.id, false, m.pasajero, p.nombre, llamar) : llamar;
+  // solo si los busca y los lleva a la sede; saliendo de la sede no hay a quién esperar en su casa
+  const buscar = m && s.sede_en === 'llegada' ? paradas.map(x => ({ id: marcaDeParada(s.id, x.orden)?.pasajero, nombre: x.nombre })).filter(x => x.id != null) : null;
+  const dentro = m ? marcaHtml(s.id, false, m.pasajero, p.nombre, llamar, buscar && esperaDe(s.id, buscar, m.pasajero)) : llamar;
   return dentro ? `<div class="py-1 space-y-1">${dentro}</div>` : '';
 });
 const tarjetaExtraVacia = (titulo, texto = '') => `<li class="bg-slate-900 border border-slate-800 rounded-xl p-3 space-y-1"><p class="font-semibold text-white">${titulo}</p>${texto ? `<p class="text-sm text-slate-400">${texto}</p>` : ''}</li>`;
@@ -13395,7 +13446,7 @@ function pintarInicioExtra(mostrar) {
 async function servicioExtraIniciarFinalizar(btn, iniciar) {
   const id = btn.dataset.iniciarExtra || btn.dataset.finalizarExtra;
   if (extraOcupado) return;
-  const faltan = iniciar ? [] : (extraPas[id] || []).filter(p => { const m = marcaDeParada(id, p.orden); return m && !seMonto(m); }).map(p => p.nombre);
+  const faltan = iniciar ? [] : (extraPas[id] || []).filter(p => { const m = marcaDeParada(id, p.orden); return m && !resuelto(m); }).map(p => p.nombre);
   if (!confirm(iniciar
     ? '¿Iniciar el servicio? Se encenderá tu ubicación en vivo. Se finaliza solo al cumplir 1 hora.'
     : faltan.length ? textoSinMarcar(faltan) : '¿Finalizar el servicio? Se guardará la hora de llegada y se apagará tu ubicación.')) return;

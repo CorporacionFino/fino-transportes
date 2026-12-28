@@ -382,7 +382,8 @@
     if (VER !== 'chofer') return [];
     const fila = (rutaId, solicitudId, pasajero_id, orden) => {
       const m = marcaDe(rutaId || solicitudId, pasajero_id);
-      return { ruta_id: rutaId, solicitud_id: solicitudId, pasajero_id, orden, estado: m ? m.estado : null, marcado_en: m ? m.marcado_en : null };
+      return { ruta_id: rutaId, solicitud_id: solicitudId, pasajero_id, orden, estado: m ? m.estado : null, marcado_en: m ? m.marcado_en : null,
+        espera_seg: m && m.estado === 'esperando' ? Math.max(0, Math.round(300 - (ahora() - Real.parse(m.marcado_en)) / 1000)) : null };
     };
     const rutas = enCurso().filter(e => e.conductor_id === CARLOS).flatMap(e => filasRuta(hoyF()).filter(x => x.ruta_id === e.ruta_id && !x.ausente)
       .map(x => fila(x.ruta_id, null, x.pasajero_id, x.orden)));
