@@ -4555,6 +4555,12 @@ function textoRuta(info) {
 const sedeDe = (emp) => emp?.origen_lat != null && emp?.origen_lng != null
   ? { lat: Number(emp.origen_lat), lng: Number(emp.origen_lng), nombre: emp.origen_predeterminado || 'Punto de la empresa' } : null;
 // Con plan semanal hay viajes de entrada y de salida; sin él, siempre se sale de ahí
+// Con los viajes que se ven: a qué hora se llega ahí o se sale de ahí
+function etiquetaSede(sede, viajes) {
+  const horas = (en) => [...new Set(viajes.filter(v => v.sede_en === en).map(v => String(v.hora_inicio || '')))].sort();
+  const parte = (texto, hs) => !hs.length ? '' : texto + (hs.length < 3 && hs.every(Boolean) ? ' ' + hs.map(hora).join(' y ') : '');
+  return '<b>' + esc(sede.nombre) + '</b>' + [parte('Llegada', horas('fin')), parte('Salida', horas('inicio'))].filter(Boolean).map(x => '<br>' + esc(x)).join('');
+}
 const marcaSede = (sede, idaYVuelta) => L.circleMarker([sede.lat, sede.lng], { radius: 10, color: '#1e3a8a', weight: 3, fillColor: '#2563eb', fillOpacity: .9 })
   .bindTooltip((idaYVuelta ? 'Llegada o salida: ' : 'Salida: ') + esc(sede.nombre), { permanent: true, direction: 'top', offset: [0, -8], className: 'etiqueta-sede' });
 
@@ -5676,7 +5682,7 @@ function armarViajeEV(v, porId, choferes, fijos = []) {
   if (fijo && !puntos.length) puntos.push(...fijoPuntos(fijo, porId));
   colorViajeEV[v.id] ||= COLORES_RUTA[(rutasEV.filter(r => !r.esViaje).length + Object.keys(colorViajeEV).length) % COLORES_RUTA.length];
   const cual = v.sentido === 'entrada' ? 'Entrada' : v.sentido === 'salida' ? 'Salida' : 'Viaje';
-  return { id: v.id, esViaje: true, empresaNombre: emp?.nombre || 'Sin empresa', color: colorViajeEV[v.id], puntos, pasajeros, num: v.num_pasajeros,
+  return { id: v.id, esViaje: true, sede_en: sedeEn, empresaNombre: emp?.nombre || 'Sin empresa', color: colorViajeEV[v.id], puntos, pasajeros, num: v.num_pasajeros,
     fijo: fijo && hora(v.hora) + ' · ' + fijoQuien(fijo),
     nombre: (fijo ? fijoNombre(v) : cual + (v.hora ? ' ' + hora(v.hora) : '')) + (v.proximo ? ' · ' + fechaC(v.fecha) : ''), hora_inicio: v.hora, origen: v.origen, destino: v.destino,
     conductor_id: chofer?.id || v.aceptada_por, conductores: { nombre: v.aceptada_chofer || (v.proximo && chofer?.nombre) || null }, placa: v.aceptada_placa,
@@ -5700,7 +5706,7 @@ function ponerViajesEV(lectura) {
     if (t) { mapaEV.mapa.removeLayer(t.capa); delete trazosEV[id]; }
     if (v) dibujarEV(v);
   });
-  const firma = JSON.stringify(nuevos.map(v => [v.id, v.nombre, v.empresaNombre, v.estado, v.iniciada_en, v.finalizada_en, v.conductores.nombre, v.placa, v.origen, v.destino, v.num, v.pasajeros]));
+  const firma = JSON.stringify(nuevos.map(v => [v.id, v.nombre, v.sede_en, v.empresaNombre, v.estado, v.iniciada_en, v.finalizada_en, v.conductores.nombre, v.placa, v.origen, v.destino, v.num, v.pasajeros]));
   if (firma === viajesFirmaEV) return false;
   viajesFirmaEV = firma;
   if (rutaSelEV && !rutasEV.some(r => r.id === rutaSelEV)) rutaSelEV = null;   // queda elegida su empresa
@@ -5776,6 +5782,7 @@ function pintarSedesEV() {
       && (rutasEV.some(r => r.esViaje && r.empresaNombre === e.nombre) || (e.activa !== false && (e.opciones_panel || []).includes('viajes_en_vivo')));
     if (ver && !sedesEV[e.id]) sedesEV[e.id] = marcaSede(sede, true).addTo(mapaEV.mapa);
     if (!ver && sedesEV[e.id]) { mapaEV.mapa.removeLayer(sedesEV[e.id]); delete sedesEV[e.id]; }
+    if (ver) sedesEV[e.id].setTooltipContent(etiquetaSede(sede, rutasEV.filter(r => r.esViaje && r.empresaNombre === e.nombre && rutaVisibleEV(r.id) && (r.estado !== 'finalizada' || r.id === rutaSelEV))));
   });
   pintarHabitualesEV();
 }
@@ -6634,6 +6641,7 @@ async function refrescarViajesC() {
   const data = await leerViajesHoyC();
   if (!data || ctx !== clienteCtx || turno !== viajesTurno) return;   // sin red se queda lo último
   if (ponerViajesC(data)) { pintarRutasMapaC(); pintarVivoC(); }
+  else pintarEtiquetaSedeC();   // uno que terminó ya no cuenta
   pintarRutasHoyC();
 }
 function verViajeC(id) {
@@ -7041,8 +7049,13 @@ function elegirRutaC(id) {
   setTimeout(() => { mapaC.mapa.invalidateSize(); encuadrarMapaC(); }, 350);   // espera la animación en curso: Leaflet ignora un encuadre mientras se mueve
 }
 
+function pintarEtiquetaSedeC() {
+  if (!sedeC || !tieneOpcionC('viajes_en_vivo')) return;
+  sedeC.setTooltipContent(etiquetaSede(sedeDe(empresaC), rutasC.filter(r => r.esViaje && rutaVisibleC(r.id) && (estadoC[r.id]?.estado !== 'finalizada' || r.id === rutaSelC))));
+}
 function aplicarVistaRutaC() {
   pintarBotonesRutaC();
+  pintarEtiquetaSedeC();
   Object.entries(trazosC).forEach(([id, capa]) => {
     if (rutaVisibleC(id)) mapaC.mapa.addLayer(capa); else mapaC.mapa.removeLayer(capa);
   });
@@ -12828,7 +12841,8 @@ function ahoraHtml() {
       + aviso + `<div class="ahora-botones">${estadoRutaHtml(r, true)}${comoLlegarHtml(aviso.includes('punto de inicio</a>') ? '' : url)}</div>`);
   }
   const s = e.extra, paradas = recorridoExtra(s, extraPas[s.id] || []), primera = paradas[0];
-  const lugar = s.origen || primera?.nombre || '';
+  const casa = s.sede_en === 'llegada' && primera && /^casa de cada/i.test(s.origen || '') ? 'Casa de ' + primera.nombre : '';
+  const lugar = casa || s.origen || primera?.nombre || '';
   const url = e.enCurso ? enlaceParadasExtra(paradas) || buscarEnMapa(s.destino)
     : primera && primera.lat != null && primera.lng != null ? enlaceLlegar(primera.lat, primera.lng) : buscarEnMapa(s.origen);
   const intento = inicioExtra?.id === s.id ? inicioExtra : null;
