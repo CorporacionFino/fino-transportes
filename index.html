@@ -53,6 +53,23 @@
     :focus-visible { outline: 3px solid var(--foco) !important; outline-offset: 2px; }
     header, #pestanas, #pestanas-chofer, #vista-cliente.menu-lateral > #pestanas-cliente { --foco: #FFC93C; }   /* sobre el verde, el contorno va claro */
 
+    /* Preguntas, contraseñas y carga */
+    #dlg-pregunta { width: calc(100% - 2rem); max-width: 26rem; padding: 1.25rem; border: 1px solid var(--linea-fuerte); border-radius: var(--radio); background: var(--superficie); color: var(--tinta); }
+    #dlg-pregunta::backdrop { background: rgb(26 31 28 / .45); }
+    #pregunta-t { font-size: 1.125rem; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+    #pregunta-d { margin-top: .5rem; color: var(--tinta-3); white-space: pre-line; overflow-wrap: anywhere; }
+    #dlg-pregunta div { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.25rem; }
+    #dlg-pregunta button { flex: 1 1 9rem; min-height: 44px; padding: .5rem 1rem; border: 1px solid var(--linea-fuerte); border-radius: var(--radio); background: #fff; color: var(--tinta); font-weight: 600; }
+    #dlg-pregunta button[value="si"] { background: var(--verde-marca); border-color: var(--verde-marca); color: #fff; }
+    #dlg-pregunta button.peligro { background: var(--rojo); border-color: var(--rojo); }
+    .campo-clave { position: relative; }
+    .campo-clave input { padding-right: 5.5rem !important; }
+    .campo-clave button { position: absolute; inset: 0 0 0 auto; min-width: 44px; padding: 0 .9rem; color: var(--verde-marca); font-weight: 600; font-size: .9rem; }
+    .esq { display: block; }
+    .esq::after { content: ''; display: block; max-width: 26rem; height: 3.5rem; margin-top: .6rem; background: repeating-linear-gradient(var(--superficie-2) 0 .9rem, transparent .9rem 1.75rem); animation: esq 1.2s ease-in-out infinite alternate; }
+    @keyframes esq { to { opacity: .45; } }
+    @media (prefers-reduced-motion: reduce) { .esq::after { animation: none; } }
+
     /* Superficies */
     body .bg-slate-950 { background: var(--concreto) !important; }
     body .bg-slate-900 { background: var(--superficie) !important; }
@@ -582,7 +599,7 @@
       </div>
       <div>
         <label for="clave" class="text-xs text-slate-400">Contraseña</label>
-        <input id="clave" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')entrar()" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        <div class="campo-clave mt-1"><input id="clave" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')entrar()" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /><button type="button" data-clave="clave" aria-pressed="false" aria-label="Ver la contraseña" onclick="verClave(this)">Ver</button></div>
       </div>
       <p id="login-error" class="text-sm text-rose-400 hidden"></p>
       <button onclick="entrar()" class="w-full bg-blue-600 hover:bg-blue-500 text-white py-2 rounded-lg text-sm transition">Entrar</button>
@@ -596,13 +613,14 @@
       <p class="text-sm text-slate-400">Con esta contraseña entrarás al panel de Fino Transportes.</p>
       <form id="form-clave-nueva" class="space-y-4">
         <div>
-          <label for="cn-nueva" class="text-xs text-slate-400">Nueva contraseña (mínimo 8 caracteres)</label>
-          <input id="cn-nueva" type="password" autocomplete="new-password" required minlength="8" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          <label for="cn-nueva" class="text-xs text-slate-400">Nueva contraseña</label>
+          <div class="campo-clave mt-1"><input id="cn-nueva" type="password" autocomplete="new-password" oninput="ayudaClave('cn')" required minlength="8" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /><button type="button" data-clave="cn-nueva" aria-pressed="false" aria-label="Ver la contraseña" onclick="verClave(this)">Ver</button></div>
         </div>
         <div>
           <label for="cn-repetir" class="text-xs text-slate-400">Repite la contraseña</label>
-          <input id="cn-repetir" type="password" autocomplete="new-password" required minlength="8" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          <div class="campo-clave mt-1"><input id="cn-repetir" type="password" autocomplete="new-password" oninput="ayudaClave('cn')" required minlength="8" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /><button type="button" data-clave="cn-repetir" aria-pressed="false" aria-label="Ver la contraseña" onclick="verClave(this)">Ver</button></div>
         </div>
+        <p id="cn-ayuda" class="text-sm text-slate-400" role="status">Mínimo 8 caracteres.</p>
         <p id="cn-msg" class="text-sm hidden" aria-live="polite"></p>
         <button id="cn-enviar" type="submit" class="w-full bg-blue-600 hover:bg-blue-500 text-white py-2 rounded-lg text-sm transition">Guardar contraseña</button>
       </form>
@@ -637,16 +655,16 @@
               <h2 id="tar-fecha"></h2>
               <section aria-labelledby="pr-titulo">
                 <h3 id="pr-titulo" tabindex="-1" class="tar-grupo">Falta hacer <span id="pr-cuenta" class="cuenta-num"></span></h3>
-                <ul id="pr-lista"><li class="px-4 py-4 text-slate-400">Cargando…</li></ul>
+                <ul id="pr-lista"><li class="px-4 py-4 text-slate-400"><span class="esq">Cargando…</span></li></ul>
               </section>
               <section aria-labelledby="pj-titulo">
                 <h3 id="pj-titulo" class="tar-grupo">Próxima jornada</h3>
-                <ul id="pj-lista"><li class="px-4 py-4 text-slate-400">Cargando…</li></ul>
+                <ul id="pj-lista"><li class="px-4 py-4 text-slate-400"><span class="esq">Cargando…</span></li></ul>
               </section>
               <section aria-labelledby="rh-titulo">
                 <h3 id="rh-titulo" class="tar-grupo">Rutas de hoy</h3>
                 <p id="rh-resumen" class="text-xs text-slate-400"></p>
-                <ul id="rh-lista"><li class="px-4 py-4 text-slate-400">Cargando…</li></ul>
+                <ul id="rh-lista"><li class="px-4 py-4 text-slate-400"><span class="esq">Cargando…</span></li></ul>
               </section>
               <section aria-labelledby="qn-titulo">
                 <h3 id="qn-titulo" class="tar-grupo">La quincena</h3>
@@ -666,14 +684,14 @@
               <button type="button" class="tar-volver text-sm bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-lg" onclick="volverTareas()">Volver</button>
               <h3 id="tar-titulo" tabindex="-1" class="text-lg font-semibold text-white"></h3>
               <div id="tar-cuerpo" class="space-y-3"></div>
-              <section id="kpis" class="hidden bg-slate-900 border border-slate-800 rounded-xl overflow-hidden" aria-label="Cuentas de la quincena"><p class="p-4 text-slate-400">Cargando…</p></section>
+              <section id="kpis" class="hidden bg-slate-900 border border-slate-800 rounded-xl overflow-hidden" aria-label="Cuentas de la quincena"><p class="p-4 text-slate-400"><span class="esq">Cargando…</span></p></section>
               <section id="tar-pu" class="hidden bg-slate-900 border border-slate-800 rounded-xl overflow-hidden" aria-label="Puntualidad de las rutas">
                 <p class="px-4 py-3 text-xs text-slate-400">Solo lo ves tú. El cliente no ve la puntualidad.</p>
-                <ul id="pu-lista" class="divide-y divide-slate-800 border-t border-slate-800"><li class="px-4 py-4 text-slate-400">Cargando…</li></ul>
+                <ul id="pu-lista" class="divide-y divide-slate-800 border-t border-slate-800"><li class="px-4 py-4 text-slate-400"><span class="esq">Cargando…</span></li></ul>
               </section>
               <section id="tar-ca" class="hidden bg-slate-900 border border-slate-800 rounded-xl overflow-hidden" aria-label="Cómo califican los pasajeros">
                 <p class="px-4 py-3 text-xs text-slate-400">Solo lo ves tú. Los choferes y las empresas no lo ven.</p>
-                <ul id="cal-lista" class="divide-y divide-slate-800 border-t border-slate-800"><li class="px-4 py-4 text-slate-400">Cargando…</li></ul>
+                <ul id="cal-lista" class="divide-y divide-slate-800 border-t border-slate-800"><li class="px-4 py-4 text-slate-400"><span class="esq">Cargando…</span></li></ul>
               </section>
               <section id="ss-bloque" style="scroll-margin-top:6rem" class="hidden bg-slate-900 border border-slate-800 rounded-xl overflow-hidden" aria-labelledby="ss-titulo">
                 <div class="px-4 py-3 border-b border-slate-800">
@@ -1419,7 +1437,7 @@
                 <div class="flex flex-wrap items-center justify-between gap-2"><span class="text-xs text-slate-400">¿Quiénes no viajarán? Marca uno o varios</span>
                   <span class="flex items-center gap-3"><span id="ca-pas-n" class="text-xs text-slate-400" role="status"></span>
                     <button type="button" id="ca-pas-todos" onclick="marcarTodosC('ca-pas')" class="btn-fila text-xs text-blue-400 hover:text-blue-300 underline">Marcar todos</button></span></div>
-                <div id="ca-pas" onchange="contarMarcadosC('ca-pas')" class="mt-1 max-h-64 overflow-y-auto rounded-lg border border-slate-700 divide-y divide-slate-800"><p class="px-3 py-3 text-sm text-slate-400">Cargando…</p></div>
+                <div id="ca-pas" onchange="contarMarcadosC('ca-pas')" class="mt-1 max-h-64 overflow-y-auto rounded-lg border border-slate-700 divide-y divide-slate-800"><p class="px-3 py-3 text-sm text-slate-400"><span class="esq">Cargando…</span></p></div>
                 <p class="text-xs text-slate-400 mt-1">Ese día aparecerán como "no viaja" en la lista de su ruta.</p></fieldset>
               <div><label for="ca-fecha" class="text-xs text-slate-400">Fecha</label><input id="ca-fecha" type="date" onchange="cargarPasajerosAvisoC()" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
               <div class="sm:col-span-2"><label id="ca-msg-lbl" for="ca-msg" class="text-xs text-slate-400">Detalle (nombre del pasajero, ruta, qué pasó)</label><textarea id="ca-msg" required maxlength="1000" rows="3" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea></div>
@@ -1438,9 +1456,10 @@
         <div id="c-cuenta" class="hidden space-y-6">
           <form class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3 max-w-md" onsubmit="cambiarClaveC(event)">
             <h3 class="font-semibold text-white">Cambiar mi contraseña</h3>
-            <p class="text-xs text-slate-400">Usa al menos 8 caracteres. Elige una contraseña que no uses en otros sitios.</p>
-            <div><label for="cc-nueva" class="text-xs text-slate-400">Contraseña nueva</label><input id="cc-nueva" type="password" required minlength="8" autocomplete="new-password" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
-            <div><label for="cc-repetir" class="text-xs text-slate-400">Repite la contraseña nueva</label><input id="cc-repetir" type="password" required minlength="8" autocomplete="new-password" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
+            <p class="text-xs text-slate-400">Elige una contraseña que no uses en otros sitios.</p>
+            <div><label for="cc-nueva" class="text-xs text-slate-400">Contraseña nueva</label><div class="campo-clave mt-1"><input id="cc-nueva" type="password" oninput="ayudaClave('cc')" required minlength="8" autocomplete="new-password" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /><button type="button" data-clave="cc-nueva" aria-pressed="false" aria-label="Ver la contraseña" onclick="verClave(this)">Ver</button></div></div>
+            <div><label for="cc-repetir" class="text-xs text-slate-400">Repite la contraseña nueva</label><div class="campo-clave mt-1"><input id="cc-repetir" type="password" oninput="ayudaClave('cc')" required minlength="8" autocomplete="new-password" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /><button type="button" data-clave="cc-repetir" aria-pressed="false" aria-label="Ver la contraseña" onclick="verClave(this)">Ver</button></div></div>
+            <p id="cc-ayuda" class="text-sm text-slate-400" role="status">Mínimo 8 caracteres.</p>
             <div class="flex flex-wrap items-center gap-3">
               <button type="submit" id="cc-enviar" class="text-sm bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg transition">Guardar contraseña</button>
               <p id="cc-msg" role="status" class="text-sm"></p>
@@ -1465,6 +1484,44 @@ const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// Pregunta con botones que dicen lo que hacen. Sin <dialog> (navegadores viejos) usa la pregunta del navegador
+let preguntando = false;   // una a la vez: un doble toque no confirma dos veces
+async function preguntar(texto, boton, peligro) {
+  if (preguntando) return false;
+  preguntando = true;
+  try { return await abrirPregunta(texto, boton, peligro); } finally { preguntando = false; }
+}
+function abrirPregunta(texto, boton, peligro) {
+  if (typeof HTMLDialogElement !== 'function' || !HTMLDialogElement.prototype.showModal) return confirm(texto);
+  const d = document.createElement('dialog');
+  const titulo = (texto.match(/¿[^?]*\?/) || [texto])[0], detalle = texto.replace(titulo, '').trim();
+  d.id = 'dlg-pregunta';
+  d.setAttribute('aria-labelledby', 'pregunta-t');
+  if (detalle) d.setAttribute('aria-describedby', 'pregunta-d');
+  d.innerHTML = `<p id="pregunta-t">${esc(titulo)}</p>${detalle ? `<p id="pregunta-d">${esc(detalle)}</p>` : ''}
+    <div><button type="button" value="no">No, volver</button><button type="button" value="si" class="${peligro ? 'peligro' : ''}">${esc(boton)}</button></div>`;
+  document.body.appendChild(d);
+  return new Promise((listo) => {
+    d.addEventListener('close', () => { d.remove(); listo(d.returnValue === 'si'); }, { once: true });
+    d.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) d.close(b.value); });
+    d.showModal();
+    d.querySelector(peligro ? '[value="no"]' : '[value="si"]').focus();
+  });
+}
+// Botón para ver lo que se escribe en una contraseña
+function verClave(btn) {
+  const c = $(btn.dataset.clave), ver = c.type === 'password';
+  c.type = ver ? 'text' : 'password';
+  btn.textContent = ver ? 'Ocultar' : 'Ver';
+  btn.setAttribute('aria-pressed', String(ver));
+}
+const taparClaves = () => document.querySelectorAll('[data-clave][aria-pressed="true"]').forEach(verClave);
+// Dice en el momento cuántos caracteres faltan y si las dos coinciden
+function ayudaClave(pre) {
+  const a = $(pre + '-nueva').value, b = $(pre + '-repetir').value, falta = 8 - a.length;
+  $(pre + '-ayuda').textContent = !a ? 'Mínimo 8 caracteres.' : falta > 0 ? (falta === 1 ? 'Falta 1 carácter.' : 'Faltan ' + falta + ' caracteres.')
+    : !b ? 'Largo correcto. Ahora repítela.' : a === b ? 'Las dos coinciden.' : a.startsWith(b) ? 'Sigue escribiendo.' : 'Las dos no coinciden.';
+}
 const escd = (v) => esc(v) || '-';
 const FMT_USD = new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' });
 const usd = (n) => '$' + FMT_USD.format(Number(n || 0));
@@ -1691,6 +1748,7 @@ function errorLogin(t) {
 }
 
 async function entrar() {
+  taparClaves();
   errorLogin('');
   const { error } = await db.auth.signInWithPassword({ email: $('email').value.trim(), password: $('clave').value });
   if (error) {
@@ -2061,7 +2119,7 @@ function adminOlvidar() {
   Object.keys(ultimaDelGrupo).forEach(k => delete ultimaDelGrupo[k]);
   prItems = []; prCargado = false; $('pr-cuenta').textContent = '';
   $('qn-monto').textContent = '—';
-  $('kpis').innerHTML = '<p class="p-4 text-slate-400">Cargando…</p>';
+  $('kpis').innerHTML = '<p class="p-4 text-slate-400"><span class="esq">Cargando…</span></p>';
   cerrarEnlaceEmpresa();
   mpLimpiar();
   pcLimpiar();
@@ -2466,7 +2524,7 @@ async function cargarRutasSinSalida() {
       <button type="button" data-f="${esc(r.ruta_id + ' ' + r.fecha)}" onclick="${r.en_camino_en ? 'confirmarRuta' : 'registrarSinSalida'}('${esc(r.ruta_id)}', '${esc(r.fecha)}', this)" class="min-h-[44px] sm:min-h-0 text-xs bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white px-3 py-1.5 rounded-lg transition">${r.en_camino_en ? 'Confirmar ruta' : 'Registrar como realizada'}</button></li>`).join(''));
 }
 async function registrarSinSalida(rutaId, fecha, btn) {
-  if (!confirm('¿Registrar esta ruta como realizada el ' + fechaC(fecha) + '? Se creará el viaje. Si ese día hubo un reemplazo, se aplican su pago y el descuento.')) return;
+  if (!await preguntar('¿Registrar esta ruta como realizada el ' + fechaC(fecha) + '? Se creará el viaje. Si ese día hubo un reemplazo, se aplican su pago y el descuento.', 'Registrar')) return;
   btn.disabled = true;
   const { error } = await db.rpc('admin_registrar_ruta', { p_ruta_id: rutaId, p_fecha: fecha });
   if (error) { btn.disabled = false; alert('No se pudo registrar: ' + textoFallo(error)); return; }
@@ -2664,7 +2722,7 @@ function qvLimpiar() {
 async function qvCargar() {
   const turno = ++qvTurno, caja = $('qv-cuerpo');
   const fecha = $('qv-fecha').value || ($('qv-fecha').value = hoy());
-  caja.innerHTML = '<p class="text-base sm:text-sm text-slate-400">Cargando…</p>';
+  caja.innerHTML = '<p class="text-base sm:text-sm text-slate-400"><span class="esq">Cargando…</span></p>';
   const filas = await leerAbordajes(fecha);
   if (turno !== qvTurno) return;
   caja.innerHTML = !filas ? `<p role="alert" class="text-base sm:text-sm text-rose-400">No se pudo cargar. Revisa tu conexión.</p><button type="button" class="${FZ_AZUL}" onclick="qvCargar()">Reintentar</button>`
@@ -2701,7 +2759,7 @@ function tlPintar() {
   $('tl-cuenta').textContent = !tl.filas ? '' : !tl.filas.length ? '' : faltan ? 'Faltan ' + faltan : 'Completos';
   if (!tl.filas) {
     caja.innerHTML = tl.falla ? `<p role="alert" class="text-base sm:text-sm text-rose-400">No se pudo cargar. Revisa tu conexión.</p><button type="button" class="${FZ_AZUL}" onclick="tlCargar()">Reintentar</button>`
-      : '<p class="text-base sm:text-sm text-slate-400">Cargando…</p>';
+      : '<p class="text-base sm:text-sm text-slate-400"><span class="esq">Cargando…</span></p>';
     return;
   }
   if (!tl.filas.length) { caja.innerHTML = '<p class="text-base sm:text-sm text-slate-400">No hay pasajeros activos.</p>'; return; }
@@ -2819,7 +2877,7 @@ function rzHtml() {
   let cuerpo;
   if (f.listo) cuerpo = aviso + botones(boton('cancelar', 'rzCerrar()', 'Cerrar', FZ_GRIS));
   else if (f.falla) cuerpo = `<p role="alert" class="text-base sm:text-sm text-rose-400">No se pudo cargar. Revisa tu conexión.</p>${aviso}${botones(boton('reintentar', 'rzCargar()', 'Reintentar', FZ_AZUL) + cerrar)}`;
-  else if (!d) cuerpo = `<p class="text-base sm:text-sm text-slate-400">Cargando…</p>${aviso}${botones(cerrar)}`;
+  else if (!d) cuerpo = `<p class="text-base sm:text-sm text-slate-400"><span class="esq">Cargando…</span></p>${aviso}${botones(cerrar)}`;
   else if (d.cerrada) cuerpo = `<p class="text-base sm:text-sm text-amber-300">Esta ruta ya salió: no se puede cambiar el chofer.</p>${aviso}${botones(cerrar)}`;
   else {
     const lista = [...d.choferes], a = d.actual;
@@ -2896,7 +2954,7 @@ function abRutaHtml(r) {
   const suyas = (filas || []).filter(f => f.ruta_id === r.ruta_id);
   const cuerpo = filas ? (suyas.length ? quienHtml(suyas, false) : '<p class="text-slate-400">No hay personas anotadas en esta ruta.</p>')
     : ab.falla ? '<p class="text-rose-400">No se pudo cargar.</p><button type="button" data-f="quien" class="min-h-[44px] text-sm px-4 py-2 rounded-lg text-white bg-slate-700 hover:bg-slate-600" onclick="abCargar()">Reintentar</button>'
-    : '<p class="text-slate-400">Cargando…</p>';
+    : '<p class="text-slate-400"><span class="esq">Cargando…</span></p>';
   return `<div class="space-y-2"><h4 class="font-semibold text-white">Quién se montó</h4>${cuerpo}</div>`;
 }
 async function abCargar() {
@@ -3095,7 +3153,7 @@ let calFilas = [], calError = '', calTurno = 0, calMax = 20;
 function calLimpiar() {
   calTurno++; calFilas = []; calError = ''; calMax = 20;
   $('qn-cal').textContent = '—';
-  $('cal-lista').innerHTML = '<li class="px-4 py-4 text-slate-400">Cargando…</li>';
+  $('cal-lista').innerHTML = '<li class="px-4 py-4 text-slate-400"><span class="esq">Cargando…</span></li>';
 }
 
 async function cargarCalificaciones() {
@@ -3570,7 +3628,7 @@ const marcaFijo = (p, texto, color) => L.circleMarker([p.lat, p.lng], { radius: 
   .bindTooltip(esc(texto), { permanent: true, direction: 'top', offset: [0, -8], className: 'etiqueta-sede' });
 
 async function cargarRutas() {
-  $('empresa-contenido').innerHTML = '<p class="text-sm text-slate-400">Cargando…</p>';
+  $('empresa-contenido').innerHTML = '<p class="text-sm text-slate-400"><span class="esq">Cargando…</span></p>';
   const fecha = hoy();
   const [rt, ej, em, pa, dia, ausentes, cambios, fijos, ch] = await Promise.all([
     db.from('rutas').select('id, empresa_id, nombre, turno, hora_inicio, destino, dias, conductor_id, conductores(nombre, telefono), ruta_paradas(orden, pasajero_id, pasajeros(nombre))')
@@ -3744,7 +3802,7 @@ async function grGuardar(btn) {
 }
 
 async function grVolverFija(btn) {
-  if (!confirm('¿Borrar la lista de ese día y volver a la lista fija?')) return;
+  if (!await preguntar('¿Borrar la lista de ese día y volver a la lista fija?', 'Volver a la lista fija', true)) return;
   btn.disabled = true;
   const { error } = await db.rpc('admin_guardar_paradas_dia', { p_ruta_id: gr.rutaId, p_fecha: gr.fecha, p_ids: [] });
   btn.disabled = false;
@@ -3791,7 +3849,7 @@ const rtSede = () => sedeRuta(rt.empresas.find(e => e.id === rt.empresa));
 
 async function cargarTarde(elegir) {
   rt.fecha = hoy();
-  $('tarde-cuerpo').innerHTML = '<p class="text-sm text-slate-400">Cargando…</p>';
+  $('tarde-cuerpo').innerHTML = '<p class="text-sm text-slate-400"><span class="esq">Cargando…</span></p>';
   const [ru, em, pa, co, no] = await Promise.all([
     db.from('rutas').select('id, empresa_id, nombre, turno, hora_inicio, dias, conductor_id, ruta_paradas(orden, pasajero_id)').eq('activa', true).order('nombre'),
     rtPedirEmpresas(),
@@ -4211,7 +4269,7 @@ async function rtGuardarExtra(r) {
 
 async function rtHoyNoSale(btn) {
   if (rt.cargando || rt.guardando || !rtSigueSiendoHoy()) return;
-  if (!confirm('¿Hoy no sale esta ruta? Se borra la lista de hoy.')) return;
+  if (!await preguntar('¿Hoy no sale esta ruta? Se borra la lista de hoy.', 'Hoy no sale', true)) return;
   btn.disabled = true; rt.guardando = true; rtResumen();
   const extra = rtExtra();
   const { error } = extra ? await db.rpc('admin_extra_noche_no_sale', { p_empresa: extra.empresa_id })
@@ -4225,7 +4283,7 @@ async function rtHoyNoSale(btn) {
 async function registrarRutaAdmin(rutaId, btn) {
   const f = $('rg-' + rutaId)?.value;
   if (!f) { alert('Elige la fecha de la ruta.'); return; }
-  if (!confirm('¿Registrar esta ruta como realizada el ' + f.split('-').reverse().join('/') + '? Se creará el viaje. Si ese día hubo un reemplazo, se aplican su pago y el descuento.')) return;
+  if (!await preguntar('¿Registrar esta ruta como realizada el ' + f.split('-').reverse().join('/') + '? Se creará el viaje. Si ese día hubo un reemplazo, se aplican su pago y el descuento.', 'Registrar')) return;
   btn.disabled = true;
   const { error } = await db.rpc('admin_registrar_ruta', { p_ruta_id: rutaId, p_fecha: f });
   btn.disabled = false;
@@ -4923,7 +4981,7 @@ async function cargarViajes() {
 
 async function borrarViaje(i) {
   const v = viajesFilas[i];
-  if (!confirm(`¿Borrar el viaje del ${fechaC(v.fecha)} (${v.origen} → ${v.destino})? No se puede deshacer.`)) return;
+  if (!await preguntar(`¿Borrar el viaje del ${fechaC(v.fecha)} (${v.origen} → ${v.destino})? No se puede deshacer.`, 'Borrar viaje', true)) return;
   await db.from('viaje_pasajeros').delete().eq('viaje_id', v.id);
   const { error } = await db.from('viajes').delete().eq('id', v.id);
   if (error) { alert('No se pudo borrar: ' + textoFallo(error)); return; }
@@ -5090,7 +5148,7 @@ async function cargarTabla() {
   prepararBarraCrud(s);
   if (seccion === 'empresas') { if (!ge.ocupado) ge.msg = ''; geCargar(); }   // sin await: la guía carga aparte
   $('tabla-cabeza').innerHTML = '<tr>' + colsVisibles(s).map(([t]) => `<th class="px-3 py-2 font-medium">${esc(t)}</th>`).join('') + '<th class="px-3 py-2"></th></tr>';
-  $('tabla-cuerpo').innerHTML = `<tr><td class="px-3 py-4 text-slate-400" colspan="${s.columnas.length + 1}">Cargando…</td></tr>`;
+  $('tabla-cuerpo').innerHTML = `<tr><td class="px-3 py-4 text-slate-400" colspan="${s.columnas.length + 1}"><span class="esq">Cargando…</span></td></tr>`;
   const [{ data, error }, extra] = await Promise.all([
     db.from(s.tabla).select(s.select).order(s.orden[0], { ascending: s.orden[1] }).limit(500),
     s.extra ? s.extra().catch(() => ({})) : Promise.resolve({}),
@@ -5111,12 +5169,12 @@ function editar(i) { limpiarForm(filas[i]); }
 async function borrar(i) {
   const s = SECCIONES[actual];
   const seccion = actual, fila = filas[i];
-  if (!confirm('¿Borrar este registro de ' + s.titulo.toLowerCase() + '? No se puede deshacer.' + (seccion === 'pasajeros' ? ' Se quitará también de sus rutas.' : ''))) return;
+  if (!await preguntar('¿Borrar este registro de ' + s.titulo.toLowerCase() + '? No se puede deshacer.' + (seccion === 'pasajeros' ? ' Se quitará también de sus rutas.' : ''), 'Borrar', true)) return;
   const { error } = await db.from(s.tabla).delete().eq('id', fila.id);
   if (error?.code === '23503' && s.activoKey) {
     const motivo = 'No se puede borrar: ' + (seccion === 'pasajeros' ? 'tiene viajes asociados.' : 'tiene registros relacionados.');
     if (fila[s.activoKey] === false) return alert(motivo + ' Ya está inactivo.');
-    if (!confirm(motivo + '\n\n¿Marcarlo como inactivo?')) return;
+    if (!await preguntar(motivo + '\n\n¿Marcarlo como inactivo?', 'Marcar inactivo')) return;
     const r = await db.from(s.tabla).update({ [s.activoKey]: false }).eq('id', fila.id);
     if (r.error) return alert('No se pudo marcar como inactivo: ' + textoFallo(r.error));
   } else if (error) {
@@ -6186,7 +6244,7 @@ async function planGuardarTarifa(id) {
   if ((cobro === null) !== (pago === null)) return decir('Pon los dos montos, o deja los dos vacíos.', false);
   if (cobro === null) {
     if (x.cobro_empresa_usd == null && x.pago_chofer_usd == null) return decir('Pon los dos montos.', false);
-    if (!confirm('¿Quitar la tarifa de ' + x.nombre + '?')) return;
+    if (!await preguntar('¿Quitar la tarifa de ' + x.nombre + '?', 'Quitar tarifa', true)) return;
   }
   const gen = plan.tarifaGen;
   plan.tarifaOcupada[id] = true; delete plan.tarifaMsg[id]; planPintar();
@@ -6206,7 +6264,7 @@ function planTarifasHtml() {
   const filas = plan.tarifas, faltan = (filas || []).filter(planSinTarifa).length;
   const campo = (x, c, texto, valor) => `<label class="flex flex-col justify-end min-w-0 text-xs text-slate-400">${texto}<input type="text" inputmode="decimal" autocomplete="off" data-k="tarifa-${c}-${esc(x.pasajero_id)}" data-p="${esc(x.pasajero_id)}" value="${esc(valor)}" oninput="planEscribirTarifa(this.dataset.p, '${c}', this.value)" class="${PLAN_CAMPO} block mt-1 w-full min-w-0"></label>`;
   const dentro = plan.tarifasFalla ? `<p class="text-sm text-rose-400" role="alert">No se pudieron cargar las tarifas: ${esc(textoFallo(plan.tarifasFalla))}</p>${planBoton('tarifas-otra', 'planCargarTarifas()', 'Reintentar')}`
-    : !filas ? '<p class="text-sm text-slate-400" role="status">Cargando…</p>'
+    : !filas ? '<p class="text-sm text-slate-400" role="status"><span class="esq">Cargando…</span></p>'
     : !filas.length ? '<p class="text-sm text-slate-400">No hay trabajadores activos.</p>'
     : filas.map(x => {
       const v = planValores(x), m = plan.tarifaMsg[x.pasajero_id];
@@ -6291,7 +6349,7 @@ function planPintar() {
     ${plan.lunes !== base ? planBoton('actual', 'planIr(0)', 'Esta semana', undefined, quieto) : ''}
     <p class="text-xs text-slate-400">${planPasada() ? 'Semana pasada: solo para consultar.' : 'Si salen de madrugada, ponlo en el día en que salen.'}</p>`;
   let cuerpo;
-  if (plan.cargando && !plan.datos) cuerpo = '<p class="text-sm text-slate-400" role="status">Cargando…</p>';
+  if (plan.cargando && !plan.datos) cuerpo = '<p class="text-sm text-slate-400" role="status"><span class="esq">Cargando…</span></p>';
   else if (!plan.datos) cuerpo = `${plan.msg ? planMsgHtml() : ''}<p class="text-sm text-rose-400" role="alert">No se pudo cargar la semana: ${esc(textoFallo(plan.falla))}</p>${planBoton('reintentar', 'planCargar()', 'Reintentar')}`;
   else {
     const sinGente = !plan.datos.trabajadores?.length;
@@ -6506,8 +6564,8 @@ async function sinTrasladoHoyC(boton) {
     if (r.error) return decir('No se pudo revisar: ' + textoFallo(r.error), false);
     const viajes = r.data?.viajes || [];
     if (r.data?.ya && !viajes.length) return decir('Ya avisaste que hoy no hay traslado.', true);
-    if (!confirm('¿Avisar que hoy no hay traslado? ' + (viajes.length ? 'Se cancelan estos viajes de hoy:\n' + viajes.join('\n')
-      : 'No tienes viajes pedidos para hoy; solo se avisa a la oficina.'))) return decir('', true);
+    if (!await preguntar('¿Avisar que hoy no hay traslado? ' + (viajes.length ? 'Se cancelan estos viajes de hoy:\n' + viajes.join('\n')
+      : 'No tienes viajes pedidos para hoy; solo se avisa a la oficina.'), 'Avisar')) return decir('', true);
     decir('Avisando…', true);
     r = await pedir(true);
     if (ctx !== clienteCtx) return;
@@ -6570,7 +6628,7 @@ async function mostrarC(tab) {
     // refresca solo para ver cuándo un chofer acepta (solo con la pestaña del navegador visible)
     relojExtraC = setInterval(() => { if (document.visibilityState === 'visible') cargarSolicitudesC(['servicio_extra'], 'c-extra-lista'); }, 60000);
     cargarHistorialExtrasC();   // sin await: carga a la vez que la lista
-    if (!$('c-extra-lista').innerHTML) $('c-extra-lista').innerHTML = '<li class="py-4 text-slate-400">Cargando…</li>';
+    if (!$('c-extra-lista').innerHTML) $('c-extra-lista').innerHTML = '<li class="py-4 text-slate-400"><span class="esq">Cargando…</span></li>';
     return cargarSolicitudesC(['servicio_extra'], 'c-extra-lista');
   }
   if (tab === 'c-avisos') {
@@ -6742,7 +6800,7 @@ function pintarListaDiasC(dias) {
           ${d.puede_quitar ? `<button type="button" onclick="quitarDiaC('${esc(d.id)}', this)" class="btn-fila min-h-[44px] sm:min-h-[28px] px-2 text-xs text-rose-300 underline">Quitar</button>` : ''}</div></li>`; }).join('');
 }
 async function quitarDiaC(id, btn) {
-  if (btn.disabled || !confirm('¿Quitar este día? Las rutas fijas vuelven a salir ese día.')) return;
+  if (btn.disabled || !await preguntar('¿Quitar este día? Las rutas fijas vuelven a salir ese día.', 'Quitar día', true)) return;
   btn.disabled = true;
   try {
     const { error } = await db.rpc('cliente_quitar_dia_no_trabajado', { p_id: id });
@@ -6802,7 +6860,7 @@ function pintarDiasAdmin() {
 async function decidirDia(id, aprobar, btn) {
   const d = diasAdmin.find(x => x.id === id);
   if (!d || btn.disabled) return;
-  if (aprobar && !confirm('¿Aprobar el descuento de ' + usd(d.valor_dia_usd) + ' a ' + d.empresa + ' por el ' + fechaC(d.fecha) + '?')) return;
+  if (aprobar && !await preguntar('¿Aprobar el descuento de ' + usd(d.valor_dia_usd) + ' a ' + d.empresa + ' por el ' + fechaC(d.fecha) + '?', 'Aprobar')) return;
   btn.disabled = true;
   let error;
   try { ({ error } = await db.rpc('admin_decidir_dia_no_trabajado', { p_id: id, p_aprobar: aprobar })); }
@@ -7454,8 +7512,8 @@ let cancelandoExtraC = false;
 async function cancelarExtraC(id, boton) {
   const s = solExtraC[id];
   if (!s || cancelandoExtraC || enviandoExtraC) return;
-  if (!confirm('¿Cancelar este servicio del ' + fechaC(s.fecha) + (s.hora ? ' a las ' + hora(s.hora) : '') + '?'
-    + (s.aceptada_chofer && !extraDeFuera(s) ? ' Se le avisará a ' + s.aceptada_chofer + '.' : ''))) return;
+  if (!await preguntar('¿Cancelar este servicio del ' + fechaC(s.fecha) + (s.hora ? ' a las ' + hora(s.hora) : '') + '?'
+    + (s.aceptada_chofer && !extraDeFuera(s) ? ' Se le avisará a ' + s.aceptada_chofer + '.' : ''), 'Cancelar servicio', true)) return;
   cancelandoExtraC = true; boton.disabled = true;
   try {
     const { error } = await db.rpc('cliente_cancelar_extra', { p_id: id });
@@ -7583,7 +7641,7 @@ function textoPasajerosC(r) {
 }
 
 async function cancelarAvisoC(id) {
-  if (!confirm('¿Cancelar este aviso? El pasajero volverá a aparecer como "viaja" en la lista de la ruta.')) return;
+  if (!await preguntar('¿Cancelar este aviso? El pasajero volverá a aparecer como "viaja" en la lista de la ruta.', 'Cancelar aviso', true)) return;
   const { error } = await db.rpc('cliente_cancelar_aviso', { p_id: id });
   mensajeForm('ca-msg-estado', error ? textoFallo(error) : 'Aviso cancelado. El pasajero vuelve a la lista de su ruta.', !error);
   if (!error) cargarPasajerosAvisoC();
@@ -7622,7 +7680,7 @@ async function cambiarClaveC(ev) {
   $('cc-enviar').disabled = true;
   const { error } = await db.auth.updateUser({ password: a });
   $('cc-enviar').disabled = false;
-  $('cc-nueva').value = ''; $('cc-repetir').value = '';
+  $('cc-nueva').value = ''; $('cc-repetir').value = ''; taparClaves(); ayudaClave('cc');
   if (error) return mensajeForm('cc-msg', 'No se pudo cambiar la contraseña: ' + textoFallo(error), false);
   mensajeForm('cc-msg', 'Contraseña cambiada. Úsala la próxima vez que entres.', true);
 }
@@ -7933,8 +7991,8 @@ async function asignarExtra(key) {
   if (!d || asignandoExtra || sel.value === d.antes || sel.value === 'otra') return;
   const id = sel.value, nuevo = d.lista.find(c => c.id === id)?.nombre;
   if (d.fuera && !id) return preguntaQuitarDeFuera(d.nombreAntes) ? enviarDeFuera(key, '', 0) : undefined;
-  if (d.nombreAntes && !confirm(id ? '¿Cambiar a ' + d.nombreAntes + ' por ' + nuevo + '?'
-    : '¿Quitar a ' + d.nombreAntes + '? El servicio quedará libre para que otro chofer lo acepte.')) return;
+  if (d.nombreAntes && !await preguntar(id ? '¿Cambiar a ' + d.nombreAntes + ' por ' + nuevo + '?'
+    : '¿Quitar a ' + d.nombreAntes + '? El servicio quedará libre para que otro chofer lo acepte.', id ? 'Cambiar chofer' : 'Quitar chofer')) return;
   await enviarExtra(key, 'admin_asignar_extra', { p_id: d.id, p_conductor: id || null },
     () => id ? 'Asignado a ' + nuevo + '. ' + textoLeLlega(d.lista.find(c => c.id === id)?.perfil_id) : 'Quedó libre: ' + d.nombreAntes + ' ya no lo tiene asignado.');
 }
@@ -8694,7 +8752,7 @@ function fzVerPago(id) {
 }
 async function fzConfirmarPago(id) {
   const f = fzActual(), p = fz.pagos.find(x => x.id === id);
-  if (!f || !p || fz.ocupado || !confirm('¿Confirmar el pago de ' + fzNombre(f.empresa_id) + ' ' + fzPeriodoTxt(f) + ' por ' + usd(f.monto_usd) + '? La factura quedará pagada.')) return;
+  if (!f || !p || fz.ocupado || !await preguntar('¿Confirmar el pago de ' + fzNombre(f.empresa_id) + ' ' + fzPeriodoTxt(f) + ' por ' + usd(f.monto_usd) + '? La factura quedará pagada.', 'Confirmar pago')) return;
   await fzRevisar(f, p, true, null);
 }
 async function fzRechazar(ev) {
@@ -8802,7 +8860,7 @@ function fzCancelarEdicion() {
 }
 async function fzBorrarRenglon(id) {
   const f = fzActual(), r = fz.renglones?.find(x => x.id === id);
-  if (!f || f.pagada || !r || fz.ocupado || !confirm('¿Borrar «' + r.descripcion + '» de ' + usd(r.monto_usd) + '?')) return;
+  if (!f || f.pagada || !r || fz.ocupado || !await preguntar('¿Borrar «' + r.descripcion + '» de ' + usd(r.monto_usd) + '?', 'Borrar', true)) return;
   await fzHacer(async () => {
     const { error } = await db.from('facturas_empresas_renglones').delete().eq('id', id);
     if (error) return alert('No se pudo borrar: ' + textoFallo(error));
@@ -8871,7 +8929,7 @@ function fzVerArchivadas() {
 async function fzMostrar(si) {
   const f = fzActual();
   if (!f || f.pagada || fz.ocupado) return;
-  if (si && !confirm(fzNombre(f.empresa_id) + ' verá esta factura ' + fzPeriodoTxt(f) + ' por ' + usd(f.monto_usd) + '. ¿Mostrarla?')) return;
+  if (si && !await preguntar(fzNombre(f.empresa_id) + ' verá esta factura ' + fzPeriodoTxt(f) + ' por ' + usd(f.monto_usd) + '. ¿Mostrarla?', 'Mostrar')) return;
   await fzCambiar(f, { visible_cliente: si });
 }
 async function fzPagar(si) {
@@ -8886,8 +8944,8 @@ async function fzCerrar(si) {
   if (!f || f.pagada || fz.ocupado) return;
   if (si && !(Number(f.monto_usd) > 0)) return fzAvisar('Para cerrarla, primero agrega los viajes o la base.');
   if (si && (fz.form.descripcion || fz.form.monto || fz.datos)) return fzAvisar('Guarda o cancela lo que estás escribiendo antes de cerrar.');
-  if (!confirm(si ? '¿Cerrar la factura de ' + fzNombre(f.empresa_id) + ' ' + fzPeriodoTxt(f) + ' por ' + usd(f.monto_usd) + '? Ya no se podrá cambiar. La empresa la verá' + (fzSinAvisos(f) ? ', pero no tiene los avisos activos: tendrás que recordarle el pago por WhatsApp.' : ' y se le recordará cada día hábil a las 9 de la mañana hasta que pague.')
-    : 'Se podrá cambiar otra vez y dejará de recordarse el pago. ¿Abrirla?')) return;
+  if (!await preguntar(si ? '¿Cerrar la factura de ' + fzNombre(f.empresa_id) + ' ' + fzPeriodoTxt(f) + ' por ' + usd(f.monto_usd) + '? Ya no se podrá cambiar. La empresa la verá' + (fzSinAvisos(f) ? ', pero no tiene los avisos activos: tendrás que recordarle el pago por WhatsApp.' : ' y se le recordará cada día hábil a las 9 de la mañana hasta que pague.')
+    : 'Se podrá cambiar otra vez y dejará de recordarse el pago. ¿Abrirla?', si ? 'Cerrar factura' : 'Abrir factura')) return;
   await fzHacer(async () => {
     const { error } = await db.rpc('admin_cerrar_factura', { p_factura: f.id, p_cerrar: si });
     if (error) throw error;
@@ -8931,7 +8989,7 @@ async function fzAdjuntar(input) {
 }
 async function fzQuitarArchivo() {
   const f = fzActual();
-  if (!f?.archivo || f.pagada || fz.ocupado || !confirm('¿Quitar el archivo de esta factura?')) return;
+  if (!f?.archivo || f.pagada || fz.ocupado || !await preguntar('¿Quitar el archivo de esta factura?', 'Quitar archivo', true)) return;
   await fzHacer(async () => {
     const { error } = await db.from('facturas_empresas').update({ archivo: null }).eq('id', f.id);
     if (error) throw error;
@@ -8942,7 +9000,7 @@ async function fzQuitarArchivo() {
 async function fzBorrar() {
   const f = fzActual();
   if (!f || f.pagada || fz.ocupado) return;
-  if (!confirm('¿Borrar la factura de ' + fzNombre(f.empresa_id) + ' ' + fzPeriodoTxt(f) + ' por ' + usd(f.monto_usd) + ' con todos sus viajes? No se puede deshacer.')) return;
+  if (!await preguntar('¿Borrar la factura de ' + fzNombre(f.empresa_id) + ' ' + fzPeriodoTxt(f) + ' por ' + usd(f.monto_usd) + ' con todos sus viajes? No se puede deshacer.', 'Borrar factura', true)) return;
   await fzHacer(async () => {
     const { data, error } = await db.from('facturas_empresas').delete().eq('id', f.id).eq('pagada', false).select('archivo');
     if (error?.code === '23503') { fz.msgAccion = 'Esta factura tiene comprobantes de pago guardados y no se puede borrar. Puedes ocultársela a la empresa.'; return; }
@@ -9033,7 +9091,7 @@ function fzAbiertaHtml(f) {
       <p class="text-4xl font-bold text-white break-words">${usd(f.monto_usd)}</p>${fzRealHtml(f, 'text-base sm:text-sm')}</div>
     <p role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(fz.msg)}</p>${fzPagoHtml(f)}`;
   if (fz.fallaDetalle) return cabeza + `<p class="text-base sm:text-sm text-rose-400">No se pudieron cargar los viajes. ${esc(fz.fallaDetalle)}</p>${fzBoton(FZ_AZUL, 'fzDetalle()', 'Reintentar')}`;
-  if (!rs) return cabeza + '<p class="text-base sm:text-sm text-slate-400">Cargando…</p>';
+  if (!rs) return cabeza + '<p class="text-base sm:text-sm text-slate-400"><span class="esq">Cargando…</span></p>';
   const acciones = fija ? null : (r) => `<div class="flex flex-wrap justify-end gap-3">${fzBoton(FZ_GRIS, `fzEditar('${esc(r.id)}')`, 'Editar')}${fzBoton(FZ_ROJO, `fzBorrarRenglon('${esc(r.id)}')`, 'Borrar')}</div>`;
   return cabeza + fzDatosHtml(f)
     + fzCuerpoHtml(f, rs, acciones, f.pagada ? '<p class="text-base sm:text-sm text-slate-300">Está pagada y no se puede cambiar. Para cambiarla o mostrarla, toca «Deshacer pago».</p>' : cerrada ? fzCerradaHtml(f) : fzFormHtml(f))
@@ -9072,7 +9130,7 @@ function fzListadoHtml() {
 function fzPintar() {
   const f = fzActual();
   $('fz-cuerpo').innerHTML = fz.falla ? `<p class="text-base sm:text-sm text-rose-400">No se pudieron cargar las facturas. ${esc(fz.falla)}</p>${fzBoton(FZ_AZUL, 'fzCargar()', 'Reintentar')}`
-    : !fz.lista ? '<p class="text-base sm:text-sm text-slate-400">Cargando…</p>'
+    : !fz.lista ? '<p class="text-base sm:text-sm text-slate-400"><span class="esq">Cargando…</span></p>'
     : f ? fzAbiertaHtml(f) : fzListadoHtml();
   const el = fz.enfocar && !fz.ocupado && $(fz.enfocar);
   if (el) { fz.enfocar = ''; el.focus(); }
@@ -9488,7 +9546,7 @@ function cfListaHtml(lista, boton) {
       <div class="flex flex-wrap gap-2">${pagar}${verBoton}${boton(f.pagada ? FZ_AZUL : FZ_GRIS, `cfDetalle('${id}')`, abierta ? 'Ocultar detalle' : 'Ver detalle', 'cf-det-' + id)}${boton(FZ_GRIS, `cfPdf('${id}')`, 'Descargar PDF', 'cf-pdf-' + id)}${f.archivo ? boton(FZ_GRIS, `cfArchivo('${id}')`, 'Ver archivo', 'cf-arch-' + id) : ''}</div>
       ${cf.aviso?.id === f.id ? `<p role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(cf.aviso.t)}</p>${fzEnlaceHtml(cf.aviso.url)}` : ''}
       ${!f.pagada && cf.pagar === f.id ? cfPagoHtml(f) : ''}
-      ${abierta ? (rs ? `<div class="space-y-3">${fzCuerpoHtml(f, rs)}</div>` : cf.msg ? '' : '<p class="text-base sm:text-sm text-slate-400">Cargando…</p>') : ''}</li>`; }).join('')}</ul>`;
+      ${abierta ? (rs ? `<div class="space-y-3">${fzCuerpoHtml(f, rs)}</div>` : cf.msg ? '' : '<p class="text-base sm:text-sm text-slate-400"><span class="esq">Cargando…</span></p>') : ''}</li>`; }).join('')}</ul>`;
 }
 
 /* ---------- Métodos de pago (solo administrador): las cuentas que ven las empresas ---------- */
@@ -9574,7 +9632,7 @@ async function mpMover(id, paso) {
 }
 async function mpBorrar(id) {
   const x = mp.lista?.find(y => y.id === id);
-  if (!x || mp.ocupado || !confirm('¿Borrar «' + x.nombre + '»? Tus clientes dejarán de verlo. No se puede deshacer.')) return;
+  if (!x || mp.ocupado || !await preguntar('¿Borrar «' + x.nombre + '»? Tus clientes dejarán de verlo. No se puede deshacer.', 'Borrar', true)) return;
   await mpHacer(async () => {
     const r = await db.from('metodos_pago').delete().eq('id', id);
     if (!r.error) { if (mp.form?.id === id) mp.form = null; mp.msg = 'Borrado.'; mp.enfocar = 'mp-nuevo'; }
@@ -9607,7 +9665,7 @@ function mpFilaHtml(x, i) {
 }
 function mpPintar() {
   const reintentar = `<p role="alert" class="text-base sm:text-sm text-rose-400 break-words">No se pudieron cargar los métodos de pago. ${esc(mp.falla)}</p><button type="button" class="${FZ_AZUL}" onclick="mpCargar()">Reintentar</button>`;
-  mp.enfocar = pintarConFoco($('mp-cuerpo'), (mp.falla ? reintentar : '') + (!mp.lista ? (mp.falla ? '' : '<p class="text-base sm:text-sm text-slate-400">Cargando…</p>')
+  mp.enfocar = pintarConFoco($('mp-cuerpo'), (mp.falla ? reintentar : '') + (!mp.lista ? (mp.falla ? '' : '<p class="text-base sm:text-sm text-slate-400"><span class="esq">Cargando…</span></p>')
     : `<p role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(mp.msg)}</p>
     ${mp.form ? mpFormHtml() : `<button type="button" id="mp-nuevo" class="${FZ_AZUL}" onclick="mpNuevo()" ${mp.ocupado ? 'disabled' : ''}>Agregar método de pago</button>`}
     ${mp.lista.length ? `<ul class="divide-y divide-slate-800">${mp.lista.map(mpFilaHtml).join('')}</ul>` : '<p class="text-base sm:text-sm text-slate-400">Todavía no hay métodos de pago. Agrega el primero.</p>'}`), mp.enfocar);
@@ -10246,7 +10304,7 @@ function pcEstado(id, estado) {
 }
 async function pcBorrar(id) {
   const x = pcBuscar(id);
-  if (!x || pc.ocupado || !confirm('¿Borrar «' + x.nombre + '»? No se puede deshacer.' + (ctDe(id) ? ' También se borra su cotización.' : ''))) return;
+  if (!x || pc.ocupado || !await preguntar('¿Borrar «' + x.nombre + '»? No se puede deshacer.' + (ctDe(id) ? ' También se borra su cotización.' : ''), 'Borrar', true)) return;
   await pcHacer(async () => {
     const r = await db.from('posibles_clientes').delete().eq('id', id);
     if (!r.error) { delete pc.preguntas[id]; if (pc.form?.id === id) pc.form = null; Object.assign(pc, { mas: '', msg: 'Borrado.', enfocar: 'pc-nuevo' }); }
@@ -10290,7 +10348,7 @@ function pcPintar() {
   const abiertos = (pc.lista || []).filter(x => x.estado === 'Abierto').sort((a, b) => (a.proximo || '9999').localeCompare(b.proximo || '9999') || porNombre(a, b));
   const cerrados = (pc.lista || []).filter(x => x.estado !== 'Abierto').sort(porNombre);
   if (pc.ct && pc.lista && !pcBuscar(pc.ct.id)) pc.ct = null;   // la empresa ya no está
-  pc.enfocar = pintarConFoco($('pc-cuerpo'), (pc.falla ? reintentar : '') + (!pc.lista ? (pc.falla ? '' : '<p class="text-base sm:text-sm text-slate-400">Cargando…</p>')
+  pc.enfocar = pintarConFoco($('pc-cuerpo'), (pc.falla ? reintentar : '') + (!pc.lista ? (pc.falla ? '' : '<p class="text-base sm:text-sm text-slate-400"><span class="esq">Cargando…</span></p>')
     : pc.ct ? ctHtml() : `<p role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(pc.msg)}</p>
     ${pc.irEmpresas ? `<button type="button" id="pc-ir" class="${FZ_AZUL}" onclick="geDesdePosible()">Empezar con sus datos</button>` : ''}
     ${pc.form ? pcFormHtml() : `<button type="button" id="pc-nuevo" class="${FZ_AZUL}" onclick="pcNuevo()" ${pc.ocupado ? 'disabled' : ''}>Agregar empresa</button>`}
@@ -10585,7 +10643,7 @@ async function sfGuardar(ev) {
 async function sfPausar(id) {
   const g = sfGrupo(id);
   if (!g || sf.ocupado) return;
-  if (g.activo && !confirm('¿Pausar este servicio? Se cancela el viaje que ya esté creado y no se crean más hasta que lo reanudes.')) return;
+  if (g.activo && !await preguntar('¿Pausar este servicio? Se cancela el viaje que ya esté creado y no se crean más hasta que lo reanudes.', 'Pausar')) return;
   sf.enfocar = 'sf-pausar-' + id;
   await sfHacer(async () => {
     const r = await db.rpc('admin_pausar_fijo', { p_ids: g.ids, p_activo: !g.activo });
@@ -10659,7 +10717,7 @@ function sfFilaHtml(l) {
 function sfPintar() {
   const reintentar = `<p role="alert" class="text-base sm:text-sm text-rose-400 break-words">No se pudieron cargar los servicios fijos. ${esc(sf.falla)}</p><button type="button" class="${FZ_AZUL}" onclick="sfCargar()">Reintentar</button>`;
   const grupos = sfAgrupar(sf.lista || []);
-  sf.enfocar = pintarConFoco($('sf-cuerpo'), (sf.falla ? reintentar : '') + (!sf.lista ? (sf.falla ? '' : '<p class="text-base sm:text-sm text-slate-400">Cargando…</p>')
+  sf.enfocar = pintarConFoco($('sf-cuerpo'), (sf.falla ? reintentar : '') + (!sf.lista ? (sf.falla ? '' : '<p class="text-base sm:text-sm text-slate-400"><span class="esq">Cargando…</span></p>')
     : `<p role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(sf.msg)}</p>
     ${sf.form ? sfFormHtml() : `<button type="button" id="sf-nuevo" class="${FZ_AZUL}" onclick="sfNuevo()" ${sf.ocupado ? 'disabled' : ''}>Agregar servicio fijo</button>`}
     ${grupos.length ? `<ul class="divide-y divide-slate-800">${sfServicios(grupos).map(sfFilaHtml).join('')}</ul>` : '<p class="text-base sm:text-sm text-slate-400">Todavía no hay servicios fijos.</p>'}`), sf.enfocar);
@@ -10763,7 +10821,7 @@ async function todasLasFilas(consulta) {
 // 'grafica': la de Facturas y pagos. 'crec': la del Inicio
 async function graficaCargar(cual = 'grafica') {
   const turno = ++gan[cual], dia = hoy(), caja = $(cual === 'crec' ? 'crec-cuerpo' : 'gan-grafica-cuerpo');
-  if (cual !== 'crec' || !caja.innerHTML) caja.innerHTML = '<p class="text-base sm:text-sm text-slate-400">Cargando…</p>';
+  if (cual !== 'crec' || !caja.innerHTML) caja.innerHTML = '<p class="text-base sm:text-sm text-slate-400"><span class="esq">Cargando…</span></p>';
   let d, personas;
   try {
     const [facturas, reales, pagos] = await Promise.all([
@@ -11277,7 +11335,7 @@ function pgCancelarEdicion() {
 }
 async function pgBorrar(id) {
   const f = pgActual(), r = pg.renglones?.find(x => x.id === id);
-  if (!f || !f.manual || f.pagada || !r || pg.ocupado || !confirm('¿Borrar «' + r.descripcion + '» de ' + usd(r.monto_usd) + '?')) return;
+  if (!f || !f.manual || f.pagada || !r || pg.ocupado || !await preguntar('¿Borrar «' + r.descripcion + '» de ' + usd(r.monto_usd) + '?', 'Borrar', true)) return;
   await pgHacer(async () => {
     try {
       await pgLeer(f.id);
@@ -11426,7 +11484,7 @@ function pgAbiertaHtml(f) {
     <p role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(pg.msg)}</p>
     <dl class="text-base sm:text-sm space-y-1">${linea('Base fija', usd(f.base_usd))}${linea('Servicios extra', '+ ' + usd(f.extras_usd))}${linea('Descuentos', '− ' + usd(f.descuentos_usd))}${linea('Total al chofer', usd(f.neto_usd), 'font-bold text-white')}</dl>`;
   if (pg.fallaDetalle) return cabeza + `<p class="text-base sm:text-sm text-rose-400">No se pudieron cargar los viajes. ${esc(pg.fallaDetalle)}</p>${pgBoton(FZ_AZUL, 'pgDetalle()', 'Reintentar')}</div>`;
-  if (!rs) return cabeza + '<p class="text-base sm:text-sm text-slate-400">Cargando…</p></div>';
+  if (!rs) return cabeza + '<p class="text-base sm:text-sm text-slate-400"><span class="esq">Cargando…</span></p></div>';
   return cabeza
     + (pgDescuadrado(f, rs) ? `<p class="text-base sm:text-sm text-amber-300">El total no coincide con los viajes y descuentos.</p><div>${pgBoton(FZ_AZUL, 'pgActualizarTotal()', 'Actualizar total')}</div>` : '')
     + (editable ? pgFormHtml() : f.pagada ? '<p class="text-base sm:text-sm text-slate-300">Está pagado y no se puede cambiar. Para cambiarlo, vuelve a los pagos, abre el archivo y toca «Deshacer».</p>'
@@ -11535,7 +11593,7 @@ const pgVerHtml = (f) => pg.ver?.id !== f.id ? '' : `<div class="w-full min-w-0"
 
 // El comprobante se conserva (al volver a pagar se carga otro); los descuentos se reabren
 async function deshacerPago(id) {
-  if (pg.ocupado || !confirm('¿Volver este pago a «Por pagar»? El chofer dejará de ver el comprobante y tendrás que cargarlo otra vez.')) return;
+  if (pg.ocupado || !await preguntar('¿Volver este pago a «Por pagar»? El chofer dejará de ver el comprobante y tendrás que cargarlo otra vez.', 'Volver a «Por pagar»')) return;
   const { data, error } = await db.from('facturas_conductores').update({ pagada: false, pagada_en: null }).eq('id', id).select('adelanto_ids');
   if (error) { $('fc-msg').textContent = 'No se pudo actualizar: ' + textoFallo(error); return; }
   if (!data?.length) { $('fc-msg').textContent = 'No se encontró el pago.'; return; }
@@ -11555,7 +11613,7 @@ async function borrarFacturaGuardada(id) {
     $('fc-msg').textContent = 'Ese pago ya está marcado como pagado. Toca "Deshacer" (reabre sus descuentos) y luego bórralo.';
     return;
   }
-  if (!confirm('¿Borrar este pago guardado? Esta acción no se puede deshacer.')) return;
+  if (!await preguntar('¿Borrar este pago guardado? Esta acción no se puede deshacer.', 'Borrar pago', true)) return;
   const { data, error } = await db.from('facturas_conductores').delete().eq('id', id).eq('pagada', false).select('comprobante');
   if (error) { $('fc-msg').textContent = 'No se pudo borrar: ' + textoFallo(error); return; }
   if (!data?.length) $('fc-msg').textContent = 'No se borró: el pago está pagado o ya no existe.';
@@ -11904,7 +11962,7 @@ async function guardarCambioAceite(ev) {
 }
 
 async function borrarCambioAceite(id) {
-  if (!confirm('¿Borrar este cambio de aceite? No se puede deshacer. El próximo cambio del vehículo no se modifica.')) return;
+  if (!await preguntar('¿Borrar este cambio de aceite? No se puede deshacer. El próximo cambio del vehículo no se modifica.', 'Borrar', true)) return;
   const { error } = await db.from('cambios_aceite').delete().eq('id', id);
   if (error) { alert('No se pudo borrar: ' + textoFallo(error)); return; }
   await pintarGarage();
@@ -12498,7 +12556,7 @@ async function yaVoy() {
 }
 let llegando = null;   // la ruta cuyo «Ya llegué» se está enviando
 async function yaLlegue(rutaId) {
-  if (llegando || !confirm('¿Ya llegaste? Se guardará la hora de llegada.')) return;
+  if (llegando || !await preguntar('¿Ya llegaste? Se guardará la hora de llegada.', 'Ya llegué')) return;
   llegando = rutaId;
   pintarEstadoRutaChofer();
   try {
@@ -12683,7 +12741,7 @@ function pintarMarcas() {
 async function finalizarRuta(ejecId, btn) {
   const rutaId = ejecsChofer.find(e => e.id === ejecId)?.ruta_id, g = rutasChofer.find(x => x[0].ruta_id === rutaId);
   const faltan = g ? sinMarcar(g).map(p => p.pasajero) : [];
-  if (!confirm(faltan.length ? textoSinMarcar(faltan) : '¿Finalizar la ruta? Se guardará la hora de llegada.')) return;
+  if (!await preguntar(faltan.length ? textoSinMarcar(faltan) : '¿Finalizar la ruta? Se guardará la hora de llegada.', 'Finalizar ruta')) return;
   btn.disabled = true;
   const { error } = await db.rpc('finalizar_ruta', { p_ejecucion_id: ejecId });
   if (error) { msgRuta(textoFallo(error)); btn.disabled = false; return; }
@@ -13154,7 +13212,7 @@ function chatAbrir(id, titulo) {
   if (chatId) chatCerrar();
   chatId = id; chatFirma = '';
   $('chat-titulo').textContent = titulo || 'Chat del servicio';
-  $('chat-lista').innerHTML = '<p class="text-sm text-slate-400">Cargando…</p>';
+  $('chat-lista').innerHTML = '<p class="text-sm text-slate-400"><span class="esq">Cargando…</span></p>';
   $('chat-texto').value = '';
   chatError('');
   if (!d.open) d.showModal();
@@ -13534,9 +13592,9 @@ async function servicioExtraIniciarFinalizar(btn, iniciar) {
   const id = btn.dataset.iniciarExtra || btn.dataset.finalizarExtra;
   if (extraOcupado) return;
   const faltan = iniciar ? [] : (extraPas[id] || []).filter(p => { const m = marcaDeParada(id, p.orden); return m && !resuelto(m); }).map(p => p.nombre);
-  if (!confirm(iniciar
+  if (!await preguntar(iniciar
     ? '¿Iniciar el servicio? Se encenderá tu ubicación en vivo. Se finaliza solo al cumplir 1 hora.'
-    : faltan.length ? textoSinMarcar(faltan) : '¿Finalizar el servicio? Se guardará la hora de llegada y se apagará tu ubicación.')) return;
+    : faltan.length ? textoSinMarcar(faltan) : '¿Finalizar el servicio? Se guardará la hora de llegada y se apagará tu ubicación.', iniciar ? 'Iniciar servicio' : 'Finalizar servicio')) return;
   btn.disabled = true;
   extraOcupado = true;
   let error, pos = null;
@@ -13573,7 +13631,7 @@ async function servicioExtraIniciarFinalizar(btn, iniciar) {
 async function aceptarExtra(btn) {
   const id = btn.dataset.aceptarExtra;
   if (!id || btn.disabled || extraOcupado) return;
-  if (!confirm('¿Aceptas este servicio extra? La empresa verá tu nombre, placa y teléfono.')) return;
+  if (!await preguntar('¿Aceptas este servicio extra? La empresa verá tu nombre, placa y teléfono.', 'Aceptar servicio')) return;
   btn.disabled = true;
   extraOcupado = true;
   let msg = '';
@@ -13588,7 +13646,7 @@ async function aceptarExtra(btn) {
 async function soltarExtra(btn) {
   const { soltarExtra: id, empresa, hora: h } = btn.dataset;
   if (!id || btn.disabled || extraOcupado) return;
-  if (!confirm('¿Soltar este servicio de ' + empresa + (h ? ' a las ' + hora(h) : '') + '? Quedará libre para otro chofer.')) return;
+  if (!await preguntar('¿Soltar este servicio de ' + empresa + (h ? ' a las ' + hora(h) : '') + '? Quedará libre para otro chofer.', 'Soltar servicio', true)) return;
   btn.disabled = true;
   extraOcupado = true;
   let msg = 'Soltaste el servicio. Quedó libre para otro chofer.';
@@ -14166,7 +14224,7 @@ $('form-clave-nueva').addEventListener('submit', async (ev) => {
   const { error } = await db.auth.updateUser({ password: a });
   $('cn-enviar').disabled = false;
   if (error) return msgEn('cn-msg', 'No se pudo guardar la contraseña: ' + textoFallo(error), false);
-  $('cn-nueva').value = ''; $('cn-repetir').value = '';
+  $('cn-nueva').value = ''; $('cn-repetir').value = ''; taparClaves(); ayudaClave('cn');
   $('cn-msg').className = 'hidden';
   pedirClave = false;
   history.replaceState(null, '', location.pathname);
