@@ -2890,7 +2890,7 @@ function rzHtml() {
     const no = f.guardando ? ' disabled' : '';
     const campo = (c, texto, extra) => `<label class="block min-w-0 text-base sm:text-sm text-slate-200">${texto}<input id="rz-${c}" type="text" ${extra} autocomplete="off" value="${esc(f[c])}" oninput="rzEscribir('${c}', this.value)"${no} class="${FZ_CAMPO}"></label>`;
     cuerpo = `<label class="block min-w-0 text-base sm:text-sm text-slate-200">Chofer<select id="rz-sel" onchange="rzEscribir('sel', this.value)"${no} class="${FZ_CAMPO}">
-        <option value="">Elige…</option>${lista.map(c => `<option value="${esc(c.id)}"${c.id === f.sel ? ' selected' : ''}>${esc(c.nombre)}${c.ocupado ? ' (ocupado)' : ''}</option>`).join('')}<option value="otra"${f.sel === 'otra' ? ' selected' : ''}>Otra persona (de fuera)</option></select></label>
+        <option value="">Elige…</option>${lista.map(c => `<option value="${esc(c.id)}"${c.id === f.sel ? ' selected' : ''}>${esc(c.nombre)}${c.ocupado ? ' (ocupado)' : ''}</option>`).join('')}<option value="otra"${f.sel === 'otra' ? ' selected' : ''}>Chofer externo (de fuera)</option></select></label>
       ${elegido?.ocupado ? `<p class="text-base sm:text-sm text-amber-300 break-words">${esc(elegido.nombre)} ya tiene ${esc(elegido.ocupado)}. No podrá iniciar esta hasta terminar la otra.</p>` : ''}
       ${f.sel === 'otra' ? campo('nombre', 'Nombre', 'maxlength="80"') + '<p class="text-xs text-slate-400">No usa la app. La ruta se registra sola una hora después y su pago va a Gastos operativos.</p>' : ''}
       ${campo('pago', '¿Cuánto le pagas por esta ruta? ($)', 'inputmode="decimal" maxlength="8"')}
@@ -6309,7 +6309,7 @@ function planViajeHtml(v) {
   if (plan.esAdmin && v.id && plan.choferes) {
     const lista = v.conductor_id && !plan.choferes.some(c => c.id === v.conductor_id) ? [{ id: v.conductor_id, nombre: v.chofer || 'Chofer actual' }, ...plan.choferes] : plan.choferes;
     chofer += `<label class="block text-xs text-slate-400">Chofer de este viaje<select data-k="chofer-${v.k}" data-asigna onchange="planAsignar(${v.k}, this.value)" ${sucio ? 'disabled' : ''} class="${PLAN_CAMPO} block mt-1 w-full">
-      <option value="">Sin chofer</option>${lista.map(c => `<option value="${esc(c.id)}" ${c.id === v.conductor_id ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}<option value="otra" ${v.externo || plan.otra?.id === v.id ? 'selected' : ''}>Otra persona (de fuera)</option></select></label>`;
+      <option value="">Sin chofer</option>${lista.map(c => `<option value="${esc(c.id)}" ${c.id === v.conductor_id ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}<option value="otra" ${v.externo || plan.otra?.id === v.id ? 'selected' : ''}>Chofer externo (de fuera)</option></select></label>`;
   }
   return `<div data-viaje="${v.k}" class="rounded-lg border border-slate-800 p-3 space-y-2">
     <div class="flex flex-wrap items-center justify-between gap-2">
@@ -7879,7 +7879,7 @@ function controlChoferHtml(s, donde, choferes) {
   const opcion = (id, nombre) => `<option value="${esc(id)}" ${id === elegido ? 'selected' : ''}>${esc(nombre)}</option>`;
   const selector = !libre ? '' : `<label class="text-xs text-slate-400" for="chof-${esc(key)}">Chofer</label>
     <select id="chof-${esc(key)}" onchange="elegirChoferExtra('${esc(key)}')" class="flex-1 min-w-[10rem] sm:flex-none min-h-[44px] sm:min-h-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-base sm:text-sm">
-      <option value="">Sin chofer</option>${lista.map(c => opcion(c.id, c.nombre)).join('')}${opcion('otra', 'Otra persona (de fuera)')}</select>
+      <option value="">Sin chofer</option>${lista.map(c => opcion(c.id, c.nombre)).join('')}${opcion('otra', 'Chofer externo (de fuera)')}</select>
     <button type="button" id="chof-btn-${esc(key)}" onclick="asignarExtra('${esc(key)}')" ${elegido === antes ? 'disabled' : ''} ${elegido === 'otra' ? 'hidden' : ''} class="min-h-[44px] sm:min-h-0 text-sm bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white px-4 py-1.5 rounded-lg transition">${actual || fuera ? 'Cambiar chofer' : 'Asignar'}</button>`;
   return `<div class="w-full min-w-0 flex flex-wrap items-center gap-2 pt-1">${selector}
     <div id="otra-${esc(key)}" class="w-full min-w-0 empty:hidden">${otraExtraHtml(key)}</div>
@@ -8199,7 +8199,7 @@ async function xnNuevo() {
   if (error) xn.falla = 'No se pudo abrir: ' + (textoFallo(error) || 'revisa tu conexión.');
   else {
     [xn.empresas, xn.pasajeros, xn.choferes] = r.map(x => x.data || []);
-    xn.form = { empresa: '', fecha: hoy(), hora: '', ids: [], contar: false, num: '', origen: '', destino: '', conductor: '', mensaje: '', msg: '' };
+    xn.form = { empresa: '', fecha: hoy(), hora: '', ids: [], contar: false, num: '', origen: '', destino: '', conductor: '', externo: '', pago: '', mensaje: '', msg: '' };
     xn.enfocar = 'xn-empresa';
   }
   xnPintar();
@@ -8216,6 +8216,7 @@ function xnPersona(id, si) {
   $('xn-cuantos').textContent = xnCuantos();
 }
 const xnCuantos = () => xn.form.ids.length ? xn.form.ids.length + (xn.form.ids.length === 1 ? ' marcada' : ' marcadas') : '';
+function xnChofer(id) { xn.form.conductor = id; xn.enfocar = id === 'otra' ? 'xn-externo' : 'xn-chofer'; xnPintar(); }
 function xnModo() { xn.form.contar = !xn.form.contar; xn.enfocar = 'xn-modo'; xnPintar(); }
 // Solo los que cargó la oficina y no han salido; los que pidió la empresa los cancela ella
 const XN_RESPUESTA = 'Cargado por Fino Transportes';
@@ -8243,12 +8244,15 @@ async function xnGuardar(ev) {
   if (v.contar && !(Number.isInteger(num) && num >= 1 && num <= 60)) return mal('El número de pasajeros va de 1 a 60.', 'xn-num');
   if (!v.origen.trim()) return mal('Escribe de dónde salen.', 'xn-origen');
   if (v.contar && !v.destino.trim()) return mal('Escribe a dónde van.', 'xn-destino');
+  const externo = v.conductor === 'otra' ? v.externo.trim() : '', pago = externo ? planMonto(v.pago) : null;
+  const malExterno = v.conductor === 'otra' && planMalOtra(externo, pago);
+  if (malExterno) return mal(malExterno, externo ? 'xn-pago' : 'xn-externo');
   const sesion = xn.sesion;
   v.msg = ''; xn.ocupado = true; xnPintar();
   let falla = '';
   try {
     if (Date.parse(v.fecha + 'T' + v.hora + ':00-04:00') < Date.now()
-      && !await preguntar('Las ' + hora(v.hora) + ' de hoy ya pasaron. ¿Cargarlo con esa hora?', 'Cargar así')) return;
+      && !await preguntar('Las ' + hora(v.hora) + ' de hoy ya pasaron. ' + (externo && planHaceRato(v) ? 'El pago a ' + externo + ' se anota ya en Gastos operativos. ' : '') + '¿Cargarlo con esa hora?', 'Cargar así')) return;
     const { data: otras, error: e1 } = await db.from('solicitudes').select('hora, respuesta, servicio_finalizado_en')
       .eq('tipo', 'servicio_extra').eq('empresa_id', v.empresa).eq('fecha', v.fecha).neq('estado', 'Rechazada');
     if (e1) throw e1;
@@ -8256,12 +8260,13 @@ async function xnGuardar(ev) {
     if (otra && !await preguntar(emp + ' ya tiene un servicio extra el ' + fechaC(v.fecha) + (otra.hora ? ' a las ' + hora(otra.hora) : '') + '. ¿Cargar otro además de ese?', 'Cargar otro')) return;
     if (sesion !== xn.sesion) return;
     const { data, error } = await db.rpc('admin_crear_extra', { p_empresa: v.empresa, p_fecha: v.fecha, p_hora: v.hora, p_origen: v.origen.trim(), p_destino: v.destino.trim() || null,
-      p_pasajeros: v.contar ? null : v.ids, p_numero: v.contar ? num : null, p_mensaje: v.mensaje.trim() || null, p_conductor: v.conductor || null });
+      p_pasajeros: v.contar ? null : v.ids, p_numero: v.contar ? num : null, p_mensaje: v.mensaje.trim() || null, p_conductor: externo ? null : v.conductor || null,
+      ...(externo ? { p_externo: externo, p_pago: pago } : {}) });
     if (error) throw error;
     if (sesion !== xn.sesion) return;
     const s = (Array.isArray(data) ? data[0] : data) || {}, chofer = xn.choferes.find(c => c.id === s.aceptada_por);
     xn.msg = 'Cargado: ' + emp + ', ' + fechaC(v.fecha) + ' a las ' + hora(v.hora) + '. '
-      + (chofer ? 'Lo lleva ' + chofer.nombre + '. ' + textoLeLlega(chofer.perfil_id) : 'Está sin chofer: lo toma el primero que lo acepte.');
+      + (externo ? 'Lo lleva ' + externo + ', chofer externo: avísale tú, porque no entra al panel. Su pago va a Gastos operativos.' : chofer ? 'Lo lleva ' + chofer.nombre + '. ' + textoLeLlega(chofer.perfil_id) : 'Está sin chofer: lo toma el primero que lo acepte.');
     xn.form = null; xn.enfocar = 'xn-nuevo';
     if (actual === 'gastos') cargarExtrasEmpresas();
   } catch (e) { falla = 'No se pudo cargar: ' + (textoFallo(e) || 'revisa tu conexión.'); }
@@ -8282,7 +8287,9 @@ function xnFormHtml() {
     <div>${quienes}${personas.length ? `<button type="button" id="xn-modo" onclick="xnModo()" class="min-h-[44px] text-base sm:text-sm text-blue-400 underline">${v.contar ? 'Marcar a las personas' : 'Son otras personas: escribir solo cuántas'}</button>` : ''}</div>
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${campo('origen', '¿De dónde salen?', 'text', 'maxlength="200"')}
       ${campo('destino', '¿A dónde van?', 'text', 'maxlength="200"' + (v.contar ? '' : ' placeholder="Vacío: a la casa de cada uno"'))}</div>
-    <label class="${rotulo}">Chofer<select id="xn-chofer" onchange="xn.form.conductor=this.value" class="${FZ_CAMPO}">${xnHabitual() ? '' : opcion('', 'Sin chofer: lo toma el primero que lo acepte', v.conductor)}${xn.choferes.map(c => opcion(c.id, c.nombre, v.conductor)).join('')}</select></label>
+    <label class="${rotulo}">Chofer<select id="xn-chofer" onchange="xnChofer(this.value)" class="${FZ_CAMPO}">${xnHabitual() ? '' : opcion('', 'Sin chofer: lo toma el primero que lo acepte', v.conductor)}${xn.choferes.map(c => opcion(c.id, c.nombre, v.conductor)).join('')}${opcion('otra', 'Chofer externo (de fuera)', v.conductor)}</select></label>
+    ${v.conductor !== 'otra' ? '' : `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${campo('externo', 'Nombre del chofer externo', 'text', 'maxlength="80"')}${campo('pago', 'Cuánto le pagas ($ a tasa BCV)', 'text', 'inputmode="decimal"')}</div>
+    <p class="text-base sm:text-sm text-slate-400">Ese pago va a Gastos operativos. La empresa ve el nombre, no el pago.</p>`}
     ${campo('mensaje', 'Nota para el chofer (opcional)', 'text', 'maxlength="1000"')}`;
   return `<form id="xn-form" onsubmit="xnGuardar(event)" novalidate class="space-y-3">
     <h3 class="font-semibold text-white">Cargar servicio extra</h3>
