@@ -12017,7 +12017,24 @@ async function iniciarGPS() {
   if (!(await idConductor())) { msgGps('Tu usuario no está vinculado a un chofer; no se puede compartir la ubicación.', 'aviso'); return; }
   msgGps('Pidiendo acceso a tu ubicación...', 'aviso');
   seguirGPS();
+  encenderApp();
   await pantallaEncendida();
+}
+/* App de Android «Fino Choferes»: ella envía la ubicación, también con el teléfono bloqueado. En el navegador no existe y todo sigue igual */
+const appFino = () => typeof window.FinoApp?.encender === 'function' ? window.FinoApp : null;
+let appIntento = 0;
+async function encenderApp() {
+  const a = appFino();
+  if (!a) return;
+  appIntento = Date.now();
+  const { data, error } = await db.rpc('chofer_gps_llave');
+  if (error) console.warn('Ubicación de la app:', error.message);
+  else if (data && gpsId !== null) a.encender(data, SUPABASE_URL, SUPABASE_KEY);
+}
+function msgApp(a) {
+  const t = a.ultimoEnvio(), va = t && Date.now() - t < 90000;
+  msgGps(va ? 'Compartiendo tu ubicación en vivo con la oficina · ' + horaLocal(new Date(t).toISOString()) + '. Puedes bloquear el teléfono.'
+    : (a.fallo() || 'Buscando la señal de tu ubicación') + '. Se sigue intentando.', va ? 'ok' : 'aviso');
 }
 function seguirGPS() {
   if (gpsId !== null) navigator.geolocation.clearWatch(gpsId);
@@ -12027,6 +12044,7 @@ function seguirGPS() {
 }
 // El teléfono suelta este permiso cada vez que se sale de la app: hay que volver a pedirlo al regresar
 async function pantallaEncendida() {
+  if (appFino()) return;   // la app no necesita la pantalla
   if (gpsLock && !gpsLock.released) return;
   try {
     const l = await navigator.wakeLock?.request('screen');
@@ -12041,6 +12059,7 @@ async function enviarPosicion(pos) {
   const ahora = Date.now();
   if (ahora - gpsUlt < 8000) return;               // como máximo una actualización cada 8 s
   gpsUlt = ahora;
+  if (appFino()?.activa()) { msgApp(appFino()); return; }   // la envía la app; si no pudo encenderse, la envía la página
   const c = pos.coords;
   const { error } = await db.from('ubicaciones_vivas').upsert({
     conductor_id: gpsConductor, lat: c.latitude, lng: c.longitude,
@@ -12060,6 +12079,7 @@ function errorGPS(e) {
 }
 
 async function detenerGPS(borrar) {
+  appFino()?.apagar();
   if (gpsId !== null) { navigator.geolocation.clearWatch(gpsId); gpsId = null; }
   if (gpsLock) { try { await gpsLock.release(); } catch {} gpsLock = null; }
   gpsPos = null; gpsUlt = 0;
@@ -12075,6 +12095,8 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || gpsId === null) return;
   seguirGPS();
   pantallaEncendida();
+  const a = appFino();   // sin permiso no se insiste: el aviso de Android saldría una y otra vez
+  if (a && !a.activa() && !/permitir/.test(a.fallo()) && Date.now() - appIntento > 30000) encenderApp();
 });
 
 /* =====================================================================
@@ -13255,7 +13277,7 @@ function estaInstalada() {
   try { if (localStorage.getItem('fino_instalada') === '1') return true; } catch (e) {}
   return instaladaMem;
 }
-const faltaInstalar = () => esMovil() && !estaInstalada();
+const faltaInstalar = () => !appFino() && esMovil() && !estaInstalada();
 function recorridoEnCurso() {
   const c = leerCurso(extraUid);   // servicio extra en curso antes de que cargue la lista
   return gpsEjecs.some(e => !e.finalizada_en) || !!extraEnCurso || (!!c && Date.now() - Date.parse(c.ini) < 3600000);
