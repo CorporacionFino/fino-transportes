@@ -970,6 +970,9 @@
           </details>
         </div>
 
+        <div id="p-extras-nuevo" style="margin-bottom:1rem;scroll-margin-top:6rem" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <div id="xn-cuerpo" class="space-y-3"></div>
+        </div>
         <div id="p-extras-precio" style="margin-bottom:1rem" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div><h3 class="font-semibold text-white">Poner precio a los servicios terminados</h3><p class="text-xs text-slate-400">Al guardar el precio se suma a los Cobros de la empresa como viaje extra.</p></div>
@@ -988,7 +991,7 @@
         </div>
         <div id="p-extras-empresas" style="margin-bottom:1rem" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <h3 class="font-semibold text-white">Servicios extra pedidos por las empresas</h3>
+            <h3 class="font-semibold text-white">Servicios extra pedidos o cargados</h3>
             <div class="flex gap-2" id="sx-filtros"></div>
           </div>
           <ul id="sx-lista" class="divide-y divide-slate-800 text-sm"></ul>
@@ -1708,7 +1711,7 @@ setInterval(() => { if (!document.hidden) revisarVersion(); }, 600000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - versionVista > 60000) revisarVersion(); });
 // Recargar borraría lo escrito: ante la duda, no se recarga
 function hayAlgoAMedias() {
-  if (rt.cambios || rtBorrador || gr.cambios || diasSelC.length || puntos.length || editPuntos || editExtraC || planCambios() || fzAMedias() || pgAMedias() || tlAMedias() || rzAMedias() || ctAMedias() || geAMedias() || pvAMedias()) return true;
+  if (rt.cambios || rtBorrador || gr.cambios || diasSelC.length || puntos.length || editPuntos || editExtraC || planCambios() || fzAMedias() || pgAMedias() || tlAMedias() || rzAMedias() || ctAMedias() || geAMedias() || pvAMedias() || xnAMedias()) return true;
   if (['factura-doc', 'factura-doc-e'].some(id => !$(id).classList.contains('hidden'))) return true;
   if (!$('p-crud').classList.contains('hidden') && !$('form-crud').classList.contains('hidden')) return true;
   return [...document.querySelectorAll('[data-tocado]')].some(el => el.offsetParent !== null
@@ -2125,7 +2128,7 @@ function adminOlvidar() {
   pcLimpiar();
   pvLimpiar();
   geLimpiar();
-  sfLimpiar();
+  sfLimpiar(); xnLimpiar();
   qvLimpiar();
   tlLimpiar();
   rzLimpiar();
@@ -2275,6 +2278,7 @@ async function mostrar(tab) {
   $('ge-bloque').classList.toggle('hidden', tab !== 'empresas');
   $('p-crud').classList.toggle('ge-abierta', tab === 'empresas' && !!ge.v);
   $('p-extras-empresas').classList.toggle('hidden', tab !== 'gastos');
+  $('p-extras-nuevo').classList.toggle('hidden', tab !== 'gastos');
   $('p-extras-precio').classList.toggle('hidden', tab !== 'gastos');
   $('p-extras-historial').classList.toggle('hidden', tab !== 'gastos');
   $('garage').classList.toggle('hidden', tab !== 'vehiculos');
@@ -2299,7 +2303,7 @@ async function mostrar(tab) {
   if (tab === 'fijos') return sfEntrar();
   if (tab === 'posibles') return pcEntrar();
   if (tab === 'papeles') return pvEntrar();
-  if (tab === 'gastos') { cargarExtrasEmpresas(); cargarPreciosExtra(); cargarHistorialExtrasAdmin(); return; }   // sin await: los tres bloques cargan a la vez
+  if (tab === 'gastos') { xnEntrar(); cargarExtrasEmpresas(); cargarPreciosExtra(); cargarHistorialExtrasAdmin(); return; }   // sin await: los tres bloques cargan a la vez
   limpiarForm();
   if (tab === 'pasajeros') cargarExternosAdmin();
   await cargarTabla();
@@ -8006,7 +8010,7 @@ function solicitudConAcciones(s, donde, choferes) {
       ? `<button type="button" onclick="resolverSolicitud('${esc(s.id)}','Aprobada',this)" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg transition">Aprobar</button>
          <button type="button" onclick="resolverSolicitud('${esc(s.id)}','Rechazada',this)" class="text-xs bg-rose-600 hover:bg-rose-500 text-white px-3 py-1.5 rounded-lg transition">Rechazar</button>`
       : `<button type="button" onclick="resolverSolicitud('${esc(s.id)}','Atendida',this)" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg transition">Marcar atendida</button>`}</div>`;
-  return itemSolicitud(s, true).replace(/<\/li>$/, () => controlChoferHtml(s, donde, choferes) + acciones + '</li>');
+  return itemSolicitud(s, true).replace(/<\/li>$/, () => controlChoferHtml(s, donde, choferes) + acciones + xnCancelarHtml(s) + '</li>');
 }
 
 /* ---------- Pestaña Extras: servicios extra finalizados, para ponerles el precio ---------- */
@@ -8165,6 +8169,133 @@ async function cargarExtrasEmpresas() {
       })
     : `<li class="py-4 text-slate-400">${sxFiltro === 'proximos' ? 'No hay servicios extra pendientes ni próximos.' : 'Las empresas todavía no han pedido servicios extra.'}</li>`;
   if (!error) chatInsignias((data || []).filter(s => s.aceptada_chofer).map(s => s.id));
+}
+
+/* ---------- Pestaña Extras: el administrador carga un servicio extra a nombre de una empresa ---------- */
+const XN_NADA = () => ({ form: null, empresas: null, choferes: [], pasajeros: [], falla: '', msg: '', ocupado: false, enfocar: '' });
+const xn = { sesion: 0, ...XN_NADA() };
+function xnLimpiar() { xn.sesion++; Object.assign(xn, XN_NADA()); $('xn-cuerpo').innerHTML = ''; }
+function xnEntrar() { if (!xn.ocupado) xn.msg = ''; xnPintar(); }
+const xnAMedias = () => !!(xn.form && (xn.form.empresa || xn.form.destino || xn.form.mensaje));
+const xnEmpresaDe = (id) => (xn.empresas || []).find(e => e.id === id);
+const xnPersonas = () => xn.pasajeros.filter(p => p.empresa_id === xn.form.empresa);
+// El chofer de siempre de la empresa, si puede entrar al panel: la base se lo asigna sola
+const xnHabitual = () => xn.choferes.find(c => c.id === xnEmpresaDe(xn.form.empresa)?.conductor_habitual_id);
+async function xnNuevo() {
+  if (xn.ocupado) return;
+  const sesion = xn.sesion;
+  Object.assign(xn, { ocupado: true, msg: '', falla: '' }); xnPintar();
+  let r;
+  try {
+    r = await Promise.all([
+      db.from('empresas').select('id, nombre, origen_predeterminado, conductor_habitual_id').eq('activa', true).order('nombre'),
+      db.from('pasajeros').select('id, nombre, empresa_id').eq('activo', true).order('nombre'),
+      db.from('conductores').select('id, nombre, perfil_id').eq('activo', true).not('perfil_id', 'is', null).order('nombre'),
+    ]);
+  } catch (e) { r = [{ error: e }]; }
+  if (sesion !== xn.sesion) return;
+  xn.ocupado = false;
+  const error = r.find(x => x.error)?.error;
+  if (error) xn.falla = 'No se pudo abrir: ' + (textoFallo(error) || 'revisa tu conexión.');
+  else {
+    [xn.empresas, xn.pasajeros, xn.choferes] = r.map(x => x.data || []);
+    xn.form = { empresa: '', fecha: hoy(), hora: '', ids: [], contar: false, num: '', origen: '', destino: '', conductor: '', mensaje: '', msg: '' };
+    xn.enfocar = 'xn-empresa';
+  }
+  xnPintar();
+}
+function xnCancelar() { if (xn.ocupado) return; xn.form = null; xn.enfocar = 'xn-nuevo'; xnPintar(); }
+function xnEmpresa(id) {
+  Object.assign(xn.form, { empresa: id, ids: [], origen: xnEmpresaDe(id)?.origen_predeterminado || '' });
+  xn.form.contar = !xnPersonas().length;
+  xn.form.conductor = xnHabitual()?.id || '';
+  xnPintar();
+}
+function xnPersona(id, si) {
+  xn.form.ids = xn.form.ids.filter(x => x !== id).concat(si ? [id] : []);
+  $('xn-cuantos').textContent = xnCuantos();
+}
+const xnCuantos = () => xn.form.ids.length ? xn.form.ids.length + (xn.form.ids.length === 1 ? ' marcada' : ' marcadas') : '';
+function xnModo() { xn.form.contar = !xn.form.contar; xn.enfocar = 'xn-modo'; xnPintar(); }
+// Solo los que cargó la oficina y no han salido; los que pidió la empresa los cancela ella
+const XN_RESPUESTA = 'Cargado por Fino Transportes';
+const xnCancelarHtml = (s) => extraSinCerrar(s) && s.respuesta === XN_RESPUESTA
+  ? `<div class="pt-1"><button type="button" onclick="xnCancelarServicio('${esc(s.id)}', this)" class="min-h-[44px] text-base sm:text-sm text-rose-300 underline">Cancelar este servicio</button></div>` : '';
+async function xnCancelarServicio(id, boton) {
+  if (!await preguntar('¿Cancelar este servicio? Si ya tiene chofer, se le avisa.', 'Cancelar servicio', true)) return;
+  boton.disabled = true;
+  let error;
+  try { ({ error } = await db.rpc('admin_cancelar_extra', { p_id: id })); } catch (e) { error = e; }
+  boton.disabled = false;
+  if (error) return alert('No se pudo cancelar: ' + textoFallo(error));
+  if (actual === 'gastos') { xn.msg = 'Servicio cancelado.'; xnPintar(); cargarExtrasEmpresas(); } else cargarSolicitudes();
+}
+async function xnGuardar(ev) {
+  ev?.preventDefault();
+  const v = xn.form;
+  if (!v || xn.ocupado) return;
+  const mal = (texto, id) => { v.msg = texto; xn.enfocar = id; xnPintar(); };
+  const num = Number(v.num), emp = xnEmpresaDe(v.empresa)?.nombre;
+  if (!v.empresa) return mal('Elige la empresa.', 'xn-empresa');
+  if (!v.fecha || v.fecha < hoy()) return mal('La fecha no puede ser anterior a hoy.', 'xn-fecha');
+  if (!v.hora) return mal('Escribe la hora.', 'xn-hora');
+  if (!v.contar && !v.ids.length) return mal('Marca al menos una persona.', 'xn-modo');
+  if (v.contar && !(Number.isInteger(num) && num >= 1 && num <= 60)) return mal('El número de pasajeros va de 1 a 60.', 'xn-num');
+  if (!v.origen.trim()) return mal('Escribe de dónde salen.', 'xn-origen');
+  if (v.contar && !v.destino.trim()) return mal('Escribe a dónde van.', 'xn-destino');
+  const sesion = xn.sesion;
+  v.msg = ''; xn.ocupado = true; xnPintar();
+  let falla = '';
+  try {
+    if (Date.parse(v.fecha + 'T' + v.hora + ':00-04:00') < Date.now()
+      && !await preguntar('Las ' + hora(v.hora) + ' de hoy ya pasaron. ¿Cargarlo con esa hora?', 'Cargar así')) return;
+    const { data: otras, error: e1 } = await db.from('solicitudes').select('hora, respuesta, servicio_finalizado_en')
+      .eq('tipo', 'servicio_extra').eq('empresa_id', v.empresa).eq('fecha', v.fecha).neq('estado', 'Rechazada');
+    if (e1) throw e1;
+    const otra = (otras || []).find(x => x.respuesta !== CANCELADA_C && !x.servicio_finalizado_en);
+    if (otra && !await preguntar(emp + ' ya tiene un servicio extra el ' + fechaC(v.fecha) + (otra.hora ? ' a las ' + hora(otra.hora) : '') + '. ¿Cargar otro además de ese?', 'Cargar otro')) return;
+    if (sesion !== xn.sesion) return;
+    const { data, error } = await db.rpc('admin_crear_extra', { p_empresa: v.empresa, p_fecha: v.fecha, p_hora: v.hora, p_origen: v.origen.trim(), p_destino: v.destino.trim() || null,
+      p_pasajeros: v.contar ? null : v.ids, p_numero: v.contar ? num : null, p_mensaje: v.mensaje.trim() || null, p_conductor: v.conductor || null });
+    if (error) throw error;
+    if (sesion !== xn.sesion) return;
+    const s = (Array.isArray(data) ? data[0] : data) || {}, chofer = xn.choferes.find(c => c.id === s.aceptada_por);
+    xn.msg = 'Cargado: ' + emp + ', ' + fechaC(v.fecha) + ' a las ' + hora(v.hora) + '. '
+      + (chofer ? 'Lo lleva ' + chofer.nombre + '. ' + textoLeLlega(chofer.perfil_id) : 'Está sin chofer: lo toma el primero que lo acepte.');
+    xn.form = null; xn.enfocar = 'xn-nuevo';
+    if (actual === 'gastos') cargarExtrasEmpresas();
+  } catch (e) { falla = 'No se pudo cargar: ' + (textoFallo(e) || 'revisa tu conexión.'); }
+  finally {
+    if (sesion === xn.sesion) { xn.ocupado = false; if (falla) v.msg = falla; xnPintar(); }
+  }
+}
+function xnFormHtml() {
+  const v = xn.form, off = xn.ocupado ? 'disabled' : '', rotulo = 'block text-base sm:text-sm text-slate-300';
+  const campo = (k, texto, tipo = 'text', mas = '') => `<label class="${rotulo}">${texto}<input id="xn-${k}" type="${tipo}" value="${esc(v[k])}" oninput="xn.form.${k}=this.value" autocomplete="off" class="${FZ_CAMPO}" ${mas}></label>`;
+  const opcion = (valor, texto, elegido) => `<option value="${esc(valor)}" ${valor === elegido ? 'selected' : ''}>${esc(texto)}</option>`;
+  const personas = v.empresa ? xnPersonas() : [];
+  const quienes = v.contar ? campo('num', '¿Cuántas personas van?', 'number', 'min="1" max="60" step="1"')
+    : `<fieldset><legend class="${rotulo}">¿Quiénes van? <span id="xn-cuantos" role="status">${xnCuantos()}</span></legend>
+      <div class="mt-1 max-h-64 overflow-y-auto rounded-lg border border-slate-700 divide-y divide-slate-800">${personas.map(p => `<label class="flex items-center gap-3 min-h-[44px] px-3 text-base sm:text-sm text-slate-100"><input type="checkbox" id="xn-p-${esc(p.id)}" ${v.ids.includes(p.id) ? 'checked' : ''} onchange="xnPersona('${esc(p.id)}', this.checked)">${esc(p.nombre)}</label>`).join('')}</div></fieldset>`;
+  const resto = !v.empresa ? '' : `
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${campo('fecha', 'Fecha', 'date', `min="${hoy()}"`)}${campo('hora', 'Hora', 'time')}</div>
+    <div>${quienes}${personas.length ? `<button type="button" id="xn-modo" onclick="xnModo()" class="min-h-[44px] text-base sm:text-sm text-blue-400 underline">${v.contar ? 'Marcar a las personas' : 'Son otras personas: escribir solo cuántas'}</button>` : ''}</div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${campo('origen', '¿De dónde salen?', 'text', 'maxlength="200"')}
+      ${campo('destino', '¿A dónde van?', 'text', 'maxlength="200"' + (v.contar ? '' : ' placeholder="Vacío: a la casa de cada uno"'))}</div>
+    <label class="${rotulo}">Chofer<select id="xn-chofer" onchange="xn.form.conductor=this.value" class="${FZ_CAMPO}">${xnHabitual() ? '' : opcion('', 'Sin chofer: lo toma el primero que lo acepte', v.conductor)}${xn.choferes.map(c => opcion(c.id, c.nombre, v.conductor)).join('')}</select></label>
+    ${campo('mensaje', 'Nota para el chofer (opcional)', 'text', 'maxlength="1000"')}`;
+  return `<form id="xn-form" onsubmit="xnGuardar(event)" novalidate class="space-y-3">
+    <h3 class="font-semibold text-white">Cargar servicio extra</h3>
+    <label class="${rotulo}">Empresa<select id="xn-empresa" onchange="xnEmpresa(this.value)" class="${FZ_CAMPO}">${opcion('', 'Elige la empresa', v.empresa)}${xn.empresas.map(e => opcion(e.id, e.nombre, v.empresa)).join('')}</select></label>${resto}
+    <p role="alert" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(v.msg)}</p>
+    <div class="flex flex-wrap gap-2">${v.empresa ? `<button type="submit" id="xn-guardar" class="${FZ_AZUL}" ${off}>${xn.ocupado ? 'Cargando…' : 'Cargar servicio'}</button>` : ''}<button type="button" class="${FZ_GRIS}" onclick="xnCancelar()" ${off}>Cancelar</button></div>
+  </form>`;
+}
+function xnPintar() {
+  xn.enfocar = pintarConFoco($('xn-cuerpo'), xn.form ? xnFormHtml()
+    : `<button type="button" id="xn-nuevo" class="${FZ_AZUL}" onclick="xnNuevo()" ${xn.ocupado ? 'disabled' : ''}>${xn.ocupado ? 'Abriendo…' : 'Cargar servicio extra'}</button>
+      <p role="status" class="text-base sm:text-sm text-slate-100 break-words empty:hidden">${esc(xn.msg)}</p>
+      <p role="alert" class="text-base sm:text-sm text-rose-400 break-words empty:hidden">${esc(xn.falla)}</p>`, xn.enfocar);
 }
 
 // Tarifa fija por servicio extra de un usuario cliente: lo que paga la empresa y lo que cobra el chofer (vacíos = quitarla)
