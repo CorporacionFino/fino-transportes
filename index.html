@@ -414,6 +414,18 @@
       .paradas:is(.n6, .n7, .n8) .p-carro { left: 50%; margin-left: -36px; top: 12px; --dx: calc(var(--i) * -100cqw / var(--n)); --dy: 0px; } }
     @media (prefers-reduced-motion: no-preference) { .paradas.rueda .p-carro { animation: parada-llega 1.2s cubic-bezier(.4, 0, .2, 1) backwards; } }
     @keyframes parada-llega { from { transform: translate(var(--dx, 0px), var(--dy, calc(var(--i) * -60px))); } }
+    /* Personas: cada carro es su placa */
+    .placas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 1.75rem 1.5rem; padding: 1rem 0; white-space: normal; }
+    body #vista-admin .placa-n { display: block; border: 3px solid #22358c; border-radius: 12px; background: #fff; color: #22358c; text-align: center; padding: .4rem .9rem .5rem; font-size: 2.2rem !important; font-weight: 800; letter-spacing: .05em; line-height: 1.2; overflow-wrap: anywhere; transition: transform .25s cubic-bezier(.3, 1.5, .5, 1); }
+    .placa-n > span { display: flex; justify-content: space-between; align-items: center; font-size: .875rem; font-weight: 600; letter-spacing: 0; }
+    .placa-n > span::before, .placa-n > span::after { content: ''; width: 11px; height: 11px; border-radius: 50%; background: #c4cbd6; }
+    body #vista-admin .placa.off .placa-n { border-color: #8a939c; color: #5b656d; }
+    .placa-mini { display: inline-block; border: 2px solid #22358c; border-radius: 6px; background: #fff; color: #22358c; padding: 0 .5rem; font-weight: 700; letter-spacing: .03em; line-height: 1.6; }
+    body #vista-admin .placa-p { min-height: 44px; padding: .3rem .8rem; border-radius: 6px; font-size: 1rem; font-weight: 600; text-align: left; background: #e9eeeb; color: #1d2422; }
+    body #vista-admin .placa-p.bien { background: #e4f1e8; color: #0a4326; }
+    body #vista-admin .placa-p.ojo { background: #ffc629; color: #1d1d1d; }
+    body #vista-admin .placa-p.mal { background: #b3261e; color: #fff; }
+    @media (hover: hover) and (prefers-reduced-motion: no-preference) { .placa:hover .placa-n { transform: rotate(-1.2deg) scale(1.02); } }
     /* Más: una fila por pantalla */
     #p-mas button { display: block; width: 100%; min-height: 52px !important; padding: .7rem .25rem; text-align: left; border-bottom: 1px solid var(--linea); }
     #p-mas button:hover { background: var(--superficie-2); }
@@ -2078,6 +2090,7 @@ const SECCIONES = {
     resumen: (f, c) => [['Choferes', f.length], ['Activos', f.filter(r => r.activo).length], ['Inactivos', f.filter(r => !r.activo).length],
       ['Km recorridos', num(f.reduce((s, r) => s + (c.v?.[r.id]?.km || 0), 0)), 'viajes completados'],
       ['Sin usuario', f.filter(r => !r.perfil_id).length, 'no pueden entrar', 'text-amber-300']],
+    celda: { 'Vehículo': r => r.vehiculos ? `<span>${placaMini(r.vehiculos.placa)} ${esc(r.vehiculos.marca_modelo)}</span>` : '' },
     columnas: [
       ['Nombre', r => r.nombre], ['Cédula', r => r.cedula], ['Teléfono', r => r.telefono],
       ['Vehículo', r => r.vehiculos ? r.vehiculos.placa + ' · ' + r.vehiculos.marca_modelo : ''],
@@ -2098,11 +2111,12 @@ const SECCIONES = {
   },
   vehiculos: {
     titulo: 'Vehículos', nuevo: 'vehículo', activoKey: 'activo', tabla: 'vehiculos', select: '*', orden: ['placa', true],
-    extra: async () => {                           // conductor asignado a cada vehículo
-      const { data } = await db.from('conductores').select('nombre, vehiculo_asignado_id');
+    ficha: placaHtml,
+    extra: async () => {                           // conductor asignado a cada vehículo y sus papeles
+      const [{ data }, pa] = await Promise.all([db.from('conductores').select('nombre, vehiculo_asignado_id'), db.from('papeles').select('vehiculo_id, nombre, vence').not('vehiculo_id', 'is', null)]);
       const d = {};
       (data || []).forEach(x => { if (x.vehiculo_asignado_id) d[x.vehiculo_asignado_id] = (d[x.vehiculo_asignado_id] ? d[x.vehiculo_asignado_id] + ', ' : '') + x.nombre; });
-      return { d };
+      return { d, papeles: pa.error ? null : pa.data || [] };
     },
     resumen: (f) => {
       const act = f.filter(r => r.activo);
@@ -5331,6 +5345,27 @@ function campoHTML(c, valor) {
 $('p-crud').appendChild($('garage'));            // el garaje 3D va debajo de la lista de vehículos
 const faltaAceite = (v) => Number(v.proximo_cambio_aceite_km || 0) - Number(v.kilometraje_actual || 0);
 
+const placaMini = (placa) => `<span class="placa-mini">${esc(placa)}</span>`;
+// Lo más urgente de los papeles del carro. Sin fechas cargadas no se afirma que estén al día
+function placaPapeles(id, papeles) {
+  if (!papeles) return ['No se pudieron leer los papeles', ''];
+  const con = papeles.filter(x => x.vehiculo_id === id && x.vence && PV_CARRO.includes(x.nombre)).sort((a, b) => a.vence.localeCompare(b.vence));
+  if (!con.length) return ['Papeles sin cargar', ''];
+  const n = pvDias(con[0].vence);
+  if (n <= 30) return [con[0].nombre + ': ' + pvCuando(con[0].nombre, con[0].vence), n < 0 ? 'mal' : 'ojo'];
+  return con.length < PV_CARRO.length ? ['Faltan fechas de papeles', ''] : ['Papeles al día', 'bien'];
+}
+function placaHtml(v, i, c) {
+  const falta = faltaAceite(v), [papel, clase] = placaPapeles(v.id, c.papeles);
+  return `<article class="placa${v.activo ? '' : ' off'} min-w-0 space-y-3">
+    <h4 class="placa-n"><span aria-hidden="true">Fino Transportes</span>${esc(v.placa)}</h4>
+    <div><p class="text-lg font-semibold text-white break-words">${esc(c.d?.[v.id] || 'Sin chofer asignado')}</p>
+      <p class="text-base sm:text-sm text-slate-300 break-words">${esc([v.marca_modelo, v.puestos ? v.puestos + (Number(v.puestos) === 1 ? ' puesto' : ' puestos') : '', v.combustible].filter(Boolean).join(', '))}${v.activo ? '' : '. Inactivo'}</p>
+      <p class="text-base sm:text-sm text-slate-300">Va por ${num(v.kilometraje_actual)} km. <span class="${falta <= 0 ? 'font-semibold text-rose-300' : falta <= 500 ? 'font-semibold text-amber-300' : ''}">${falta <= 0 ? 'Aceite vencido: tocaba' : falta <= 500 ? 'Aceite próximo: toca' : 'Aceite al día: toca'} a los ${num(v.proximo_cambio_aceite_km)} km.</span></p></div>
+    <button type="button" class="placa-p ${clase}" onclick="mostrar('papeles')">${esc(papel)}</button>
+    <div class="flex flex-wrap gap-2"><button type="button" onclick="editar(${i})" class="${FZ_GRIS}" aria-label="Editar ${esc(v.placa)}">Editar</button><button type="button" onclick="borrar(${i})" class="min-h-[44px] px-3 text-base sm:text-sm text-rose-400" aria-label="Borrar ${esc(v.placa)}">Borrar</button></div></article>`;
+}
+
 // El formulario solo se muestra al pulsar "Agregar" o "Editar"; lo normal es ver primero la lista
 function limpiarForm(fila = null, abrir = false) {
   const s = SECCIONES[actual];
@@ -5444,15 +5479,16 @@ function aplicarFiltrosCrud() {
   }
   const cols = colsVisibles(s), n = cols.length + 1;
   const filaHtml = ({ r, i }) => `<tr class="border-b border-slate-800/60 hover:bg-slate-800/40">
-        ${cols.map(([t, f]) => `<td data-label="${esc(t)}" class="px-3 py-2 whitespace-nowrap">${esc(t === 'Fecha' ? fechaC(f(r, ctxTabla)) : f(r, ctxTabla))}</td>`).join('')}
+        ${cols.map(([t, f]) => `<td data-label="${esc(t)}" class="px-3 py-2 whitespace-nowrap">${s.celda?.[t] ? s.celda[t](r) : esc(t === 'Fecha' ? fechaC(f(r, ctxTabla)) : f(r, ctxTabla))}</td>`).join('')}
         <td class="acciones px-3 py-2 text-right whitespace-nowrap">
           <button onclick="editar(${i})" class="btn-fila text-blue-400 hover:text-blue-300 text-xs mr-3">Editar</button>
           <button onclick="borrar(${i})" class="btn-fila text-rose-400 hover:text-rose-300 text-xs">Borrar</button>
         </td></tr>`;
   $('tabla-cuerpo').innerHTML = !lista.length
     ? `<tr><td class="px-3 py-4 text-slate-400" colspan="${n}">${filas.length ? 'Nada coincide con la búsqueda o el filtro.' : 'Sin registros todavía.'}</td></tr>`
+    : s.ficha ? `<tr><td class="p-0" colspan="${n}"><div class="placas">${lista.map(({ r, i }) => s.ficha(r, i, ctxTabla)).join('')}</div></td></tr>`
     : s.grupo ? gruposHtml(s, lista, n, !!q || filtroEstado === 'inactivos', filaHtml) : lista.map(filaHtml).join('');
-  $('tabla-cabeza').classList.toggle('hidden', !!s.grupo && !$('tabla-cuerpo').querySelector('td[data-label]'));   // con todo cerrado no hay columnas que titular
+  $('tabla-cabeza').classList.toggle('hidden', !!s.ficha || !!s.grupo && !$('tabla-cuerpo').querySelector('td[data-label]'));   // con todo cerrado no hay columnas que titular
   $('crud-cuenta').textContent = `Mostrando ${lista.length} de ${filas.length}`;
 }
 
@@ -10594,7 +10630,7 @@ function pvCuando(nombre, f) {
   const n = pvDias(f);
   return n < 0 ? 'fecha vencida el ' + diaCorto(f) : (nombre === 'Trimestres' ? 'vencen ' : 'vence ') + (n ? 'en ' + pvCuantos(n) : 'hoy');
 }
-const pvCarro = (v) => [v.placa, v.marca_modelo].filter(Boolean).join(' · ');
+const pvCarro = (v) => placaMini(v.placa) + ' ' + esc(v.marca_modelo || '');
 // Un bloque por chofer activo (con su carro) y, al final, uno por cada carro sin chofer
 function pvBloques() {
   const d = pv.datos;
@@ -10703,8 +10739,8 @@ function pvBloqueHtml(b) {
   const filas = (desde, hasta) => b.filas.slice(desde, hasta).map((f, i) => pvFilaHtml(b, f, desde + i)).join('');
   const sub = (t) => `<p class="text-base sm:text-sm text-slate-400 break-words">${t}</p>`;
   const cambios = b.filas.some(f => pvCambiado(pvClave(f)));
-  return `<h3 class="font-semibold text-white break-words">${esc(c ? c.nombre : 'Carro ' + pvCarro(b.carro))}</h3>
-    ${c ? filas(0, PV_CHOFER.length) + sub(b.carro ? 'Carro: ' + esc(pvCarro(b.carro)) : 'Sin carro asignado.') + filas(PV_CHOFER.length) : sub('Sin chofer asignado.') + filas(0)}
+  return `<h3 class="font-semibold text-white break-words">${c ? esc(c.nombre) : 'Carro ' + pvCarro(b.carro)}</h3>
+    ${c ? filas(0, PV_CHOFER.length) + sub(b.carro ? 'Carro: ' + pvCarro(b.carro) : 'Sin carro asignado.') + filas(PV_CHOFER.length) : sub('Sin chofer asignado.') + filas(0)}
     <div class="flex flex-wrap gap-2"><button type="button" id="pv-g-${id}" class="${FZ_AZUL}" onclick="pvGuardar('${id}')" aria-label="${a?.guardando ? 'Guardando' : 'Guardar'} papeles de ${esc(c ? c.nombre : b.carro.placa)}" ${a?.guardando || !cambios ? 'disabled' : ''}>${a?.guardando ? 'Guardando…' : 'Guardar'}</button>
     ${c?.telefono && telWhatsApp(c.telefono) && pvPorRenovar(b).length ? `<button type="button" id="pv-wa-${id}" class="${FZ_GRIS}" onclick="pvAvisar('${id}')">Avisarle por WhatsApp</button>` : ''}</div>
     <p id="pv-m-${id}" role="status" tabindex="-1" class="text-base sm:text-sm break-words empty:hidden ${a?.bien ? 'text-emerald-300' : 'text-rose-400'}">${esc(a?.msg || '')}</p>`;
