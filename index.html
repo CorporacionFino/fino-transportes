@@ -188,7 +188,7 @@
       .menu-queda { display: none; }
       /* Barra de accesos del chofer: fija abajo. Por encima de los controles del mapa (1000) y por debajo del velo y el cajón */
       #vista-chofer { padding-bottom: calc(4rem + env(safe-area-inset-bottom)); }
-      #vista-chofer > #barra-chofer { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); position: fixed; left: 0; right: 0; bottom: 0; margin: 0 !important; z-index: 1100;
+      #vista-chofer > #barra-chofer { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); position: fixed; left: 0; right: 0; bottom: 0; margin: 0 !important; z-index: 1100;
         background: var(--superficie); border-top: 1px solid var(--linea); padding-bottom: env(safe-area-inset-bottom); }
       #barra-chofer button { position: relative; display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 56px; padding: .35rem .1rem; font-size: .75rem; font-weight: 500; line-height: 1.2; color: var(--tinta-3); }
       #barra-chofer button[aria-current="page"] { background: var(--superficie-2); color: var(--verde-marca); font-weight: 700; }
@@ -523,6 +523,7 @@
       #status-badge { font-size: .65rem !important; padding: .15rem .5rem !important; max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       #status-badge .suf-con { display: none; }
     }
+    #p-crud.cp-abierta > :not(#cp-bloque) { display: none !important; }   /* perfil de un chofer abierto */
     #p-crud.ge-abierta > :not(#ge-bloque) { display: none !important; }   /* guía de empresa abierta */
     @media (max-width: 640px) {
       main { padding-left: .75rem !important; padding-right: .75rem !important; }
@@ -1224,6 +1225,7 @@
           </details>
         </div>
         <div id="p-crud" class="hidden space-y-4">
+          <section id="cp-bloque" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4" aria-label="Perfil del chofer"></section>
           <div id="ge-bloque" class="hidden" style="scroll-margin-top:6rem">
             <section class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4" aria-label="Empresa nueva paso a paso">
               <div id="ge-cuerpo" class="space-y-4"></div>
@@ -1418,6 +1420,7 @@
         </div>
         </div>
         <div id="sec-chofer-vehiculo" class="sec-chofer hidden space-y-6"></div>
+        <div id="sec-chofer-perfil" class="sec-chofer hidden space-y-6"></div>
         <nav id="barra-chofer" aria-label="Accesos rápidos del chofer"></nav>
       </div>
 
@@ -1926,7 +1929,7 @@ async function iniciar() {
   try {
     const { data: { session } } = await db.auth.getSession();
     if (!session) {
-      usuarioActual = null; detenerExtras(); adminOlvidar(); vista('login'); estado('Sin sesión', WARN); $('btn-avisos').classList.add('hidden');
+      usuarioActual = null; detenerExtras(); adminOlvidar(); mfLimpiar(); vista('login'); estado('Sin sesión', WARN); $('btn-avisos').classList.add('hidden');
       if (ENLACE.error) errorLogin('El enlace del correo no es válido o ya caducó. Usa "¿Olvidaste tu contraseña?" o pide una invitación nueva al administrador.');
       return;
     }
@@ -1960,7 +1963,7 @@ async function iniciar() {
     cerrarMenu(false);
     $('btn-menu').classList.toggle('visible', !!admin || p.rol === 'conductor' || (cliente && opciones.includes('menu_lateral')));
     $('vista-chofer').classList.toggle('hidden', admin || cliente);
-    if (!admin && !cliente) { secChofer = 'ruta'; mostrarChofer('ruta'); }
+    if (!admin && !cliente) { mfLimpiar(); mostrarChofer('ruta'); }
     $('vista-cliente').classList.toggle('hidden', !cliente);
     revisarPush();   // sin await: muestra "Activar avisos" si este dispositivo aún no los recibe. Va tras elegir la vista
     $('enlaces-admin').classList.toggle('hidden', !admin);
@@ -2090,7 +2093,8 @@ const SECCIONES = {
     resumen: (f, c) => [['Choferes', f.length], ['Activos', f.filter(r => r.activo).length], ['Inactivos', f.filter(r => !r.activo).length],
       ['Km recorridos', num(f.reduce((s, r) => s + (c.v?.[r.id]?.km || 0), 0)), 'viajes completados'],
       ['Sin usuario', f.filter(r => !r.perfil_id).length, 'no pueden entrar', 'text-amber-300']],
-    celda: { 'Vehículo': r => r.vehiculos ? `<span>${placaMini(r.vehiculos.placa)} ${esc(r.vehiculos.marca_modelo)}</span>` : '' },
+    celda: { 'Nombre': r => `<span class="inline-flex flex-wrap items-center gap-x-4 gap-y-2"><span class="font-semibold text-white">${esc(r.nombre)}</span><button type="button" id="cp-ver-${esc(r.id)}" onclick="cpAbrir('${esc(r.id)}')" class="${FZ_GRIS}" aria-label="Ver el perfil de ${esc(r.nombre)}">Ver perfil</button></span>`,
+      'Vehículo': r => r.vehiculos ? `<span>${placaMini(r.vehiculos.placa)} ${esc(r.vehiculos.marca_modelo)}</span>` : '' },
     columnas: [
       ['Nombre', r => r.nombre], ['Cédula', r => r.cedula], ['Teléfono', r => r.telefono],
       ['Vehículo', r => r.vehiculos ? r.vehiculos.placa + ' · ' + r.vehiculos.marca_modelo : ''],
@@ -2290,7 +2294,7 @@ function adminOlvidar() {
   mpLimpiar();
   pcLimpiar();
   pvLimpiar();
-  geLimpiar();
+  geLimpiar(); cpCerrar();
   sfLimpiar(); xnLimpiar();
   qvLimpiar();
   tlLimpiar();
@@ -2341,8 +2345,8 @@ function alternarAyuda() {
 
 /* Barra lateral del conductor: Mi ruta (mapa y rutas) al entrar; el resto, aparte */
 // clave, nombre completo (cajón) y nombre corto (barra de abajo en el teléfono)
-const SECCIONES_CHOFER = [['ruta', 'Mi ruta y mapa', 'Ruta'], ['extras', 'Servicios extra', 'Extras'], ['viajes', 'Mis viajes', 'Viajes'], ['pagos', 'Mis pagos', 'Pagos'], ['vehiculo', 'Mi vehículo', 'Vehículo']];
-const ICONO_CHOFER = { ruta: 'envivo', extras: 'solicitudes', viajes: 'viajes', pagos: 'gastos', vehiculo: 'vehiculos' };
+const SECCIONES_CHOFER = [['ruta', 'Mi ruta y mapa', 'Ruta'], ['extras', 'Servicios extra', 'Extras'], ['viajes', 'Mis viajes', 'Viajes'], ['pagos', 'Mis pagos', 'Pagos'], ['vehiculo', 'Mi vehículo', 'Carro'], ['perfil', 'Mi perfil', 'Perfil']];
+const ICONO_CHOFER = { ruta: 'envivo', extras: 'solicitudes', viajes: 'viajes', pagos: 'gastos', vehiculo: 'vehiculos', perfil: 'conductores' };
 let secChofer = 'ruta';
 const insigniasChofer = {};
 function pintarMenuChofer() {
@@ -2368,6 +2372,7 @@ function mostrarChofer(sec) {
   pintarMenuChofer();
   window.scrollTo({ top: 0 });
   if (sec === 'vehiculo') prepararVisor();
+  if (sec === 'perfil') mfCargar();
   // los mapas y el visor 3D calculan mal su tamaño mientras están ocultos
   setTimeout(() => {
     try { (mapasRuta || []).forEach(m => m.mapa.invalidateSize()); } catch (e) {}
@@ -2416,6 +2421,7 @@ window.matchMedia('(min-width: 768px)').addEventListener('change', (e) => { if (
 
 async function mostrar(tab) {
   actual = tab;
+  cpCerrar();
   // lo que el Inicio tenga prestado vuelve a su sitio antes de mostrar u ocultar secciones
   if (tab === 'inicio') soltarBloque(); else tareasSalir();
   // El título de la página es la sección en la que estás; los atajos a mapas solo salen donde sirven
@@ -10598,6 +10604,103 @@ function gePintar() {
   const falla = !ge.falla ? '' : `<p role="alert" class="text-base sm:text-sm text-rose-400 break-words">No se pudieron cargar los datos. ${esc(ge.falla)}</p>${geBoton(FZ_AZUL, 'ge-reintentar', 'geCargar()', 'Reintentar')}`;
   ge.enfocar = pintarConFoco($('ge-cuerpo'), falla + (ge.v ? geGuiaHtml() : geListaHtml()), ge.enfocar);
 }
+
+/* ---------- Perfil del chofer: él ve lo suyo y cambia su teléfono; el administrador ve además pagos, avisos y calificaciones ---------- */
+const pfLinea = (t, v) => `<div class="py-2 sm:flex sm:justify-between sm:gap-4"><dt class="text-base sm:text-sm text-slate-400">${t}</dt><dd class="text-base text-slate-100 break-words min-w-0 sm:text-right">${v}</dd></div>`;
+const pfParte = (titulo, html) => `<section class="space-y-2"><h4 class="font-semibold text-white">${titulo}</h4>${html}</section>`;
+const pfNota = (t) => `<p class="text-base sm:text-sm text-slate-400">${t}</p>`;
+const pfLista = (filas) => `<dl class="divide-y divide-slate-800">${filas.join('')}</dl>`;
+// 0412 1234567, como se escribe aquí; un número de otro país se deja igual
+const pfTel = (t) => { const w = telWhatsApp(t); return /^58\d{10}$/.test(w) ? '0' + w.slice(2, 5) + ' ' + w.slice(5) : String(t || ''); };
+const pfPapel = (p) => { const [t, color] = pvEstado(p.vence || ''); return pfLinea(esc(p.nombre), p.vence ? `<span class="${color}">${t}</span>, ${esc(fechaC(p.vence))}` : 'Sin fecha cargada'); };
+const pfCarro = (v) => v ? `<p class="text-base text-slate-100 break-words">${placaMini(v.placa)} ${esc([v.marca_modelo, v.puestos ? v.puestos + (Number(v.puestos) === 1 ? ' puesto' : ' puestos') : '', v.combustible].filter(Boolean).join(', '))}</p>` : pfNota('Sin carro asignado.');
+const pfRutas = (rs) => rs.length ? pfLista(rs.map(r => pfLinea(esc([r.empresa, nombreTurno(r)].filter(Boolean).join(': ')), esc([hora(r.hora), r.dias].filter(Boolean).join(', '))))) : pfNota('Sin rutas fijas.');
+const pfHechos = (d) => pfLista([pfLinea('Rutas hechas', num(d.rutas_hechas)), pfLinea('Servicios extra hechos', num(d.extras_hechos))]);
+
+const MF_NADA = () => ({ datos: null, falla: '', tel: null, ocupado: false, msg: '', bien: false, enfocar: '' });
+const mf = { turno: 0, ...MF_NADA() };
+function mfLimpiar() { mf.turno++; Object.assign(mf, MF_NADA()); $('sec-chofer-perfil').innerHTML = ''; }
+async function mfCargar() {
+  const turno = ++mf.turno;
+  mf.falla = ''; if (mf.tel === null) mf.msg = '';
+  mfPintar();
+  let r;
+  try { r = await db.rpc('chofer_mi_perfil'); } catch (e) { r = { error: e }; }
+  if (turno !== mf.turno) return;
+  if (r.error || !r.data?.id) mf.falla = r.error ? textoFallo(r.error) || 'Revisa tu conexión.' : 'Tu usuario no está enlazado a un chofer. Avisa a la oficina.';
+  else mf.datos = r.data;
+  mfPintar();
+}
+function mfEditar() { mf.tel = pfTel(mf.datos?.telefono); mf.msg = ''; mf.enfocar = 'mf-tel'; mfPintar(); }
+function mfCancelar() { if (mf.ocupado) return; mf.tel = null; mf.msg = ''; mf.enfocar = 'mf-cambiar'; mfPintar(); }
+async function mfGuardar(ev) {
+  ev?.preventDefault();
+  if (mf.ocupado || mf.tel === null) return;
+  const decir = (t) => { mf.msg = t; mf.bien = false; mf.enfocar = 'mf-tel'; mfPintar(); };
+  if (!/^58[24]\d{9}$/.test(telWhatsApp(mf.tel))) return decir('Revisa el número: son 11 dígitos, por ejemplo 0412 1234567.');
+  const turno = ++mf.turno;
+  mf.ocupado = true; mf.msg = ''; mfPintar();
+  let r;
+  try { r = await db.rpc('chofer_cambiar_telefono', { p_telefono: mf.tel }); } catch (e) { r = { error: e }; }
+  if (turno !== mf.turno) { mf.ocupado = false; return; }
+  mf.ocupado = false;
+  if (r.error) return decir('No se guardó: ' + (textoFallo(r.error) || 'revisa tu conexión.'));
+  mf.datos.telefono = r.data; mf.tel = null; mf.msg = 'Listo, tu teléfono quedó guardado.'; mf.bien = true; mf.enfocar = 'mf-cambiar';
+  mfPintar();
+}
+function mfHtml() {
+  const d = mf.datos;
+  const falla = mf.falla ? `<p role="alert" class="text-base text-rose-400 break-words">No se pudo cargar tu perfil. ${esc(mf.falla)}</p><button type="button" onclick="mfCargar()" class="${FZ_AZUL}">Reintentar</button>` : '';
+  if (!d) return falla || '<p class="text-base text-slate-400"><span class="esq">Cargando…</span></p>';
+  const aviso = `<p role="status" class="text-base ${mf.bien ? 'text-emerald-300' : 'text-rose-400'} break-words empty:hidden">${esc(mf.msg)}</p>`;
+  const telefono = mf.tel === null
+    ? `<div class="flex flex-wrap items-center justify-between gap-3"><p class="text-lg text-slate-100">${esc(pfTel(d.telefono) || 'Sin teléfono')}</p><button type="button" id="mf-cambiar" onclick="mfEditar()" class="${FZ_GRIS}">${d.telefono ? 'Cambiar' : 'Agregar'}</button></div>${aviso}`
+    : `<form onsubmit="mfGuardar(event)" novalidate class="space-y-3"><label class="block text-base sm:text-sm text-slate-300">Tu número<input id="mf-tel" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" value="${esc(mf.tel)}" oninput="mf.tel=this.value" class="${FZ_CAMPO}"></label>${aviso}
+      <div class="flex flex-wrap gap-2"><button type="submit" class="${FZ_AZUL}" ${mf.ocupado ? 'disabled' : ''}>${mf.ocupado ? 'Guardando…' : 'Guardar'}</button><button type="button" onclick="mfCancelar()" class="${FZ_GRIS}" ${mf.ocupado ? 'disabled' : ''}>Cancelar</button></div></form>`;
+  return `${falla}<div><h3 class="text-2xl font-bold text-white break-words">${esc(d.nombre)}</h3><p class="text-base text-slate-300">Cédula: ${esc(d.cedula || 'sin cargar')}</p></div>
+    ${pfParte('Mi teléfono', telefono)}${pfParte('Mi carro', pfCarro(d.carro))}${pfParte('Mis papeles', pfLista(d.papeles.map(pfPapel)))}${pfParte('Mis rutas fijas', pfRutas(d.rutas))}${pfParte('Lo que he hecho', pfHechos(d))}
+    ${pfNota('¿Hay otro dato mal? Toca «Ayuda» y avisa a la oficina.')}`;
+}
+function mfPintar() { mf.enfocar = pintarConFoco($('sec-chofer-perfil'), `<div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-6">${mfHtml()}</div>`, mf.enfocar); }
+
+const cp = { turno: 0, id: null, datos: null, falla: '' };
+function cpCerrar() { cp.turno++; Object.assign(cp, { id: null, datos: null, falla: '' }); $('cp-bloque').innerHTML = ''; $('cp-bloque').classList.add('hidden'); $('p-crud').classList.remove('cp-abierta'); }
+function cpVolver() { const id = cp.id; cpCerrar(); $('cp-ver-' + id)?.focus(); }
+async function cpAbrir(id) {
+  const turno = ++cp.turno;
+  Object.assign(cp, { id, datos: null, falla: '' });
+  $('form-crud').classList.add('hidden');
+  $('cp-bloque').classList.remove('hidden'); $('p-crud').classList.add('cp-abierta');
+  cpPintar();
+  window.scrollTo({ top: 0 }); $('cp-volver')?.focus({ preventScroll: true });
+  let r;
+  try { r = await db.rpc('admin_chofer_perfil', { p_conductor: id }); } catch (e) { r = { error: e }; }
+  if (turno !== cp.turno) return;
+  if (r.error || !r.data?.id) cp.falla = r.error ? textoFallo(r.error) || 'Revisa tu conexión.' : 'Ese chofer ya no existe.';
+  else cp.datos = r.data;
+  cpPintar();
+}
+function cpEditar() { const i = filas.findIndex(x => x.id === cp.id); cpCerrar(); if (i >= 0) editar(i); }
+function cpHtml() {
+  const d = cp.datos;
+  const volver = `<button type="button" id="cp-volver" onclick="cpVolver()" class="${FZ_GRIS}">← Volver a los choferes</button>`;
+  if (cp.falla) return volver + `<p role="alert" class="text-base text-rose-400 break-words">No se pudo cargar el perfil. ${esc(cp.falla)}</p><button type="button" onclick="cpAbrir(cp.id)" class="${FZ_AZUL}">Reintentar</button>`;
+  if (!d) return volver + '<p class="text-base text-slate-400"><span class="esq">Cargando…</span></p>';
+  const tel = telWhatsApp(d.telefono), k = d.calificaciones, notas = k.bien + k.regular + k.mal;
+  const enlace = (href, t, mas = '') => `<a href="${href}" ${mas} class="${FZ_GRIS} inline-flex items-center">${t}</a>`;
+  const ir = (tab, t) => `<button type="button" onclick="mostrar('${tab}')" class="${FZ_GRIS}">${t}</button>`;
+  const pago = (f) => pfLinea(`Del ${esc(fechaC(f.desde))} al ${esc(fechaC(f.hasta))}`, `${usd(f.neto_usd)} <span class="${f.pagada ? 'text-emerald-300' : 'text-amber-300'}">${f.pagada ? 'Pagado' : 'Por pagar'}</span>${f.costo_real_usd != null ? `<span class="block text-sm text-slate-400">Te cuesta ${usd(f.costo_real_usd)}</span>` : ''}`);
+  const viaje = (v) => pfLinea(esc(fechaC(v.fecha)) + (v.hora ? ', ' + esc(hora(v.hora)) : ''), `${esc((v.empresa ? v.empresa + ': ' : '') + v.recorrido)}${v.extra ? ' (extra)' : ''}`);
+  return `${volver}<div class="space-y-3"><div><h3 class="text-2xl font-bold text-white break-words">${esc(d.nombre)}</h3><p class="text-base text-slate-300">Cédula: ${esc(d.cedula || 'sin cargar')}. Teléfono: ${esc(pfTel(d.telefono) || 'sin cargar')}${d.activo ? '' : '. <span class="text-amber-300">Inactivo</span>'}</p></div>
+      <div class="flex flex-wrap gap-2">${tel ? enlace('tel:+' + tel, 'Llamar') + enlace('https://api.whatsapp.com/send?phone=' + tel, 'WhatsApp', 'target="_blank" rel="noopener"') : ''}<button type="button" onclick="cpEditar()" class="${FZ_GRIS}">Editar datos</button></div></div>
+    <div class="grid gap-x-10 gap-y-8 lg:grid-cols-2">${pfParte('Su carro', pfCarro(d.carro))}${pfParte('Sus rutas fijas', pfRutas(d.rutas))}
+    ${pfParte('Sus papeles', pfLista(d.papeles.map(pfPapel)) + ir('papeles', 'Cargar fechas'))}
+    ${pfParte('Sus pagos', (d.pagos.length ? pfLista(d.pagos.map(pago)) : pfNota('Todavía no tiene pagos.')) + (Number(d.por_descontar) ? `<p class="text-base sm:text-sm text-amber-300">Tiene ${usd(d.por_descontar)} por descontar.</p>` : '') + ir('pagos', 'Ver los pagos'))}
+    ${pfParte('Lo que ha hecho', pfHechos(d))}${pfParte('Últimos viajes', d.viajes.length ? pfLista(d.viajes.map(viaje)) : pfNota('Todavía no tiene viajes.'))}
+    ${pfParte('Cómo lo califican', notas ? `<p class="text-base text-slate-100">${k.bien} bien, ${k.regular} regular, ${k.mal} mal</p>` : pfNota('Todavía ningún pasajero lo ha calificado.'))}
+    ${pfParte('Su teléfono y el panel', pfLista([pfLinea('Usuario para entrar', d.usuario ? 'Sí' : '<span class="text-amber-300">No tiene</span>'), pfLinea('Avisos', d.avisos ? 'Activados' : '<span class="text-amber-300">Sin activar</span>'), pfLinea('App Fino Choferes', d.app ? 'Instalada' : 'Sin instalar')]))}</div>`;
+}
+function cpPintar() { pintarConFoco($('cp-bloque'), `<div class="space-y-6">${cpHtml()}</div>`); }
 
 /* ---------- Papeles (solo administrador): cuándo vencen los del chofer y los de su carro ---------- */
 const PV_CHOFER = ['Licencia', 'Certificado médico'], PV_CARRO = ['Seguro', 'Trimestres', 'Revisión'];

@@ -536,6 +536,15 @@
       Object.assign(v, { kilometraje_actual: a.p_corregir ? a.p_km : Math.max(v.kilometraje_actual, a.p_km), proximo_cambio_aceite_km: a.p_km + a.p_intervalo });
       return null;
     },
+    chofer_mi_perfil: () => {
+      if (!esChofer) return null;
+      const d = datos(), c = chofer(CARLOS), v = d.vehiculos[0], en = (n) => masDias(hoyF(), n);
+      return { id: c.id, nombre: c.nombre, cedula: 'V-00000000', telefono: c.telefono, carro: { placa: v.placa, marca_modelo: v.marca_modelo, puestos: 4, combustible: v.combustible },
+        papeles: [['Licencia', false, 420], ['Certificado médico', false, 200], ['Seguro', true, 24], ['Trimestres', true, 75], ['Revisión', true, 160]].map(([nombre, del_carro, n]) => ({ nombre, del_carro, vence: en(n) })),
+        rutas: d.rutas.filter(r => r.conductor === CARLOS).map(r => ({ nombre: r.nombre, turno: r.turno, hora: r.hora_inicio, dias: r.dias, empresa: d.empresa.nombre })),
+        rutas_hechas: 38, extras_hechos: d.hechos.length };
+    },
+    chofer_cambiar_telefono: ({ p_telefono }) => { chofer(CARLOS).telefono = p_telefono; return p_telefono; },
     chofer_abordajes: () => abordajes(),
     chofer_telefonos: () => telefonos(),
     chofer_marcar_abordaje: ({ p_ruta, p_solicitud, p_pasajero, p_estado }) => {
@@ -609,7 +618,7 @@
       body:has(#vista-chofer:not(.hidden), #vista-cliente.menu-lateral:not(.hidden)) #banda-red { top: var(--demo-alto) !important; }
     }
     /* lo que cobra el chofer no se enseña a un cliente */
-    #vista-chofer > #barra-chofer { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+    #vista-chofer > #barra-chofer { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; }
     #vista-chofer [data-sec="pagos"], #tarjetas-chofer > :nth-child(3), #historial-extras,
     #vista-chofer table:has(#chofer-head) :is(th, td):last-child { display: none !important; }
     @media print { #demo-barra { display: none; } body { padding-top: 0 !important; } }`;
