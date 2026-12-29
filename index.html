@@ -11735,10 +11735,10 @@ async function refrescarFacturasGuardadas() {
 const PG_COLUMNAS = 'id, conductor_id, desde, hasta, base_usd, extras_usd, descuentos_usd, neto_usd, pagada, pagada_en, manual, total_bs, tasa_bcv, tasa_binance, costo_real_usd, comprobante, conductores(nombre)';
 const PG_DEPOSITO = 'comprobantes-choferes';
 const pgFormVacio = () => ({ fecha: '', tipo: '', descripcion: '', monto: '', empresa: '' });
-const PG_NADA = () => ({ abierta: null, renglones: null, fallaDetalle: '', form: pgFormVacio(), editando: null, dividir: null, msg: '', msgForm: '', enfocar: '', pagando: null, ver: null, aviso: null });
+const PG_NADA = () => ({ abierta: null, renglones: null, fallaDetalle: '', form: pgFormVacio(), editando: null, dividir: null, monto: null, msg: '', msgForm: '', enfocar: '', pagando: null, ver: null, aviso: null });
 const pg = { turno: 0, turnoDetalle: 0, ocupado: false, lista: null, leida: null, empresas: null, arch: archNada(), ...PG_NADA() };
 const pgActual = () => pg.lista?.find(f => f.id === pg.abierta) || null;
-const pgAMedias = () => !!(pg.editando || pg.dividir || pg.pagando?.archivo || (pg.abierta && (pg.form.descripcion || pg.form.monto)));
+const pgAMedias = () => !!(pg.editando || pg.dividir || pg.monto || pg.pagando?.archivo || (pg.abierta && (pg.form.descripcion || pg.form.monto)));
 const pgBoton = (clase, accion, texto) => `<button type="button" class="${clase}" onclick="${accion}" ${pg.ocupado ? 'disabled' : ''}>${texto}</button>`;
 function pgLimpiar() {
   pg.turno++; pg.turnoDetalle++; pg.ocupado = false; pg.lista = null; pg.leida = null; pg.empresas = null; pg.arch = archNada(); Object.assign(pg, PG_NADA());
@@ -11752,7 +11752,7 @@ function pgSumar(base, rs) {
   const extras_usd = de('extra'), descuentos_usd = de('descuento');
   return { extras_usd, descuentos_usd, neto_usd: round2(Number(base || 0) + extras_usd - descuentos_usd) };
 }
-const pgDescuadrado = (f, rs) => !!(f.manual && !f.pagada && rs && pgSumar(f.base_usd, rs).neto_usd !== round2(f.neto_usd));
+const pgDescuadrado = (f, rs) => !!(!f.pagada && rs && pgSumar(f.base_usd, rs).neto_usd !== round2(f.neto_usd));
 const pgPartes = (f) => 'Base fija ' + usd(f.base_usd) + ' + extras ' + usd(f.extras_usd) + (Number(f.descuentos_usd) ? ' − descuentos ' + usd(f.descuentos_usd) : '');
 const pgDetalleBs = (f) => ['Al chofer: ' + usd(f.neto_usd), f.total_bs != null ? pgBs(f.total_bs) : '', f.tasa_bcv != null ? 'BCV ' + pgNumero(f.tasa_bcv) : '', f.tasa_binance != null ? 'Binance ' + pgNumero(f.tasa_binance) : ''].filter(Boolean).join(' · ');
 // De cuándo es la tasa de un pago sin pagar; en ámbar si tiene más de 6 horas
@@ -11832,7 +11832,8 @@ async function pgDetalle() {
   const turno = ++pg.turnoDetalle, f = pgActual();
   if (!f) return;
   let r;
-  try { r = await db.from('facturas_conductores_renglones').select('id, factura_id, fecha, tipo, descripcion, monto_usd, orden, empresa_id').eq('factura_id', f.id).order('fecha').order('orden'); }
+  try { r = f.manual ? await db.from('facturas_conductores_renglones').select('id, factura_id, fecha, tipo, descripcion, monto_usd, orden, empresa_id').eq('factura_id', f.id).order('fecha').order('orden')
+    : await db.rpc('admin_pago_detalle', { p_pago: f.id }); }   // los que se arman solos: sus viajes
   catch (e) { r = { error: e }; }
   if (turno !== pg.turnoDetalle) return;
   if (r.error) { pg.fallaDetalle = textoFallo(r.error) || 'Revisa tu conexión.'; return pgPintar(); }
@@ -11848,7 +11849,7 @@ async function pgAbrir(id) {
 }
 function pgVolver() {
   if (pg.ocupado) return;
-  if ((pg.dividir || pg.form.descripcion || pg.form.monto) && !confirm('Hay un viaje o descuento sin guardar. ¿Salir sin guardarlo?')) return;
+  if ((pg.dividir || pg.monto || pg.form.descripcion || pg.form.monto) && !confirm('Hay un cambio sin guardar. ¿Salir sin guardarlo?')) return;
   pg.turnoDetalle++; Object.assign(pg, PG_NADA()); pgPintar();
 }
 async function pgHacer(tarea, donde = 'msg') {
@@ -12007,9 +12008,52 @@ function pgDividirHtml(r) {
   </form>`;
 }
 
+/* Pagos que se arman solos (el provisional y las quincenas): se corrige lo que se le paga al chofer por cada extra */
+function pgMonto(id) {
+  const f = pgActual(), r = pg.renglones?.find(x => x.id === id);
+  if (!f || f.manual || f.pagada || !r || r.tipo !== 'extra' || pg.ocupado) return;
+  pg.monto = { id, valor: Number(r.monto_usd).toFixed(2).replace('.', ','), msg: '' };
+  pg.msg = ''; pg.enfocar = 'pg-nuevo-monto'; pgPintar();
+}
+function pgCerrarMonto() { if (pg.ocupado) return; pg.monto = null; pgPintar(); }
+async function pgCambiarMonto(id, monto) {
+  const f = pgActual(), r = pg.renglones?.find(x => x.id === id);
+  if (!f || f.manual || f.pagada || !r || pg.ocupado) return;
+  await pgHacer(async () => {
+    const { error } = await db.rpc('admin_pago_extra_monto', { p_pago: f.id, p_viaje: id, p_monto: monto });
+    if (error) {
+      const t = 'No se guardó: ' + textoFallo(error);
+      if (pg.monto?.id === id) pg.monto.msg = t; else pg.msg = t;
+      return;
+    }
+    pg.monto = null;
+    await pintarFacturasGuardadas(); vsCargar();
+    pg.msg = monto ? `Guardado: «${r.descripcion}» queda en ${usd(monto)}.` : `Guardado: «${r.descripcion}» ya no se le paga.`;
+  });
+}
+async function pgGuardarMonto(ev) {
+  ev?.preventDefault();
+  if (!pg.monto || pg.ocupado) return;
+  const n = fzMonto(pg.monto.valor);
+  if (Number.isNaN(n)) { pg.monto.msg = 'Escribe el monto con números, por ejemplo 12,50.'; return pgPintar(); }
+  await pgCambiarMonto(pg.monto.id, n);
+}
+async function pgQuitarExtra(id) {
+  const f = pgActual(), r = pg.renglones?.find(x => x.id === id);
+  if (!f || !r || pg.ocupado || !await preguntar('¿No pagarle a ' + (f.conductores?.nombre || 'este chofer') + ' «' + r.descripcion + '» (' + usd(r.monto_usd) + ')? Queda en $0 y lo puedes volver a cambiar.', 'No pagarlo', true)) return;
+  await pgCambiarMonto(id, 0);
+}
+function pgMontoHtml(r) {
+  if (pg.monto?.id !== r.id) return `<div class="flex flex-wrap justify-end gap-3">${pgBoton(FZ_GRIS, `pgMonto('${esc(r.id)}')`, 'Cambiar monto')}${Number(r.monto_usd) ? pgBoton(FZ_ROJO, `pgQuitarExtra('${esc(r.id)}')`, 'No pagarlo') : ''}</div>`;
+  return `<form onsubmit="pgGuardarMonto(event)" novalidate class="space-y-2">
+    <label class="block text-base sm:text-sm text-slate-300">Lo que le pagas al chofer ($)<input id="pg-nuevo-monto" value="${esc(pg.monto.valor)}" oninput="pg.monto.valor=this.value" inputmode="decimal" autocomplete="off" class="${FZ_CAMPO}"></label>
+    <p role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(pg.monto.msg)}</p>
+    <div class="flex flex-wrap gap-2"><button type="submit" class="${FZ_AZUL}" ${pg.ocupado ? 'disabled' : ''}>${pg.ocupado ? 'Guardando…' : 'Guardar'}</button>${pgBoton(FZ_GRIS, 'pgCerrarMonto()', 'Cancelar')}</div></form>`;
+}
 async function pgActualizarTotal() {
   const f = pgActual();
-  if (!f || !f.manual || f.pagada || pg.ocupado) return;
+  if (!f || f.pagada || pg.ocupado) return;
+  if (!f.manual) return refrescarFacturasGuardadas();
   await pgHacer(async () => { await pgRecalcular(f.id); await pintarFacturasGuardadas(); });
 }
 
@@ -12031,7 +12075,7 @@ const pgOdoHtml = (x) => x.costo_real_usd != null
 const pgFilaHtml = (x) => `<div id="pg-f-${esc(x.id)}" class="${x.pagada ? '' : 'pg-fila '}py-2 flex flex-wrap items-center justify-between gap-2">
       <div class="min-w-0"><p class="text-slate-100 break-words">${esc(x.conductores?.nombre)} <span class="text-base sm:text-xs text-slate-400">Del ${esc(fechaC(x.desde))} al ${esc(fechaC(x.hasta))}</span></p>${pgEstadoHtml(x)}</div>
       <div class="min-w-0">${x.pagada ? pgImporteHtml(x, 'text-base') : pgOdoHtml(x)}<p class="text-base sm:text-xs text-slate-400 break-words">${esc(pgPartes(x))}</p></div>
-      <div class="flex flex-wrap items-center gap-3">${pgBoton('btn-fila bg-slate-700 hover:bg-slate-600 text-white px-3 py-1 rounded-lg text-xs', `pgAbrir('${esc(x.id)}')`, 'Abrir')}
+      <div class="flex flex-wrap items-center gap-3">${pgBoton('btn-fila bg-slate-700 hover:bg-slate-600 text-white px-3 py-1 rounded-lg text-xs', `pgAbrir('${esc(x.id)}')`, x.manual || x.pagada ? 'Abrir' : 'Ver los extras')}
         ${x.pagada
           ? `${x.comprobante ? pgBoton('btn-fila bg-slate-700 hover:bg-slate-600 text-white px-3 py-1 rounded-lg text-xs', `pgVerComprobante('${esc(x.id)}')`, 'Ver comprobante') : ''}
         <button type="button" onclick="deshacerPago('${esc(x.id)}')" class="btn-fila text-xs text-slate-400 hover:text-slate-200">Deshacer</button>`
@@ -12087,15 +12131,15 @@ function pgAbiertaHtml(f) {
   return cabeza
     + (pgDescuadrado(f, rs) ? `<p class="text-base sm:text-sm text-amber-300">El total no coincide con los viajes y descuentos.</p><div>${pgBoton(FZ_AZUL, 'pgActualizarTotal()', 'Actualizar total')}</div>` : '')
     + (editable ? pgFormHtml() : f.pagada ? '<p class="text-base sm:text-sm text-slate-300">Está pagado y no se puede cambiar. Para cambiarlo, vuelve a los pagos, abre el archivo y toca «Deshacer».</p>'
-      : '<p class="text-base sm:text-sm text-slate-300">Este pago se calcula solo con los viajes: aquí no se agregan.</p>')
-    + (pg.empresas && pgSinEmpresa(rs) ? `<p class="text-base sm:text-sm text-amber-300">${pgSinEmpresa(rs) === 1 ? '1 viaje' : pgSinEmpresa(rs) + ' viajes'} sin empresa</p>` : '')
+      : '<p class="text-base sm:text-sm text-slate-300">Se arma solo con los extras que hace el chofer. Si un monto está mal, cámbialo aquí abajo.</p>')
+    + (f.manual && pg.empresas && pgSinEmpresa(rs) ? `<p class="text-base sm:text-sm text-amber-300">${pgSinEmpresa(rs) === 1 ? '1 viaje' : pgSinEmpresa(rs) + ' viajes'} sin empresa</p>` : '')
     + (rs.length ? `<h4 class="font-semibold text-white">Servicios extra y descuentos</h4><ul class="divide-y divide-slate-800">${rs.map(r => `<li class="py-2 space-y-2"><div class="flex justify-between gap-3 text-base sm:text-sm">
-        <p class="min-w-0 break-words text-slate-100">${esc(r.descripcion)}<span class="block text-slate-400">${esc(fechaC(r.fecha))} · ${r.tipo === 'descuento' ? 'Descuento' : 'Extra'}</span></p>
+        <p class="min-w-0 break-words text-slate-100">${esc(r.descripcion)}<span class="block text-slate-400">${esc(fechaC(r.fecha))}${r.hora ? ' · ' + esc(hora(r.hora)) : ''} · ${r.tipo === 'descuento' ? 'Descuento' : Number(r.monto_usd) ? 'Extra' : 'No se le paga'}</span></p>
         <p class="whitespace-nowrap ${r.tipo === 'descuento' ? 'text-amber-300' : 'text-slate-100'}">${r.tipo === 'descuento' ? '− ' : '+ '}${usd(r.monto_usd)}</p></div>
-        ${r.tipo !== 'extra' || !pg.empresas ? '' : f.pagada ? `<p class="text-base sm:text-sm text-slate-400">Empresa: ${esc(pg.empresas.find(e => e.id === r.empresa_id)?.nombre || 'Sin asignar')}</p>`
+        ${!f.manual ? (r.tipo === 'extra' && !f.pagada ? pgMontoHtml(r) : '') : r.tipo !== 'extra' || !pg.empresas ? '' : f.pagada ? `<p class="text-base sm:text-sm text-slate-400">Empresa: ${esc(pg.empresas.find(e => e.id === r.empresa_id)?.nombre || 'Sin asignar')}</p>`
           : `<label class="block text-base sm:text-sm text-slate-300">Empresa<select onchange="pgEmpresa('${esc(r.id)}', this.value)" class="${FZ_CAMPO}" ${pg.ocupado ? 'disabled' : ''}>${pgOpciones(r.empresa_id)}</select></label>`}
         ${editable ? `<div class="flex flex-wrap justify-end gap-3">${pgBoton(FZ_GRIS, `pgEditar('${esc(r.id)}')`, 'Editar')}${r.tipo === 'extra' ? pgBoton(FZ_GRIS, `pgDividir('${esc(r.id)}')`, 'Dividir') : ''}${pgBoton(FZ_ROJO, `pgBorrar('${esc(r.id)}')`, 'Borrar')}</div>` : ''}${editable && pg.dividir?.id === r.id ? pgDividirHtml(r) : ''}</li>`).join('')}</ul>`
-      : f.manual ? '<p class="text-base sm:text-sm text-slate-400">Todavía no tiene viajes ni descuentos.</p>' : '')
+      : f.manual ? '<p class="text-base sm:text-sm text-slate-400">Todavía no tiene viajes ni descuentos.</p>' : `<p class="text-base sm:text-sm text-slate-400">${f.pagada ? 'De este pago no quedó guardado el detalle.' : 'Todavía no tiene extras ni descuentos.'}</p>`)
     + '</div>';
 }
 function pgPintar() {
