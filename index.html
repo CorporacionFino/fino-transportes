@@ -162,6 +162,7 @@
     .tab .ico { display: none; }   /* los menús van solo con texto */
     .menu-num { margin-left: auto; font-weight: 700; }
     :is(#pestanas, #pestanas-chofer, #vista-cliente.menu-lateral > #pestanas-cliente) .tab:focus-visible { outline-offset: -3px; }
+    #pestanas .tab { min-height: 44px; font-size: 1rem; }   /* solo 7 entradas: grandes y fáciles de tocar */
     .menu-queda { flex: none; margin-top: auto; padding: 1rem .8rem .25rem; border-top: 1px solid #3E7D5B; text-align: left; color: var(--menu-tinta); font-size: .875rem; }
     .menu-queda b { display: block; font-size: 1.5rem; line-height: 1.2; color: #fff; overflow-wrap: anywhere; }
     .menu-queda[hidden] { display: none; }
@@ -290,7 +291,7 @@
     .tar-det h3#tar-titulo { font-size: 1.6rem !important; font-weight: 700; line-height: 1.2; }
     /* un solo título y una sola explicación: los de la sección prestada sobran */
     #tar-alojo #dn-admin-titulo, #tar-alojo #ext-titulo, #tar-det #ss-titulo, #tar-det .cuentas-queda > h3,
-    #tar-alojo #p-solicitudes > div:first-child h3, #tar-alojo #p-extras-precio > div:first-child > div:first-child { display: none; }
+    #p-solicitudes > div:first-child h3, #p-seguridad h3, #tar-alojo #p-extras-precio > div:first-child > div:first-child { display: none; }
     #tar-det .cuentas-queda { padding-left: 0; }
     #tar-det .cuenta { padding-inline: 1.5rem 0; }
     .tar-t { font-weight: 600; }
@@ -300,8 +301,18 @@
     .tar-partes { list-style: disc; padding-left: 1.25rem; }
     .tar-datos > div { display: flex; justify-content: space-between; gap: 1rem; padding: .6rem 0; border-top: 1px solid var(--linea); }
     .tar-datos dd { text-align: right; font-weight: 600; }
-    .tar-cola .accesos { grid-template-columns: minmax(0, 1fr); padding: 0 1.25rem; }
-    .tar-cola .accesos button { flex-direction: row; min-height: 52px; }
+    .tar-cola .accesos { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 1.25rem; }
+    .tar-cola .accesos button { flex-direction: row; text-align: center; font-size: .9375rem; font-weight: 600; background: var(--verde-marca); border-color: var(--verde-marca); color: #fff; }
+    .tar-cola .accesos button:hover { background: var(--verde-osc); }
+    #a-accesos button { min-height: 52px !important; }
+    /* Más: una fila por pantalla */
+    #p-mas button { display: block; width: 100%; min-height: 52px !important; padding: .7rem .25rem; text-align: left; border-bottom: 1px solid var(--linea); }
+    #p-mas button:hover { background: var(--superficie-2); }
+    #p-mas span { display: block; }
+    /* Pagar: «Pagarle a un chofer» se ve como el botón principal */
+    #factura-chofer > summary { display: flex; align-items: center; justify-content: center; gap: .35rem; min-height: 52px !important; padding: .6rem 1rem; font-weight: 600; background: var(--verde-marca); color: #fff; border-radius: var(--radio); }
+    #factura-chofer > summary:hover { background: var(--verde-osc); }
+    #factura-chofer > summary .flecha::after { color: #fff; }
     .tar-cola [data-como] { padding: 1rem 1.25rem 0; }
     @media screen and (min-width: 1024px) {
       .tar-volver { display: none; }
@@ -434,7 +445,7 @@
       body .cuentas-extra .btn-fila:not(.hidden) { padding-inline: 0; }
     }
     body .gr-mv { flex-shrink: 0; min-width: 28px; min-height: 28px; }
-    /* Inicio: líneas de crecimiento, un punto por quincena */
+    /* Cómo va el negocio: líneas de crecimiento, un punto por quincena */
     .crec { display: grid; gap: 1.25rem; padding-top: .5rem; font-variant-numeric: tabular-nums; }
     .crec-dibujo { max-width: 40rem; font-size: .8125rem; line-height: 1.25; }
     .crec-area { position: relative; height: 8.5rem; margin: 1.5rem 0; }   /* el margen deja sitio a los montos de arriba y de abajo */
@@ -451,8 +462,6 @@
     .crec-clave { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin-top: .75rem; font-size: .8125rem; color: #46535B; }
     .crec-clave i { display: inline-block; width: .75rem; height: .75rem; margin-right: .35rem; border-radius: 2px; vertical-align: -1px; }
     @media (min-width: 768px) { .crec { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); align-items: center; gap: 2rem; } }
-    @media (max-width: 1023.98px) { #p-inicio:has(#tar.ver) #crec { display: none; } }
-    @media (min-width: 1024px) { #crec { padding: 1.25rem 2rem 0 1.25rem; } }
     /* Sin conexión: en el flujo, pegada bajo la cabecera y sin meterse sobre el menú lateral */
     #banda-red, #banda-version { position: sticky; top: var(--alto-cabecera, 3.5rem); z-index: 1050; background: #FBEBB8; color: #5C3D00; border-bottom: 1px solid #E3C25A; padding: .4rem 1rem; font-size: .875rem; font-weight: 600; text-align: center; }
     #banda-red:empty { display: none; }
@@ -646,25 +655,25 @@
         <!-- Inicio -->
         <div id="p-inicio" class="space-y-6">
           <p id="rutas-aviso" role="status" class="empty:hidden text-sm text-emerald-300 bg-slate-900 border border-slate-800 rounded-xl px-4 py-3"></p>
-          <section id="crec" aria-labelledby="crec-titulo">
-            <h3 id="crec-titulo" class="tar-grupo">Crecimiento del negocio</h3>
-            <div id="crec-cuerpo"></div>
-          </section>
           <div id="tar" class="tar">
             <div class="tar-cola">
               <h2 id="tar-fecha"></h2>
+              <section aria-labelledby="ha-titulo">
+                <h3 id="ha-titulo" class="tar-grupo">¿Qué quieres hacer?</h3>
+                <div id="a-accesos" class="accesos" role="group" aria-label="Accesos"></div>
+              </section>
               <section aria-labelledby="pr-titulo">
                 <h3 id="pr-titulo" tabindex="-1" class="tar-grupo">Falta hacer <span id="pr-cuenta" class="cuenta-num"></span></h3>
                 <ul id="pr-lista"><li class="px-4 py-4 text-slate-400"><span class="esq">Cargando…</span></li></ul>
-              </section>
-              <section aria-labelledby="pj-titulo">
-                <h3 id="pj-titulo" class="tar-grupo">Próxima jornada</h3>
-                <ul id="pj-lista"><li class="px-4 py-4 text-slate-400"><span class="esq">Cargando…</span></li></ul>
               </section>
               <section aria-labelledby="rh-titulo">
                 <h3 id="rh-titulo" class="tar-grupo">Rutas de hoy</h3>
                 <p id="rh-resumen" class="text-xs text-slate-400"></p>
                 <ul id="rh-lista"><li class="px-4 py-4 text-slate-400"><span class="esq">Cargando…</span></li></ul>
+              </section>
+              <section aria-labelledby="pj-titulo">
+                <h3 id="pj-titulo" class="tar-grupo">Próxima jornada</h3>
+                <ul id="pj-lista"><li class="px-4 py-4 text-slate-400"><span class="esq">Cargando…</span></li></ul>
               </section>
               <section aria-labelledby="qn-titulo">
                 <h3 id="qn-titulo" class="tar-grupo">La quincena</h3>
@@ -673,10 +682,6 @@
                   <li><button type="button" class="tar-it" data-clave="puntualidad" onclick="elegirPunto(this.dataset.clave)"><span class="tar-t">Puntualidad de las rutas</span><span class="tar-l text-xs text-slate-400">Cómo salieron las rutas</span></button></li>
                   <li><button type="button" class="tar-it" data-clave="calificaciones" onclick="elegirPunto(this.dataset.clave)"><span class="tar-t">Cómo califican los pasajeros</span><span id="qn-cal" class="tar-l text-xs text-slate-400">—</span></button></li>
                 </ul>
-              </section>
-              <section aria-labelledby="ha-titulo">
-                <h3 id="ha-titulo" class="tar-grupo">Hacer ahora</h3>
-                <div id="a-accesos" class="accesos" role="group" aria-label="Accesos"></div>
               </section>
               <div data-como="a-inicio"></div>
             </div>
@@ -705,8 +710,24 @@
           </div>
         </div>
 
+        <!-- Más: lo que se usa de vez en cuando -->
+        <div id="p-mas" class="hidden"></div>
+
         <!-- Viajes -->
         <div id="p-viajes" class="hidden space-y-4">
+          <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+            <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
+              <h3 class="font-semibold text-white">Últimos viajes / servicios</h3>
+              <button onclick="cargarViajes()" class="text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition">Actualizar</button>
+            </div>
+            <div class="overflow-x-auto px-3 sm:px-0">
+              <table class="w-full text-sm text-left fichas-emp">
+                <thead id="viajes-head" class="bg-slate-800/60 text-slate-300 text-xs"></thead>
+                <tbody id="viajes-body" class="divide-y divide-slate-800"></tbody>
+              </table>
+            </div>
+          </div>
+
           <details id="qv-bloque" ontoggle="if (this.open) qvCargar()" class="bg-slate-900 border border-slate-800 rounded-xl">
             <summary class="cursor-pointer p-4 flex items-center justify-between gap-3 min-h-[44px]"><span class="font-semibold text-white">Quién se montó</span><span class="flecha text-sm text-slate-400"></span></summary>
             <div class="px-4 pb-4 space-y-3">
@@ -714,7 +735,7 @@
               <div id="qv-cuerpo" class="space-y-4"></div>
             </div>
           </details>
-          <form id="form-viaje" novalidate onsubmit="guardarViaje(event)" class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4">
+          <form id="form-viaje" novalidate onsubmit="guardarViaje(event)" style="scroll-margin-top:6rem" class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4">
             <div class="flex items-center justify-between gap-3">
               <div>
                 <h3 id="viaje-titulo" class="font-semibold text-white">Registrar viaje a mano</h3>
@@ -777,28 +798,6 @@
             </div>
             <p id="form-msg" role="status" class="text-sm text-slate-300 empty:hidden"></p>
           </form>
-
-          <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div><h3 class="font-semibold text-white">Servicios extra pedidos esta semana</h3>
-                <p id="vx-resumen" class="text-xs text-slate-400"></p></div>
-              <button onclick="cargarExtrasSemana()" class="text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition">Actualizar</button>
-            </div>
-            <ul id="vx-lista" class="divide-y divide-slate-800 text-sm"></ul>
-          </div>
-
-          <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
-            <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
-              <h3 class="font-semibold text-white">Últimos viajes / servicios</h3>
-              <button onclick="cargarViajes()" class="text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition">Actualizar</button>
-            </div>
-            <div class="overflow-x-auto px-3 sm:px-0">
-              <table class="w-full text-sm text-left fichas-emp">
-                <thead id="viajes-head" class="bg-slate-800/60 text-slate-300 text-xs"></thead>
-                <tbody id="viajes-body" class="divide-y divide-slate-800"></tbody>
-              </table>
-            </div>
-          </div>
         </div>
 
         <!-- Rutas por empresa (Botinfy, Evolve...) -->
@@ -832,6 +831,14 @@
           </div>
           <div id="empresa-contenido" class="p-4 space-y-5"></div>
           <div id="rutas-gestion" class="p-4 pt-0 space-y-5"></div>
+        </div>
+
+        <div id="p-fijos" class="hidden">
+          <section class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4" aria-label="Viajes que se repiten">
+            <h3 class="font-semibold text-white">Viajes que se repiten</h3>
+            <p class="text-base sm:text-sm text-slate-300">Se repiten todas las semanas y se crean solos el día antes, a las 5 de la tarde.</p>
+            <div id="sf-cuerpo" class="space-y-4"></div>
+          </section>
         </div>
 
         <!-- Tarde y noche: montar el regreso -->
@@ -883,7 +890,7 @@
         <!-- Solicitudes de las empresas -->
         <!-- Seguridad: copia de los datos e historial de cambios -->
         <div id="p-metodos" class="hidden">
-          <section class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4" aria-label="Métodos de pago">
+          <section class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4" aria-label="Mis cuentas">
             <p class="text-base sm:text-sm text-slate-300">Tus clientes ven estos datos al tocar «Pagar» en su factura.</p>
             <div id="mp-cuerpo" class="space-y-4"></div>
           </section>
@@ -903,25 +910,18 @@
           </section>
         </div>
 
-        <div id="p-fijos" class="hidden">
-          <section class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4" aria-label="Servicios fijos">
-            <p class="text-base sm:text-sm text-slate-300">Viajes que se repiten todas las semanas. Se crean solos el día antes, a las 5 de la tarde.</p>
-            <div id="sf-cuerpo" class="space-y-4"></div>
-          </section>
-        </div>
-
         <div id="p-seguridad" class="hidden space-y-4">
-          <section class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3" aria-labelledby="copia-titulo">
+          <section class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3" id="seg-copia" aria-labelledby="copia-titulo">
             <h3 id="copia-titulo" class="font-semibold text-white">Copia de seguridad</h3>
             <p class="text-sm text-slate-300">Tu plan no hace copias automáticas. Descarga una cada semana y guárdala en un lugar privado: trae datos de clientes, choferes y pagos. Sirve para recuperar los datos con ayuda técnica; no se restaura con un botón, y tampoco incluye las cuentas de acceso.</p>
             <p id="copia-ultima" role="status" class="text-sm text-slate-400">Cargando…</p>
             <button type="button" id="copia-btn" onclick="descargarCopia()" class="min-h-[44px] sm:min-h-0 text-sm bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white px-4 py-2 rounded-lg transition">Descargar copia</button>
             <p id="copia-msg" role="status" class="text-sm empty:hidden"></p>
           </section>
-          <section class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3" aria-labelledby="hist-titulo">
+          <section class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3" id="seg-historial" aria-labelledby="hist-titulo">
             <h3 id="hist-titulo" class="font-semibold text-white">Historial de cambios</h3>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <label class="text-xs text-slate-400">Tipo<select id="hist-tipo" onchange="cargarHistorial()" class="mt-1 block w-full min-h-[44px] sm:min-h-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm"><option value="">Todos</option><option value="viajes">Viajes</option><option value="facturas_conductores">Pagos a choferes</option><option value="facturas_empresas">Facturas de empresas</option><option value="facturas_empresas_renglones">Viajes de las facturas</option><option value="pagos_empresa">Comprobantes de empresas</option><option value="metodos_pago">Métodos de pago</option><option value="servicios_fijos">Servicios fijos</option><option value="facturas_conductores_renglones">Viajes de pagos a choferes</option><option value="empresas">Empresas</option><option value="posibles_clientes">Posibles clientes</option><option value="cotizaciones">Cotizaciones</option><option value="conductores">Choferes</option><option value="adelantos_conductores">Adelantos y descuentos</option><option value="gastos_operativos">Gastos operativos</option><option value="vehiculos">Vehículos</option><option value="papeles">Papeles</option><option value="cambios_aceite">Cambios de aceite</option><option value="dias_no_trabajados">Días no trabajados</option><option value="tarifas_extra_cliente">Tarifas de clientes</option><option value="pasajeros">Pasajeros</option><option value="rutas">Rutas</option><option value="perfiles">Usuarios</option><option value="copia">Copias</option></select></label>
+              <label class="text-xs text-slate-400">Tipo<select id="hist-tipo" onchange="cargarHistorial()" class="mt-1 block w-full min-h-[44px] sm:min-h-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm"><option value="">Todos</option><option value="viajes">Viajes</option><option value="facturas_conductores">Pagos a choferes</option><option value="facturas_empresas">Facturas de empresas</option><option value="facturas_empresas_renglones">Viajes de las facturas</option><option value="pagos_empresa">Comprobantes de empresas</option><option value="metodos_pago">Mis cuentas</option><option value="servicios_fijos">Viajes que se repiten</option><option value="facturas_conductores_renglones">Viajes de pagos a choferes</option><option value="empresas">Empresas</option><option value="posibles_clientes">Posibles clientes</option><option value="cotizaciones">Cotizaciones</option><option value="conductores">Choferes</option><option value="adelantos_conductores">Adelantos y descuentos</option><option value="gastos_operativos">Gastos operativos</option><option value="vehiculos">Vehículos</option><option value="papeles">Papeles</option><option value="cambios_aceite">Cambios de aceite</option><option value="dias_no_trabajados">Días no trabajados</option><option value="tarifas_extra_cliente">Tarifas de clientes</option><option value="pasajeros">Pasajeros</option><option value="rutas">Rutas</option><option value="perfiles">Usuarios</option><option value="copia">Copias</option></select></label>
               <label class="text-xs text-slate-400">Desde<input id="hist-desde" type="date" onchange="cargarHistorial()" class="mt-1 block w-full min-h-[44px] sm:min-h-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm" /></label>
               <label class="text-xs text-slate-400">Hasta<input id="hist-hasta" type="date" onchange="cargarHistorial()" class="mt-1 block w-full min-h-[44px] sm:min-h-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm" /></label>
             </div>
@@ -929,12 +929,12 @@
             <ul id="hist-lista" class="divide-y divide-slate-800 text-sm"></ul>
             <button type="button" id="hist-mas" onclick="cargarHistorial(true)" class="hidden min-h-[44px] sm:min-h-0 text-sm bg-slate-700 hover:bg-slate-600 disabled:opacity-50 text-white px-4 py-2 rounded-lg transition">Ver más</button>
           </section>
-          <section class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3" aria-labelledby="disp-titulo">
+          <section class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3" id="seg-telefonos" aria-labelledby="disp-titulo">
             <h3 id="disp-titulo" class="font-semibold text-white">Avisos en el teléfono</h3>
             <p class="text-sm text-slate-300">Cada persona los activa en su propio teléfono, con el botón Activar avisos.</p>
             <ul id="disp-lista" class="divide-y divide-slate-800 text-sm"></ul>
           </section>
-          <section class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3" aria-labelledby="fallos-titulo">
+          <section class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3" id="seg-fallos" aria-labelledby="fallos-titulo">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <h3 id="fallos-titulo" class="font-semibold text-white">Fallos del panel</h3>
               <button type="button" id="fallos-vistos" onclick="marcarFallosVistos()" class="hidden text-sm bg-slate-700 hover:bg-slate-600 disabled:opacity-50 text-white px-4 py-2 rounded-lg transition">Marcar como vistos</button>
@@ -947,47 +947,15 @@
         <div id="p-solicitudes" class="hidden space-y-6">
           <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <h3 class="font-semibold text-white">Solicitudes de las empresas</h3>
+              <h3 class="font-semibold text-white">Pedidos y avisos de las empresas</h3>
               <div class="flex gap-2" id="sol-filtros"></div>
             </div>
             <ul id="sol-lista" class="divide-y divide-slate-800 text-sm"></ul>
           </div>
-          <details class="bg-slate-900 border border-slate-800 rounded-xl">
-            <summary class="cursor-pointer p-4 flex items-center justify-between gap-3"><span class="font-semibold text-white">Acceso de clientes</span><span class="flecha text-sm text-slate-400"></span></summary>
-            <div class="px-4 pb-4 space-y-3">
-            <p class="text-xs text-slate-400">1) Crea el usuario en Supabase (Authentication, Add user) con la contraseña que elijas y se la entregas tú. 2) Vincula aquí su correo con la empresa.</p>
-            <form class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end" onsubmit="vincularClienteA(event)">
-              <div><label for="vc-correo" class="text-xs text-slate-400">Correo del usuario</label><input id="vc-correo" type="email" required class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
-              <div><label for="vc-empresa" class="text-xs text-slate-400">Empresa</label><select id="vc-empresa" required class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></select></div>
-              <div><label for="vc-nombre" class="text-xs text-slate-400">Nombre a mostrar (opcional)</label><input id="vc-nombre" type="text" maxlength="80" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
-              <div class="sm:col-span-3 flex flex-wrap items-center gap-3">
-                <button type="submit" class="text-sm bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg transition">Vincular cliente</button>
-                <p id="vc-msg" role="status" class="text-sm"></p>
-              </div>
-            </form>
-            <div><p class="text-xs text-slate-400 mb-1">Clientes vinculados</p><ul id="vc-lista" class="text-sm divide-y divide-slate-800"></ul></div>
-            </div>
-          </details>
         </div>
 
         <div id="p-extras-nuevo" style="margin-bottom:1rem;scroll-margin-top:6rem" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4">
           <div id="xn-cuerpo" class="space-y-3"></div>
-        </div>
-        <div id="p-extras-precio" style="margin-bottom:1rem" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <div><h3 class="font-semibold text-white">Poner precio a los servicios terminados</h3><p class="text-xs text-slate-400">Al guardar el precio se suma a los Cobros de la empresa como viaje extra.</p></div>
-            <div class="flex gap-2" id="sp-filtros"></div>
-          </div>
-          <ul id="sp-lista" class="divide-y divide-slate-800 text-sm"></ul>
-        </div>
-        <div id="p-extras-historial" style="margin-bottom:1rem" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div><h3 class="font-semibold text-white">Historial de servicios extra por empresa</h3>
-              <p class="text-xs text-slate-400">Servicios finalizados, por empresa y por mes: lo que se cobra a la empresa y lo que cobra el chofer.</p></div>
-            <div><label for="sh-empresa" class="sr-only">Empresa</label>
-              <select id="sh-empresa" onchange="cargarHistorialExtrasAdmin()" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm"><option value="">Todas las empresas</option></select></div>
-          </div>
-          <div id="sh-lista" class="space-y-2"></div>
         </div>
         <div id="p-extras-empresas" style="margin-bottom:1rem" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -996,13 +964,140 @@
           </div>
           <ul id="sx-lista" class="divide-y divide-slate-800 text-sm"></ul>
         </div>
+        <div id="p-extras-precio" style="margin-bottom:1rem" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div><h3 class="font-semibold text-white">Poner precio a los servicios terminados</h3><p class="text-xs text-slate-400">Al guardar el precio se suma a los Cobros de la empresa como viaje extra.</p></div>
+            <div class="flex gap-2" id="sp-filtros"></div>
+          </div>
+          <ul id="sp-lista" class="divide-y divide-slate-800 text-sm"></ul>
+        </div>
+        <details id="p-extras-historial" style="margin-bottom:1rem" class="hidden bg-slate-900 border border-slate-800 rounded-xl">
+          <summary class="cursor-pointer p-4 flex items-center justify-between gap-3 min-h-[44px]"><span class="font-semibold text-white">Historial de servicios extra por empresa</span><span class="flecha text-sm text-slate-400"></span></summary>
+          <div class="px-4 pb-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <p class="text-xs text-slate-400">Servicios finalizados, por empresa y por mes: lo que se cobra a la empresa y lo que cobra el chofer.</p>
+              <div><label for="sh-empresa" class="sr-only">Empresa</label>
+                <select id="sh-empresa" onchange="cargarHistorialExtrasAdmin()" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm"><option value="">Todas las empresas</option></select></div>
+            </div>
+            <div id="sh-lista" class="space-y-2"></div>
+          </div>
+        </details>
+        <div id="p-dinero" class="hidden space-y-4">
+          <div id="como-pagos" data-como="a-pagos" class="hidden"></div>
+          <section id="dn-admin" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3" style="scroll-margin-top:6rem" aria-labelledby="dn-admin-titulo">
+            <h3 id="dn-admin-titulo" tabindex="-1" class="font-semibold text-white">Días no trabajados</h3>
+            <div id="dn-admin-cuerpo" class="space-y-3"></div>
+          </section>
+          <div id="vs-bloque" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3" style="scroll-margin-top:6rem">
+            <h3 class="font-semibold text-white">Viajes por sumar</h3>
+            <p id="vs-msg" role="status" class="text-base sm:text-sm text-emerald-300 break-words empty:hidden"></p>
+            <div id="vs-cuerpo" class="space-y-3"></div>
+          </div>
+          <div id="fz-bloque" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4">
+            <h3 class="font-semibold text-white">Facturas de empresas</h3>
+            <div id="fz-cuerpo" class="space-y-4"></div>
+            <input type="file" id="fz-archivo" accept="application/pdf,image/jpeg,image/png" class="hidden" aria-label="Archivo de la factura" onchange="fzAdjuntar(this)" />
+          </div>
+          <details id="factura-empresa" class="hidden bg-slate-900 border border-slate-800 rounded-xl">
+            <summary class="cursor-pointer p-4 flex items-center justify-between gap-3">
+              <span><span class="font-semibold text-white">Factura para una empresa</span>
+                <span class="block text-xs text-slate-400 mt-1">Lo que le cobras: su base fija más los servicios extra del período.</span></span>
+              <span class="flecha text-sm text-slate-400"></span>
+            </summary>
+            <div class="px-4 pb-4 space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end" onchange="limpiarFacturaE()">
+                <div class="sm:col-span-2"><label for="fe-empresa" class="text-xs text-slate-400">Empresa</label>
+                  <select id="fe-empresa" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"></select></div>
+                <div><label for="fe-mes" class="text-xs text-slate-400">Mes</label><input id="fe-mes" type="month" onchange="fijarPeriodoE()" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" /></div>
+                <div><label for="fe-q" class="text-xs text-slate-400">Período</label>
+                  <select id="fe-q" onchange="fijarPeriodoE()" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+                    </select></div>
+                <div><label for="fe-desde" class="text-xs text-slate-400">Desde</label><input id="fe-desde" type="date" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" /></div>
+                <div><label for="fe-hasta" class="text-xs text-slate-400">Hasta</label><input id="fe-hasta" type="date" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" /></div>
+                <div class="sm:col-span-2"><label for="fe-num" class="text-xs text-slate-400">N.º de factura (opcional)</label><input id="fe-num" type="text" maxlength="30" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" /></div>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" id="fe-generar" onclick="generarFacturaE()" class="bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-sm transition">Generar factura</button>
+                <button type="button" id="fe-imprimir" onclick="marcarImpresion('factura-doc-e'); window.print()" class="hidden bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-lg text-sm transition">Imprimir / guardar PDF</button>
+              </div>
+              <div id="fe-msg" role="status" class="text-sm text-amber-300 space-y-1"></div>
+              <div id="factura-doc-e" class="fdoc hidden"></div>
+            </div>
+          </details>
+          <p id="fc-msg" role="status" class="hidden text-sm text-slate-300 empty:hidden"></p>
+          <details id="factura-chofer" class="hidden">
+            <summary class="cursor-pointer"><span>Pagarle a un chofer</span><span class="flecha" aria-hidden="true"></span></summary>
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4 mt-3">
+              <div>
+                <h3 class="font-semibold text-white">Pago por chofer</h3>
+                <p class="text-xs text-slate-400 mt-1">Elige el chofer y el período. Suma sus viajes completados y descuenta sus adelantos y descuentos por descontar.</p>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+                <div class="sm:col-span-2"><label for="fc-chofer" class="text-xs text-slate-400">Chofer</label>
+                  <select id="fc-chofer" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"></select></div>
+                <div><label for="fc-mes" class="text-xs text-slate-400">Mes</label><input id="fc-mes" type="month" onchange="fijarQuincena()" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" /></div>
+                <div><label for="fc-q" class="text-xs text-slate-400">Quincena</label>
+                  <select id="fc-q" onchange="fijarQuincena()" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"></select></div>
+                <div><label for="fc-desde" class="text-xs text-slate-400">Desde</label><input id="fc-desde" type="date" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" /></div>
+                <div><label for="fc-hasta" class="text-xs text-slate-400">Hasta</label><input id="fc-hasta" type="date" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" /></div>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="generarFactura()" class="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg text-sm transition">Calcular pago</button>
+                <button type="button" onclick="crearFacturasQuincena()" class="bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-lg text-sm transition">Crear pagos de la quincena (todos los choferes)</button>
+                <button type="button" id="fc-guardar" onclick="guardarFactura()" class="hidden bg-emerald-700 hover:bg-emerald-600 text-white px-4 py-2 rounded-lg text-sm transition">Guardar pago (queda por pagar)</button>
+                <button type="button" id="fc-imprimir" onclick="window.print()" class="hidden bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-lg text-sm transition">Imprimir / guardar PDF</button>
+              </div>
+              <div id="factura-doc" class="fdoc hidden"></div>
+            </div>
+          </details>
+          <div id="facturas-guardadas" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="font-semibold text-white">Pagos guardados</h3>
+              <button type="button" onclick="refrescarFacturasGuardadas()" class="btn-fila bg-slate-700 hover:bg-slate-600 text-white px-3 py-1 rounded-lg text-xs transition">Actualizar extras de lo que está por pagar</button>
+            </div>
+            <div id="fg-resumen" class="tira"></div>
+            <div id="fg-lista" class="divide-y divide-slate-800"></div>
+            <input type="file" id="pg-archivo" accept="application/pdf,image/jpeg,image/png" class="hidden" aria-label="Archivo del comprobante" onchange="pgElegirComprobante(this)" />
+          </div>
+          <section id="crec" class="hidden" aria-label="Cómo va el negocio">
+            <div id="crec-cuerpo"></div>
+          </section>
+          <details id="gan-bloque" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4" ontoggle="if (this.open) { ganCargar(); graficaCargar(); }">
+            <summary class="cursor-pointer font-semibold text-white py-3">Ver por empresa</summary>
+            <div id="gan-grafica" class="mt-2 mb-4 max-w-[40rem]">
+              <div id="gan-grafica-cuerpo" class="space-y-4"></div>
+            </div>
+            <details>
+            <summary class="cursor-pointer text-white py-3">Detalle de los extras entre dos fechas</summary>
+            <div class="grid grid-cols-2 gap-3 mt-2">
+              <label class="block min-w-0 text-base sm:text-sm text-slate-300">Desde<input id="gan-desde" type="date" onchange="ganCargar()" class="mt-1 w-full min-w-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white" /></label>
+              <label class="block min-w-0 text-base sm:text-sm text-slate-300">Hasta<input id="gan-hasta" type="date" onchange="ganCargar()" class="mt-1 w-full min-w-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white" /></label>
+            </div>
+            <div id="gan-cuerpo" class="mt-3 space-y-3"></div>
+            </details>
+          </details>
+          <details id="xl-bloque" class="hidden bg-slate-900 border border-slate-800 rounded-xl">
+            <summary class="cursor-pointer p-4 flex items-center justify-between gap-3 min-h-[44px]"><span class="font-semibold text-white">Bajar a Excel</span><span class="flecha text-sm text-slate-400"></span></summary>
+            <div class="px-4 pb-4 space-y-4 max-w-[40rem]">
+              <p class="text-base sm:text-sm text-slate-400">Tus viajes, cobros y pagos en un archivo para guardar o pasar a tu contador.</p>
+              <label class="block text-base sm:text-sm text-slate-300">Período
+                <select id="xl-periodo" onchange="xlElegir()" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white">
+                  <option value="mes">Este mes</option><option value="pasado">Mes pasado</option><option value="ano">Este año</option><option value="fechas">Elegir fechas</option></select></label>
+              <div id="xl-fechas" class="hidden grid grid-cols-2 gap-3">
+                <label class="block min-w-0 text-base sm:text-sm text-slate-300">Desde<input id="xl-desde" type="date" class="mt-1 w-full min-w-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white" /></label>
+                <label class="block min-w-0 text-base sm:text-sm text-slate-300">Hasta<input id="xl-hasta" type="date" class="mt-1 w-full min-w-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white" /></label>
+              </div>
+              <button type="button" id="xl-btn" onclick="xlBajar()" class="min-h-[44px] bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-sm transition">Bajar a Excel</button>
+              <p id="xl-msg" role="status" class="text-sm"></p>
+            </div>
+          </details>
+        </div>
         <div id="p-crud" class="hidden space-y-4">
           <div id="ge-bloque" class="hidden" style="scroll-margin-top:6rem">
             <section class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4" aria-label="Empresa nueva paso a paso">
               <div id="ge-cuerpo" class="space-y-4"></div>
             </section>
           </div>
-          <div id="como-pagos" data-como="a-pagos" class="hidden"></div>
           <section id="ext-bloque" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3" style="scroll-margin-top:6rem" aria-labelledby="ext-titulo">
             <h3 id="ext-titulo" tabindex="-1" class="font-semibold text-white">Personas de la página de la empresa</h3>
             <p id="ext-msg" role="alert" class="text-sm text-rose-400 empty:hidden"></p>
@@ -1072,92 +1167,6 @@
               </div>
             </div>
           </div>
-          <section id="dn-admin" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3" style="scroll-margin-top:6rem" aria-labelledby="dn-admin-titulo">
-            <h3 id="dn-admin-titulo" tabindex="-1" class="font-semibold text-white">Días no trabajados</h3>
-            <div id="dn-admin-cuerpo" class="space-y-3"></div>
-          </section>
-          <div id="vs-bloque" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3" style="scroll-margin-top:6rem">
-            <h3 class="font-semibold text-white">Viajes por sumar</h3>
-            <p id="vs-msg" role="status" class="text-base sm:text-sm text-emerald-300 break-words empty:hidden"></p>
-            <div id="vs-cuerpo" class="space-y-3"></div>
-          </div>
-          <div id="fz-bloque" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4">
-            <h3 class="font-semibold text-white">Facturas de empresas</h3>
-            <div id="fz-cuerpo" class="space-y-4"></div>
-            <input type="file" id="fz-archivo" accept="application/pdf,image/jpeg,image/png" class="hidden" aria-label="Archivo de la factura" onchange="fzAdjuntar(this)" />
-          </div>
-          <details id="factura-empresa" class="hidden bg-slate-900 border border-slate-800 rounded-xl">
-            <summary class="cursor-pointer p-4 flex items-center justify-between gap-3">
-              <span><span class="font-semibold text-white">Factura para una empresa</span>
-                <span class="block text-xs text-slate-400 mt-1">Lo que le cobras: su base fija más los servicios extra del período.</span></span>
-              <span class="flecha text-sm text-slate-400"></span>
-            </summary>
-            <div class="px-4 pb-4 space-y-4">
-              <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end" onchange="limpiarFacturaE()">
-                <div class="sm:col-span-2"><label for="fe-empresa" class="text-xs text-slate-400">Empresa</label>
-                  <select id="fe-empresa" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"></select></div>
-                <div><label for="fe-mes" class="text-xs text-slate-400">Mes</label><input id="fe-mes" type="month" onchange="fijarPeriodoE()" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" /></div>
-                <div><label for="fe-q" class="text-xs text-slate-400">Período</label>
-                  <select id="fe-q" onchange="fijarPeriodoE()" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm">
-                    </select></div>
-                <div><label for="fe-desde" class="text-xs text-slate-400">Desde</label><input id="fe-desde" type="date" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" /></div>
-                <div><label for="fe-hasta" class="text-xs text-slate-400">Hasta</label><input id="fe-hasta" type="date" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" /></div>
-                <div class="sm:col-span-2"><label for="fe-num" class="text-xs text-slate-400">N.º de factura (opcional)</label><input id="fe-num" type="text" maxlength="30" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" /></div>
-              </div>
-              <div class="flex flex-wrap gap-2">
-                <button type="button" id="fe-generar" onclick="generarFacturaE()" class="bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-sm transition">Generar factura</button>
-                <button type="button" id="fe-imprimir" onclick="marcarImpresion('factura-doc-e'); window.print()" class="hidden bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-lg text-sm transition">Imprimir / guardar PDF</button>
-              </div>
-              <div id="fe-msg" role="status" class="text-sm text-amber-300 space-y-1"></div>
-              <div id="factura-doc-e" class="fdoc hidden"></div>
-            </div>
-          </details>
-          <div id="factura-chofer" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4">
-            <div>
-              <h3 class="font-semibold text-white">Pago por chofer</h3>
-              <p class="text-xs text-slate-400 mt-1">Elige el chofer y el período. Suma sus viajes completados y descuenta sus adelantos y descuentos por descontar.</p>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
-              <div class="sm:col-span-2"><label for="fc-chofer" class="text-xs text-slate-400">Chofer</label>
-                <select id="fc-chofer" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"></select></div>
-              <div><label for="fc-mes" class="text-xs text-slate-400">Mes</label><input id="fc-mes" type="month" onchange="fijarQuincena()" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" /></div>
-              <div><label for="fc-q" class="text-xs text-slate-400">Quincena</label>
-                <select id="fc-q" onchange="fijarQuincena()" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"></select></div>
-              <div><label for="fc-desde" class="text-xs text-slate-400">Desde</label><input id="fc-desde" type="date" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" /></div>
-              <div><label for="fc-hasta" class="text-xs text-slate-400">Hasta</label><input id="fc-hasta" type="date" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" /></div>
-            </div>
-            <div class="flex flex-wrap gap-2">
-              <button type="button" onclick="generarFactura()" class="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg text-sm transition">Calcular pago</button>
-              <button type="button" onclick="crearFacturasQuincena()" class="bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-lg text-sm transition">Crear pagos de la quincena (todos los choferes)</button>
-              <button type="button" id="fc-guardar" onclick="guardarFactura()" class="hidden bg-emerald-700 hover:bg-emerald-600 text-white px-4 py-2 rounded-lg text-sm transition">Guardar pago (queda por pagar)</button>
-              <button type="button" id="fc-imprimir" onclick="window.print()" class="hidden bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-lg text-sm transition">Imprimir / guardar PDF</button>
-            </div>
-            <p id="fc-msg" class="text-sm text-slate-300"></p>
-            <div id="factura-doc" class="fdoc hidden"></div>
-          </div>
-          <div id="facturas-guardadas" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <h3 class="font-semibold text-white">Pagos guardados</h3>
-              <button type="button" onclick="refrescarFacturasGuardadas()" class="btn-fila bg-slate-700 hover:bg-slate-600 text-white px-3 py-1 rounded-lg text-xs transition">Actualizar extras de lo que está por pagar</button>
-            </div>
-            <div id="fg-resumen" class="tira"></div>
-            <div id="fg-lista" class="divide-y divide-slate-800"></div>
-            <input type="file" id="pg-archivo" accept="application/pdf,image/jpeg,image/png" class="hidden" aria-label="Archivo del comprobante" onchange="pgElegirComprobante(this)" />
-          </div>
-          <details id="gan-bloque" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4" ontoggle="if (this.open) { ganCargar(); graficaCargar(); }">
-            <summary class="cursor-pointer font-semibold text-white py-3">Cómo va creciendo el negocio</summary>
-            <div id="gan-grafica" class="mt-2 mb-4 max-w-[40rem]">
-              <div id="gan-grafica-cuerpo" class="space-y-4"></div>
-            </div>
-            <details>
-            <summary class="cursor-pointer text-white py-3">Detalle de los extras entre dos fechas</summary>
-            <div class="grid grid-cols-2 gap-3 mt-2">
-              <label class="block min-w-0 text-base sm:text-sm text-slate-300">Desde<input id="gan-desde" type="date" onchange="ganCargar()" class="mt-1 w-full min-w-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white" /></label>
-              <label class="block min-w-0 text-base sm:text-sm text-slate-300">Hasta<input id="gan-hasta" type="date" onchange="ganCargar()" class="mt-1 w-full min-w-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white" /></label>
-            </div>
-            <div id="gan-cuerpo" class="mt-3 space-y-3"></div>
-            </details>
-          </details>
           <div id="crud-barra" class="bg-slate-900 border border-slate-800 rounded-xl p-3 space-y-3">
             <div class="barra-lista">
               <div class="buscar relative">
@@ -1192,19 +1201,20 @@
               <tbody id="tabla-cuerpo"></tbody>
             </table>
           </div>
-          <details id="xl-bloque" class="hidden bg-slate-900 border border-slate-800 rounded-xl">
-            <summary class="cursor-pointer p-4 flex items-center justify-between gap-3 min-h-[44px]"><span class="font-semibold text-white">Bajar a Excel</span><span class="flecha text-sm text-slate-400"></span></summary>
-            <div class="px-4 pb-4 space-y-4 max-w-[40rem]">
-              <p class="text-base sm:text-sm text-slate-400">Tus viajes, cobros y pagos en un archivo para guardar o pasar a tu contador.</p>
-              <label class="block text-base sm:text-sm text-slate-300">Período
-                <select id="xl-periodo" onchange="xlElegir()" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white">
-                  <option value="mes">Este mes</option><option value="pasado">Mes pasado</option><option value="ano">Este año</option><option value="fechas">Elegir fechas</option></select></label>
-              <div id="xl-fechas" class="hidden grid grid-cols-2 gap-3">
-                <label class="block min-w-0 text-base sm:text-sm text-slate-300">Desde<input id="xl-desde" type="date" class="mt-1 w-full min-w-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white" /></label>
-                <label class="block min-w-0 text-base sm:text-sm text-slate-300">Hasta<input id="xl-hasta" type="date" class="mt-1 w-full min-w-0 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white" /></label>
+          <details id="vc-bloque" class="hidden bg-slate-900 border border-slate-800 rounded-xl">
+            <summary class="cursor-pointer p-4 flex items-center justify-between gap-3"><span class="font-semibold text-white">Acceso de clientes</span><span class="flecha text-sm text-slate-400"></span></summary>
+            <div class="px-4 pb-4 space-y-3">
+            <p class="text-xs text-slate-400">1) Crea el usuario en Supabase (Authentication, Add user) con la contraseña que elijas y se la entregas tú. 2) Vincula aquí su correo con la empresa.</p>
+            <form class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end" onsubmit="vincularClienteA(event)">
+              <div><label for="vc-correo" class="text-xs text-slate-400">Correo del usuario</label><input id="vc-correo" type="email" required class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
+              <div><label for="vc-empresa" class="text-xs text-slate-400">Empresa</label><select id="vc-empresa" required class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></select></div>
+              <div><label for="vc-nombre" class="text-xs text-slate-400">Nombre a mostrar (opcional)</label><input id="vc-nombre" type="text" maxlength="80" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
+              <div class="sm:col-span-3 flex flex-wrap items-center gap-3">
+                <button type="submit" class="text-sm bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg transition">Vincular cliente</button>
+                <p id="vc-msg" role="status" class="text-sm"></p>
               </div>
-              <button type="button" id="xl-btn" onclick="xlBajar()" class="min-h-[44px] bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-sm transition">Bajar a Excel</button>
-              <p id="xl-msg" role="status" class="text-sm"></p>
+            </form>
+            <div><p class="text-xs text-slate-400 mb-1">Clientes vinculados</p><ul id="vc-lista" class="text-sm divide-y divide-slate-800"></ul></div>
             </div>
           </details>
         </div>
@@ -2036,9 +2046,11 @@ const SECCIONES = {
 };
 
 const TABS = [
-  ['inicio', 'Inicio'], ['viajes', 'Viajes'], ['rutas', 'Rutas por empresa'], ['tarde', 'Tarde y noche'], ['fijos', 'Servicios fijos'], ['envivo', 'En vivo'], ['solicitudes', 'Solicitudes'],
-  ['pasajeros', 'Pasajeros'], ['empresas', 'Empresas'], ['posibles', 'Posibles clientes'], ['conductores', 'Choferes'],
-  ['vehiculos', 'Vehículos'], ['papeles', 'Papeles'], ['gastos', 'Extras'], ['operativos', 'Gastos operativos'], ['adelantos', 'Facturas y pagos'], ['metodos', 'Métodos de pago'], ['seguridad', 'Seguridad'],
+  ['inicio', 'Inicio'], ['envivo', 'Mapa'], ['gastos', 'Extras'], ['tarde', 'Tarde y noche'], ['rutas', 'Rutas fijas'], ['dias', 'Días sin servicio'], ['viajes', 'Viajes hechos'],
+  ['facturas', 'Facturas'], ['metodos', 'Mis cuentas'], ['pagos', 'Choferes'], ['adelantos', 'Adelantos'], ['operativos', 'Gastos'],
+  ['conductores', 'Choferes'], ['vehiculos', 'Carros'], ['papeles', 'Papeles'], ['pasajeros', 'Pasajeros'], ['empresas', 'Empresas'],
+  ['mas', 'Más'], ['negocio', 'Cómo va el negocio'], ['posibles', 'Posibles clientes'], ['solicitudes', 'Pedidos y avisos de las empresas'], ['calculo', 'Calcular un cobro entre fechas'],
+  ['excel', 'Bajar a Excel'], ['copia', 'Copia de seguridad'], ['historial', 'Historial de cambios'], ['telefonos', 'Avisos en los teléfonos'], ['fallos', 'Fallos del panel'],
 ];
 const ICONOS = {
   inicio: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',
@@ -2062,13 +2074,28 @@ const conIcono = (k, texto) => `<span class="con-ico"><svg class="ico" viewBox="
 const GRUPOS_MENU = [
   ['hoy', 'Hoy', ['inicio']],
   ['mapa', 'Mapa', ['envivo']],
-  ['viajes', 'Rutas y viajes', ['rutas', 'tarde', 'fijos', 'gastos', 'viajes', 'solicitudes']],
-  ['pagos', 'Facturas y pagos', ['adelantos', 'metodos']],
-  ['gastos', 'Gastos', ['operativos']],
-  ['pasajeros', 'Pasajeros y empresas', ['pasajeros', 'empresas', 'posibles']],
-  ['carros', 'Choferes y carros', ['conductores', 'vehiculos', 'papeles']],
-  ['seguridad', 'Seguridad', ['seguridad']],
+  ['viajes', 'Viajes', ['gastos', 'tarde', 'rutas', 'dias', 'viajes']],
+  ['cobrar', 'Cobrar', ['facturas', 'metodos']],
+  ['pagar', 'Pagar', ['pagos', 'adelantos', 'operativos']],
+  ['personas', 'Personas', ['conductores', 'vehiculos', 'papeles', 'pasajeros', 'empresas']],
+  ['mas', 'Más', ['mas', 'negocio', 'posibles', 'solicitudes', 'calculo', 'excel', 'copia', 'historial', 'telefonos', 'fallos']],
 ];
+// La frase de cada fila de «Más»
+const FRASES_MAS = {
+  negocio: 'Lo que facturas y lo que te queda, quincena por quincena.',
+  posibles: 'A quién ofrecerle el servicio y a quién escribirle.',
+  solicitudes: 'Lo que piden y avisan las empresas.',
+  calculo: 'Lo que le toca pagar a una empresa en las fechas que elijas.',
+  excel: 'Viajes, cobros y pagos en un archivo.',
+  copia: 'Descarga tus datos y guárdalos.',
+  historial: 'Quién cambió qué y cuándo.',
+  telefonos: 'Quién recibe los avisos.',
+  fallos: 'Errores que les salieron a quienes usan el panel.',
+};
+function pintarMas() {
+  $('p-mas').innerHTML = GRUPOS_MENU.find(g => g[0] === 'mas')[2].filter(k => k !== 'mas').map(k =>
+    `<button type="button" onclick="mostrar('${k}')"><span class="font-semibold text-white">${esc(TABS.find(t => t[0] === k)[1])}</span><span class="text-sm text-slate-400">${FRASES_MAS[k]}</span></button>`).join('');
+}
 const grupoDe = (tab) => GRUPOS_MENU.find(g => g[2].includes(tab));
 const ultimaDelGrupo = {};
 let menuMonto = '', sesionAdmin = 0;   // «te queda» del menú: vacío mientras no se sepa; se borra al salir
@@ -2080,12 +2107,14 @@ function pintarPestanas() {
   ).join('')
     + '<button type="button" id="menu-queda" class="menu-queda" onclick="irAQuincena()" hidden><span>Te queda esta quincena</span><b id="menu-monto"></b></button>';
   pintarQueda();
-  $('a-accesos').innerHTML = accesoHtml('tarde', 'Armar la ruta de la tarde', 'armarTarde()')
-    + accesoHtml('adelantos', 'Hacer una factura', 'irAFactura()');
+  $('a-accesos').innerHTML = accesoHtml('gastos', 'Cargar un servicio extra', 'cargarExtra()')
+    + accesoHtml('tarde', 'Armar la ruta de la tarde', 'armarTarde()')
+    + accesoHtml('adelantos', 'Cobrarle a una empresa', 'irAFactura()')
+    + accesoHtml('conductores', 'Pagarle a un chofer', "mostrar('pagos')");
 }
 function irAGrupo(g) {
   cerrarMenu(true);
-  return mostrar(ultimaDelGrupo[g] || GRUPOS_MENU.find(x => x[0] === g)[2][0]);
+  return mostrar(g !== 'mas' && ultimaDelGrupo[g] || GRUPOS_MENU.find(x => x[0] === g)[2][0]);   // «Más» abre siempre su lista
 }
 function marcarMenu(tab) {
   const grupo = grupoDe(tab);
@@ -2095,9 +2124,10 @@ function marcarMenu(tab) {
     b.classList.toggle('bg-blue-600', on);
     if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
-  const barra = $('subsecciones'), hermanas = grupo && grupo[2].length > 1 ? grupo[2] : [];
+  const enMas = grupo?.[0] === 'mas';   // en «Más» no salen las demás: solo el camino de vuelta
+  const barra = $('subsecciones'), hermanas = enMas ? (tab === 'mas' ? [] : ['mas']) : grupo && grupo[2].length > 1 ? grupo[2] : [];
   const conFoco = !!document.activeElement && !!barra.contains?.(document.activeElement);
-  barra.innerHTML = hermanas.map(k => `<button type="button" data-sub="${k}" onclick="mostrar('${k}')"${k === tab ? ' aria-current="page"' : ''}>${esc(TABS.find(t => t[0] === k)[1])}</button>`).join('');
+  barra.innerHTML = hermanas.map(k => `<button type="button" data-sub="${k}" onclick="mostrar('${k}')"${k === tab ? ' aria-current="page"' : ''}>${enMas ? '‹ Volver a Más' : esc(TABS.find(t => t[0] === k)[1])}</button>`).join('');
   barra.classList.toggle('hidden', !hermanas.length);
   if (conFoco) barra.querySelector(`[data-sub="${tab}"]`)?.focus({ preventScroll: true });
 }
@@ -2137,10 +2167,14 @@ function adminOlvidar() {
 // Con un borrador sin guardar se vuelve a él tal como estaba
 function armarTarde() { if (!rt.cambios) rt.turno = 'Tarde'; return mostrar('tarde'); }
 async function irAFactura() {
-  const ir = () => { if (actual === 'adelantos') $('fz-bloque').scrollIntoView({ block: 'start' }); };
-  const carga = mostrar('adelantos');
+  const ir = () => { if (actual === 'facturas') $('fz-bloque').scrollIntoView({ block: 'start' }); };
+  const carga = mostrar('facturas');
   $('fz-bloque').style.scrollMarginTop = '6rem';
   ir(); await carga; ir();
+}
+async function cargarExtra() {
+  await mostrar('gastos');
+  if (actual === 'gastos' && !xn.form) await xnNuevo();
 }
 
 /* ---------- Fácil para todos: accesos grandes, «¿Cómo se usa?» y ayuda ---------- */
@@ -2153,9 +2187,9 @@ const COMO_USAR = {
   'c-extra': ['Escribe la fecha, de dónde salen y a dónde van.', 'Toca «Enviar solicitud».', 'Aquí mismo verás la respuesta.'],
   'c-avisos': ['Elige qué quieres avisar.', 'Marca a las personas o escribe qué pasó.', 'Toca «Enviar aviso».'],
   'c-avisos-sin': ['Escribe qué pasó.', 'Toca «Enviar aviso».', 'Aquí mismo verás la respuesta.'],
-  'a-inicio': ['Mira «Falta hacer» y toca un punto para verlo y resolverlo.', 'Toca una de las «Rutas de hoy» para ver cómo va.', 'En «La quincena» ves cuánto te queda. En «Hacer ahora» armas la ruta de la tarde o haces una factura.'],
+  'a-inicio': ['Toca un botón verde para cargar un extra, armar la tarde, cobrar o pagar.', 'Mira «Falta hacer» y toca un punto para resolverlo.', 'Abajo ves las rutas de hoy y cuánto te queda en la quincena.'],
   'a-tarde': ['Elige el turno y el chofer.', 'Toca los pasajeros que van.', 'Guarda: el chofer recibe un aviso.'],
-  'a-pagos': ['Elige la empresa o el chofer y las fechas.', 'Revisa los montos antes de guardar.', 'Cuando llegue el dinero, márcalo como pagado.'],
+  'a-pagos': ['En «Cobrar» haces las facturas de las empresas; en «Pagar», los pagos a los choferes.', 'Revisa los montos antes de guardar.', 'Cuando el dinero se mueva, márcalo como pagado.'],
 };
 const comoUsarHtml = (k) => `<details class="como"><summary>¿Cómo se usa?</summary><ol>${(COMO_USAR[k] || []).map(t => `<li>${t}</li>`).join('')}</ol></details>`;
 document.querySelectorAll('[data-como]').forEach(el => { el.innerHTML = comoUsarHtml(el.dataset.como); });
@@ -2251,7 +2285,7 @@ async function mostrar(tab) {
   if (tab === 'inicio') soltarBloque(); else tareasSalir();
   // El título de la página es la sección en la que estás; los atajos a mapas solo salen donde sirven
   const nombreTab = (TABS.find(t => t[0] === tab) || [])[1];
-  if (nombreTab) $('saludo').textContent = nombreTab;
+  if (nombreTab) $('saludo').textContent = tab === 'pagos' ? 'Pagar a los choferes' : nombreTab;
   $('subtitulo').classList.add('hidden');
   if (tab === 'inicio') {   // en Hoy el título es la fecha
     const f = new Date(hoy() + 'T12:00:00Z').toLocaleDateString('es-VE', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).replace(',', '');
@@ -2268,39 +2302,45 @@ async function mostrar(tab) {
   $('p-envivo').classList.toggle('hidden', tab !== 'envivo');
   $('p-solicitudes').classList.toggle('hidden', tab !== 'solicitudes');
   $('p-crud').classList.toggle('hidden', !esCrud);
-  $('p-seguridad').classList.toggle('hidden', tab !== 'seguridad');
+  $('p-seguridad').classList.toggle('hidden', !['copia', 'historial', 'telefonos', 'fallos'].includes(tab));
+  ['copia', 'historial', 'telefonos', 'fallos'].forEach(k => $('seg-' + k).classList.toggle('hidden', tab !== k));
+  $('p-mas').classList.toggle('hidden', tab !== 'mas');
   $('p-metodos').classList.toggle('hidden', tab !== 'metodos');
-  $('p-fijos').classList.toggle('hidden', tab !== 'fijos');
+  $('p-fijos').classList.toggle('hidden', tab !== 'rutas');
   $('p-posibles').classList.toggle('hidden', tab !== 'posibles');
   $('p-papeles').classList.toggle('hidden', tab !== 'papeles');
   $('ext-bloque').classList.add('hidden');   // solo en Pasajeros, y cuando hay filas
   $('tl-bloque').classList.toggle('hidden', tab !== 'pasajeros');
   $('ge-bloque').classList.toggle('hidden', tab !== 'empresas');
+  $('vc-bloque').classList.toggle('hidden', tab !== 'empresas');
   $('p-crud').classList.toggle('ge-abierta', tab === 'empresas' && !!ge.v);
   $('p-extras-empresas').classList.toggle('hidden', tab !== 'gastos');
   $('p-extras-nuevo').classList.toggle('hidden', tab !== 'gastos');
   $('p-extras-precio').classList.toggle('hidden', tab !== 'gastos');
   $('p-extras-historial').classList.toggle('hidden', tab !== 'gastos');
   $('garage').classList.toggle('hidden', tab !== 'vehiculos');
-  $('factura-chofer').classList.toggle('hidden', tab !== 'adelantos');
-  $('factura-empresa').classList.toggle('hidden', tab !== 'adelantos');
-  $('como-pagos').classList.toggle('hidden', tab !== 'adelantos');
-  if (tab === 'adelantos') vsEntrar(); else $('vs-bloque').classList.add('hidden');
-  $('fz-bloque').classList.toggle('hidden', tab !== 'adelantos');
-  $('dn-admin').classList.toggle('hidden', tab !== 'adelantos');
-  $('facturas-guardadas').classList.toggle('hidden', tab !== 'adelantos');
-  $('gan-bloque').classList.toggle('hidden', tab !== 'adelantos');
-  $('xl-bloque').classList.toggle('hidden', tab !== 'adelantos');
+  // Bloques de dinero: cada uno sale en sus pantallas
+  const DINERO = { 'como-pagos': ['facturas', 'pagos'], 'dn-admin': ['dias'], 'fz-bloque': ['facturas'], 'factura-empresa': ['calculo'], 'factura-chofer': ['pagos'],
+    'fc-msg': ['pagos'], 'facturas-guardadas': ['pagos'], crec: ['negocio'], 'gan-bloque': ['negocio'], 'xl-bloque': ['excel'] };
+  Object.entries(DINERO).forEach(([id, donde]) => $(id).classList.toggle('hidden', !donde.includes(tab)));
+  $('p-dinero').classList.toggle('hidden', !Object.values(DINERO).some(donde => donde.includes(tab)));
+  if (tab === 'facturas' || tab === 'pagos') vsEntrar(); else $('vs-bloque').classList.add('hidden');
   if (tab !== 'envivo') { salirRutaInd(); salirEnVivo(); }
   if (tab === 'envivo') return entrarEnVivo();
   if (tab === 'inicio') return cargarInicio();
   if (tab === 'viajes') return entrarViajes();
-  if (tab === 'rutas') return cargarRutas();
+  if (tab === 'rutas') { sfEntrar(); return cargarRutas(); }   // sin await: los viajes que se repiten cargan a la vez
   if (tab === 'tarde') { rtApartar(); rt.cambios = false; planAdminAbrir(); return cargarTarde(); }
   if (tab === 'solicitudes') return cargarSolicitudes();
-  if (tab === 'seguridad') return cargarSeguridad();
+  if (['copia', 'historial', 'telefonos', 'fallos'].includes(tab)) return cargarSeguridad();
+  if (tab === 'mas') return pintarMas();
+  if (tab === 'facturas') return fzCargar();
+  if (tab === 'calculo') { $('factura-empresa').open = true; return prepararFacturaE(); }
+  if (tab === 'pagos') { await prepararFactura(); await actualizarFacturasSinPagar(); await pintarFacturasGuardadas(); return; }
+  if (tab === 'dias') return cargarDiasAdmin();
+  if (tab === 'negocio') { graficaCargar('crec'); return; }   // sin await: no frena el resto
+  if (tab === 'excel') { $('xl-bloque').open = true; return; }
   if (tab === 'metodos') return mpEntrar();
-  if (tab === 'fijos') return sfEntrar();
   if (tab === 'posibles') return pcEntrar();
   if (tab === 'papeles') return pvEntrar();
   if (tab === 'gastos') { xnEntrar(); cargarExtrasEmpresas(); cargarPreciosExtra(); cargarHistorialExtrasAdmin(); return; }   // sin await: los tres bloques cargan a la vez
@@ -2308,7 +2348,6 @@ async function mostrar(tab) {
   if (tab === 'pasajeros') cargarExternosAdmin();
   await cargarTabla();
   if (tab === 'vehiculos') await pintarGarage();
-  if (tab === 'adelantos') { cargarDiasAdmin(); fzCargar(); prepararFacturaE(); await prepararFactura(); await actualizarFacturasSinPagar(); await pintarFacturasGuardadas(); }
 }
 
 /* ---------- Inicio ---------- */
@@ -2619,7 +2658,7 @@ async function cargarPorResolver() {
   const nVS = (vps.data || []).length;
   if (nVS) items.push(punto('viajes-sumar', pl(nVS, 'viaje por sumar', 'viajes por sumar'), 'Terminados que faltan en el pago del chofer o en la factura de la empresa.', 'Ver viajes', 'verViajesPorSumar()'));
   if (nSS) items.push(punto('sin-salida', pl(nSS, 'ruta sin salida registrada', 'rutas sin salida registrada'), 'De los últimos 7 días.' + (avisadas ? ' El chofer avisó que sí hizo ' + avisadas + '.' : ' Si se hizo, regístrala.'), '', '', { ss: true }));
-  if (fa.data?.length) items.push(punto('pagos-atrasados', pl(fa.data.length, 'pago a chofer atrasado', 'pagos a choferes atrasados'), 'De quincenas que ya cerraron: ' + usd(fa.data.reduce((s, x) => s + costoPago(x), 0)) + '.', 'Ver pagos', "mostrar('adelantos')"));
+  if (fa.data?.length) items.push(punto('pagos-atrasados', pl(fa.data.length, 'pago a chofer atrasado', 'pagos a choferes atrasados'), 'De quincenas que ya cerraron: ' + usd(fa.data.reduce((s, x) => s + costoPago(x), 0)) + '.', 'Ver pagos', "mostrar('pagos')"));
   const porDecidir = (dn.data || []).filter(d => d.estado === 'Pendiente').sort((a, b) => a.fecha.localeCompare(b.fecha));
   if (porDecidir.length) {
     const partes = [...new Set(porDecidir.map(d => d.empresa))].map(n => n + ': ' + porDecidir.filter(d => d.empresa === n).map(d => diaCorto(d.fecha)).join(', '));
@@ -2633,8 +2672,8 @@ async function cargarPorResolver() {
   if (papeles.length) items.push(punto('papeles', pl(papeles.length, 'papel por renovar', 'papeles por renovar'),
     papeles.slice(0, 3).map(x => x.nombre + ' de ' + (x.conductores?.nombre || x.vehiculos?.placa) + ', ' + pvCuando(x.nombre, x.vence)).join(' · ') + (papeles.length > 3 ? ' y ' + (papeles.length - 3) + ' más' : ''), 'Ver papeles', "mostrar('papeles')"));
   const sinCopia = cop.error ? null : diasSinCopia(cop.data?.[0]);
-  if (sinCopia !== null && sinCopia > 7) items.push(punto('copia', 'Copia de seguridad pendiente', sinCopia === Infinity ? 'Todavía no has descargado ninguna.' : 'Última: hace ' + sinCopia + ' días', 'Descargar', "mostrar('seguridad')"));
-  if (err.count) items.push(punto('fallos', pl(err.count, 'fallo del panel sin revisar', 'fallos del panel sin revisar'), 'Errores que les salieron a quienes usan el panel.', 'Ver', "mostrar('seguridad')"));
+  if (sinCopia !== null && sinCopia > 7) items.push(punto('copia', 'Copia de seguridad pendiente', sinCopia === Infinity ? 'Todavía no has descargado ninguna.' : 'Última: hace ' + sinCopia + ' días', 'Descargar', "mostrar('copia')"));
+  if (err.count) items.push(punto('fallos', pl(err.count, 'fallo del panel sin revisar', 'fallos del panel sin revisar'), 'Errores que les salieron a quienes usan el panel.', 'Ver', "mostrar('fallos')"));
   const yo = (disp.data || []).find(p => p.usuario === usuarioActual);   // solo la cuenta que está usando el panel
   if (yo && !Number(yo.dispositivos)) items.push(punto('avisos', 'No recibes avisos en ningún teléfono', 'Te enteras de las solicitudes solo si abres el panel.', 'Activar', 'activarAvisosAdmin()'));
   const raros = (ve.data || []).filter(kmDudoso);
@@ -3478,16 +3517,11 @@ function crecHtml(lista) {
     ? `<span class="crec-p ${lado}" style="--tono:${tono};left:${x(i).toFixed(2)}%;top:${y(q[k]).toFixed(2)}%"><b${q[k] < 0 ? ' style="color:var(--ambar)"' : ''}>${entero(q[k])}</b></span>` : '').join('');
   const FACT = '#5E9777', QUEDA = 'var(--verde-marca)';
   const leido = ver.filter(q => !q.futura).map(q => 'Del ' + dias(q).replace('–', ' al ') + ' de ' + meses(q) + ': ' + (q.margen === null ? 'falta un dato' : 'facturaste ' + usd(q.cobro) + ', ' + quedo(q.margen).toLowerCase())).join('. ');
-  return `<div class="crec"><div class="space-y-2"><p class="text-2xl font-bold text-white">${frase}</p>${nota ? `<p class="text-base sm:text-sm text-slate-400">${nota}</p>` : ''}
-      <button type="button" class="min-h-[44px] text-base sm:text-sm text-slate-300 underline" onclick="irACrecimiento()">Ver por empresa</button></div>
+  return `<div class="crec"><div class="space-y-2"><p class="text-2xl font-bold text-white">${frase}</p>${nota ? `<p class="text-base sm:text-sm text-slate-400">${nota}</p>` : ''}</div>
     <div class="crec-dibujo"><div role="img" aria-label="${esc(leido)}"><div class="crec-area"><span class="crec-cero" style="top:${y(0).toFixed(2)}%"></span>
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${linea('cobro', FACT)}${linea('margen', QUEDA)}</svg>${punto('cobro', FACT, 'arriba')}${punto('margen', QUEDA, 'abajo')}</div>
       <div class="crec-fechas">${ver.map(q => `<span${q.futura ? ' class="falta"' : ''}>${dias(q)}<br>${meses(q)}</span>`).join('')}</div></div>
       <p class="crec-clave"><span><i style="background:${FACT}"></i>Lo que facturaste</span><span><i style="background:${QUEDA}"></i>Lo que te queda</span>${ver.some((q, i) => i && q.actual) ? '<span>Punteado: todavía no cierra</span>' : ''}</p></div></div>`;
-}
-async function irACrecimiento() {
-  await mostrar('adelantos');
-  const el = $('gan-bloque'); el.open = true; el.style.scrollMarginTop = '6rem'; el.scrollIntoView({ block: 'start' });
 }
 // Una barra por quincena: en verde claro lo facturado y encima lo que queda. Al tocarla, lo de cada empresa
 function graficaHtml(lista, ahora) {
@@ -3525,7 +3559,6 @@ async function cargarInicio() {
   relojRutasHoy = setInterval(() => { if (actual === 'inicio' && !document.hidden && !$('vista-admin').classList.contains('hidden')) { cargarRutasHoyAdmin(); cargarRutasSinSalida(); cargarPorResolver(); cargarJornada(); } }, 60000);
   cargarPorResolver();
   cargarJornada();
-  graficaCargar('crec');   // sin await
   const desde = inicioSemana();
   // Semana anterior, hasta el mismo día de la semana, para comparar lo mismo con lo mismo
   const diasT = ((new Date(hoy() + 'T00:00:00Z').getUTCDay() + 6) % 7);
@@ -3598,11 +3631,11 @@ async function cargarInicio() {
       ${margenMal ? '' : c.otrasFechas.map(n => `<p class="text-sm text-amber-300">Hay una factura de ${esc(n)} con otras fechas que no está en esta cuenta</p>`).join('')}
       ${margenMal ? `<p class="text-sm text-rose-300">${NO_CARGO}</p>` : barra ? `<div class="cuentas-barra" aria-hidden="true">${partes.map(p => `<i style="flex:${p[1]} 0 0;--c:${p[2]}"></i>`).join('')}</div>
       <p class="cuentas-clave">${partes.map((p, i) => `<span><i style="--c:${p[2]}"></i>${p[0]} ${pcts[i] || 'menos de 1'} %</span>`).join('')}</p>` : margenQ < 0 ? '<p class="text-sm text-rose-300">Lo que cobras no cubre los choferes y los gastos operativos.</p>' : ''}
-      ${v.error ? '' : `<p class="cuentas-extra"><button type="button" class="btn-fila" onclick="mostrar('viajes')">${nExtra(v)} ${nExtra(v) === 1 ? 'viaje extra' : 'viajes extra'} esta semana</button>${vsExtra ? ' · ' + esc(vsExtra) : ''}</p>`}
+      ${v.error ? '' : `<p class="cuentas-extra"><button type="button" class="btn-fila" onclick="mostrar('gastos')">${nExtra(v)} ${nExtra(v) === 1 ? 'viaje extra' : 'viajes extra'} esta semana</button>${vsExtra ? ' · ' + esc(vsExtra) : ''}</p>`}
     </div>
     <div class="cuentas-filas">
-      ${fila('Por cobrar', '', cobroQ, cobroQ === null ? NO_CARGO : c.notaCobro, 'gastos')}
-      ${fila('Choferes', '− ', pagoQ, pagoQ === null ? NO_CARGO : nota(c.notaPago, facturasNota), 'adelantos')}
+      ${fila('Por cobrar', '', cobroQ, cobroQ === null ? NO_CARGO : c.notaCobro, 'facturas')}
+      ${fila('Choferes', '− ', pagoQ, pagoQ === null ? NO_CARGO : nota(c.notaPago, facturasNota), 'pagos')}
       ${fila('Gastos operativos', '− ', gastosQ, gastosQ === null ? NO_CARGO : gastosQ ? '' : 'Ninguno registrado', 'operativos')}
     </div></div>`;
 }
@@ -4292,7 +4325,7 @@ async function registrarRutaAdmin(rutaId, btn) {
   const { error } = await db.rpc('admin_registrar_ruta', { p_ruta_id: rutaId, p_fecha: f });
   btn.disabled = false;
   if (error) { alert('No se pudo registrar: ' + textoFallo(error)); return; }
-  alert('Ruta registrada. Ya aparece en Viajes.');
+  alert('Ruta registrada. Ya aparece en Viajes hechos.');
   cargarRutas();
 }
 
@@ -4426,7 +4459,7 @@ function renderEmpresa() {
   const filasRutas = errorRutas
     ? `<tr><td colspan="6" class="px-4 py-6 text-center text-rose-400">No se pudieron cargar las rutas: ${esc(textoFallo(errorRutas))}</td></tr>`
     : !misRutas.length
-      ? `<tr><td colspan="6" class="px-4 py-6 text-center text-slate-400">${esc(emp.nombre)} no tiene rutas fijas cargadas. Sus servicios se registran como viajes en la pestaña Viajes.</td></tr>`
+      ? `<tr><td colspan="6" class="px-4 py-6 text-center text-slate-400">${esc(emp.nombre)} no tiene rutas fijas cargadas. Sus servicios se registran en Viajes hechos.</td></tr>`
       : misRutas.map(r => {
           const armada = armadaEmp(r);
           const recorrido = paradasEmp(r).map(id => esc(r.ruta_paradas?.find(x => x.pasajero_id === id)?.pasajeros?.nombre || porIdPas.get(id)?.nombre || 'Pasajero'))
@@ -4670,7 +4703,6 @@ async function entrarViajes() {
   if (!editPuntos) { pintarPasajerosForm(); refrescarPuntos(); }
   actualizarForm();
   ajustarMapaViaje();
-  cargarExtrasSemana();   // sin await: carga a la vez que la tabla
   if ($('qv-bloque').open) qvCargar();
   await cargarViajes();
 }
@@ -4906,7 +4938,7 @@ async function editarPuntos(i) {
   $('viaje-ayuda').classList.add('hidden');
   $('btn-viaje-abrir').classList.add('hidden');
   viajeAbrir(true);
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  $('form-viaje').scrollIntoView({ block: 'start', behavior: 'smooth' });   // el formulario va al final
 }
 
 function cancelarEdicionPuntos() {
@@ -4921,40 +4953,6 @@ function cancelarEdicionPuntos() {
   $('btn-guardar-viaje').textContent = 'Guardar viaje';
   puntos = [];
   cambioEmpresa();
-}
-
-/* --- servicios extra pedidos en la semana (cualquier estado) --- */
-async function cargarExtrasSemana() {
-  const desde = inicioSemana();
-  const [{ data, error }, choferes] = await Promise.all([db.from('solicitudes')
-    .select('id, tipo, fecha, hora, origen, destino, num_pasajeros, pasajeros_nombres, estado, respuesta, soltada_en, soltada_chofer, creado_en, aceptada_por, asignada_en, aceptada_chofer, aceptada_placa, servicio_iniciado_en, servicio_finalizado_en, km_recorridos, viaje_id, empresas(nombre), viajes(monto_cobro_usd, monto_pago_conductor_usd), extras_externos(pago_usd)')
-    .eq('tipo', 'servicio_extra').or('fecha.gte.' + desde + ',creado_en.gte.' + desde + 'T00:00:00')
-    .order('fecha', { ascending: false, nullsFirst: false }).order('creado_en', { ascending: false }).limit(200), choferesExtra()]);
-  const ul = $('vx-lista');
-  if (error) { ul.innerHTML = '<li class="py-2 text-rose-400">No se pudo cargar: ' + esc(textoFallo(error)) + ' · Revisa tu conexión y vuelve a entrar.</li>'; return; }
-  const filas = (data || []).filter(s => s.estado !== 'Rechazada' && s.respuesta !== CANCELADA_C);
-  const nFin = filas.filter(s => s.servicio_finalizado_en).length, nCurso = filas.filter(s => s.servicio_iniciado_en && !s.servicio_finalizado_en).length;
-  const nPend = filas.filter(s => !s.aceptada_chofer).length;
-  $('vx-resumen').textContent = filas.length
-    ? filas.length + ' pedido' + (filas.length > 1 ? 's' : '') + ' · ' + nPend + ' sin chofer · ' + nCurso + ' en curso · ' + nFin + ' finalizado' + (nFin === 1 ? '' : 's')
-    : '';
-  if (!filas.length) { ul.innerHTML = '<li class="py-2 text-slate-400">No hay servicios extra pedidos esta semana.</li>'; return; }
-  const chip = (t, c) => '<span class="text-xs px-2 py-0.5 rounded-full border ' + c + '">' + t + '</span>';
-  ul.innerHTML = filas.map(s => {
-    const est = s.servicio_finalizado_en ? chip('Finalizado', 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30')
-      : s.servicio_iniciado_en ? chip('En curso', 'bg-sky-500/20 text-sky-300 border-sky-500/30')
-      : s.aceptada_chofer ? chip(s.asignada_en ? 'Asignado' : 'Aceptado', 'bg-sky-500/20 text-sky-300 border-sky-500/30')
-      : chip('Sin chofer', WARN);
-    const precio = s.viaje_id
-      ? '<p class="text-emerald-300">' + usd(s.viajes?.monto_cobro_usd) + '</p>' + (extraDeFuera(s) ? '' : '<p class="text-xs text-slate-400">chofer ' + usd(s.viajes?.monto_pago_conductor_usd) + '</p>')
-      : (s.servicio_finalizado_en ? '<p class="text-xs text-amber-300">Sin precio</p>' : '');
-    const editar = s.servicio_finalizado_en ? precioInlineHtml(s.id, s.viaje_id ? s.viajes?.monto_cobro_usd : null) : '';
-    return '<li class="py-2 flex flex-wrap items-center justify-between gap-2"><div>'
-      + '<p class="text-slate-100">' + esc(s.empresas?.nombre || '') + ' · ' + esc(s.fecha ? fechaC(s.fecha) : 'sin fecha') + (s.hora ? ' ' + esc(hora(s.hora)) : '') + ' · ' + esc(s.origen || '-') + ' → ' + esc(s.destino || '-') + '</p>'
-      + '<p class="text-xs text-slate-400">' + (s.aceptada_chofer ? (extraDeFuera(s) ? 'De fuera: ' : '') + esc(s.aceptada_chofer) + (s.aceptada_placa ? ' (' + esc(s.aceptada_placa) + ')' : '') : 'Nadie lo ha aceptado' + (s.soltada_en ? ' · <span class="text-amber-300">' + esc(s.soltada_chofer || 'El chofer') + ' no puede hacerlo</span>' : ''))
-      + (s.num_pasajeros != null ? ' · ' + esc(s.num_pasajeros) + ' pasajeros' + (s.pasajeros_nombres ? ': ' + esc(s.pasajeros_nombres) : '') : '') + (Number(s.km_recorridos) > 0 ? ' · ' + esc(fmtKm(s.km_recorridos)) + ' km' : '') + '</p></div>'
-      + '<div class="flex items-center gap-3">' + est + '<div class="text-right">' + precio + editar + '</div></div>' + controlChoferHtml(s, 'sem', choferes) + '</li>';
-  }).join('');
 }
 
 /* --- tabla de últimos viajes --- */
@@ -5150,7 +5148,7 @@ async function cargarTabla() {
   const s = SECCIONES[actual], seccion = actual;
   if (!s) return;                                 // la pestaña actual no tiene tabla
   prepararBarraCrud(s);
-  if (seccion === 'empresas') { if (!ge.ocupado) ge.msg = ''; geCargar(); }   // sin await: la guía carga aparte
+  if (seccion === 'empresas') { if (!ge.ocupado) ge.msg = ''; geCargar(); cargarAccesos(); }   // sin await: la guía y los accesos cargan aparte
   $('tabla-cabeza').innerHTML = '<tr>' + colsVisibles(s).map(([t]) => `<th class="px-3 py-2 font-medium">${esc(t)}</th>`).join('') + '<th class="px-3 py-2"></th></tr>';
   $('tabla-cuerpo').innerHTML = `<tr><td class="px-3 py-4 text-slate-400" colspan="${s.columnas.length + 1}"><span class="esq">Cargando…</span></td></tr>`;
   const [{ data, error }, extra] = await Promise.all([
@@ -7806,17 +7804,22 @@ async function cargarSolicitudes() {
     `<button type="button" aria-pressed="${solFiltro === k}" onclick="solFiltro='${k}'; cargarSolicitudes()" class="chip-ruta text-sm px-3 py-1 rounded-full border ${solFiltro === k ? 'chip-on' : ''}">${t}</button>`).join('');
   let q = db.from('solicitudes').select('*, empresas(nombre, tarifa_por_pasajero_usd), extras_externos(pago_usd), extras_cobro(cobro_usd)').order('creado_en', { ascending: false }).limit(100);
   if (solFiltro === 'Pendiente') q = q.eq('estado', 'Pendiente');
-  const [{ data, error }, emps, cls, tars, choferes] = await Promise.all([
-    q, db.from('empresas').select('id, nombre').eq('activa', true).order('nombre'),
-    db.from('perfiles').select('id, nombre_completo, empresas(nombre)').eq('rol', 'cliente'),
-    db.rpc('admin_tarifas_clientes'), choferesExtra(), leerTarifasTrab(),
-  ]);
-  const tarifaDe = Object.fromEntries((tars.data || []).map(t => [t.perfil_id, t]));
+  const [{ data, error }, choferes] = await Promise.all([q, choferesExtra(), leerTarifasTrab()]);
   $('sol-lista').innerHTML = error ? `<li class="py-3 text-rose-400">No se pudo cargar: ${esc(textoFallo(error))} · Revisa tu conexión y vuelve a entrar.</li>`
     : (data || []).length ? data.map(s => solicitudConAcciones(s, 'sol', choferes)).join('')
     : `<li class="py-4 text-slate-400">${solFiltro === 'Pendiente' ? 'No hay solicitudes pendientes.' : 'Todavía no hay solicitudes.'}</li>`;
   if (!error) chatInsignias((data || []).filter(s => s.tipo === 'servicio_extra' && s.aceptada_chofer).map(s => s.id));
   if (!error) pintarRutasDeAvisos();
+}
+
+// Acceso de clientes (en Empresas): empresas para vincular y los clientes ya vinculados con su tarifa
+async function cargarAccesos() {
+  const [emps, cls, tars] = await Promise.all([
+    db.from('empresas').select('id, nombre').eq('activa', true).order('nombre'),
+    db.from('perfiles').select('id, nombre_completo, empresas(nombre)').eq('rol', 'cliente'),
+    db.rpc('admin_tarifas_clientes'),
+  ]);
+  const tarifaDe = Object.fromEntries((tars.data || []).map(t => [t.perfil_id, t]));
   $('vc-empresa').innerHTML = (emps.data || []).map(e => `<option value="${esc(e.id)}">${esc(e.nombre)}</option>`).join('');
   $('vc-lista').innerHTML = (cls.data || []).length
     ? cls.data.map(c => { const t = tarifaDe[c.id]; return `<li class="py-2 text-slate-200">
@@ -7862,7 +7865,7 @@ const extraSinCerrar = (s) => s.tipo === 'servicio_extra' && s.estado !== 'Recha
 // Ya pasó la fecha y nadie lo inició: hasta 60 días atrás se puede anotar que lo hizo otra persona
 const extraPasado = (s) => extraSinCerrar(s) && !!s.fecha && s.fecha < hoy() && s.fecha >= planSumar(hoy(), -60);
 
-// «donde»: sol (Solicitudes), sx (Extras) o sem (semana); así no se repiten los ids
+// «donde»: sol (Pedidos y avisos) o sx (Extras); así no se repiten los ids
 function controlChoferHtml(s, donde, choferes) {
   const libre = puedeCambiarExtraC(s) && !s.servicio_finalizado_en;
   if (!choferes || !(libre || extraPasado(s))) return '';
@@ -7955,7 +7958,7 @@ async function enviarExtra(key, rpc, args, textoBien) {
   if (bien) { delete eleccionExtra[key]; delete otraExtra[key]; }
   avisoAsignar[key] = { texto, bien, t: Date.now() };
   try {
-    await ({ sol: cargarSolicitudes, sx: cargarExtrasEmpresas, sem: cargarExtrasSemana })[d.donde]();
+    await ({ sol: cargarSolicitudes, sx: cargarExtrasEmpresas })[d.donde]();
   } finally {
     asignandoExtra = false; controles.forEach(c => c.disabled = false);
     if (!$('chof-msg-' + key)) alert(texto);   // la tarjeta salió de la lista: que el aviso no se pierda
@@ -8094,7 +8097,7 @@ async function guardarPrecioInline(ev, id) {
   const { error } = await db.rpc('precio_servicio_extra', { p_id: id, p_precio: Math.round(v * 100) / 100 });
   btn.disabled = false;
   if (error) { alert('No se pudo guardar el precio: ' + textoFallo(error)); return; }
-  cargarPreciosExtra(); cargarHistorialExtrasAdmin(); cargarExtrasSemana();
+  cargarPreciosExtra(); cargarHistorialExtrasAdmin();
   if (tar.bloque) { cargarPorResolver(); cargarJornada(); }
 }
 
@@ -8376,7 +8379,7 @@ async function guardarTarifaCliente(ev, perfilId) {
   const { error } = await db.rpc('tarifa_extra_cliente', { p_perfil: perfilId, p_cobro: c, p_pago: p });
   btn.disabled = false;
   if (error) { alert('No se pudo guardar la tarifa: ' + textoFallo(error)); return; }
-  cargarSolicitudes();
+  cargarAccesos();
 }
 
 async function vincularClienteA(ev) {
@@ -8387,7 +8390,7 @@ async function vincularClienteA(ev) {
   if (error) return mensajeForm('vc-msg', textoFallo(error), false);
   mensajeForm('vc-msg', data + '. Ya puede entrar con su correo y la contraseña que le diste.', true);
   $('vc-correo').value = ''; $('vc-nombre').value = '';
-  cargarSolicitudes();
+  cargarAccesos();
 }
 
 /* =====================================================================
@@ -9224,7 +9227,7 @@ function fzPdf() {
     const s = await fzLeerResumen(f.id);
     if (sesion !== sesionAdmin || fz.abierta !== f.id) return;
     const n = Number(s?.faltan || 0);
-    if (n && !confirm((n === 1 ? 'Hay 1 ruta' : 'Hay ' + n + ' rutas') + ' de este período sin salida registrada y no se ' + (n === 1 ? 'contará' : 'contarán') + ' en la hoja. Si se ' + (n === 1 ? 'hizo' : 'hicieron') + ', regístral' + (n === 1 ? 'a' : 'as') + ' antes en Rutas.\n\n¿Imprimir así?')) return;
+    if (n && !confirm((n === 1 ? 'Hay 1 ruta' : 'Hay ' + n + ' rutas') + ' de este período sin salida registrada y no se ' + (n === 1 ? 'contará' : 'contarán') + ' en la hoja. Si se ' + (n === 1 ? 'hizo' : 'hicieron') + ', regístral' + (n === 1 ? 'a' : 'as') + ' antes en Rutas fijas.\n\n¿Imprimir así?')) return;
     fzImprimir(f, rs, fzEmpresa(f.empresa_id), s);
   }, 'msgAccion');
 }
@@ -9302,7 +9305,7 @@ function fzNuevaHtml() {
   const n = fz.nueva;
   const campo = (k, mas) => `<input value="${esc(n[k])}" oninput="fz.nueva.${k}=this.value" class="${FZ_CAMPO}" ${mas}>`;
   return `<form onsubmit="fzCrear(event)" novalidate class="border border-slate-800 rounded-xl p-3 space-y-3">
-    <h4 class="font-semibold text-white">Nueva factura</h4>
+    <h4 class="font-semibold text-white">Hacer una factura</h4>
     <label class="block text-base sm:text-sm text-slate-300">Empresa<select onchange="fzNueva(this.value)" class="${FZ_CAMPO}">${fz.empresas.filter(e => e.activa !== false).map(e => `<option value="${esc(e.id)}" ${e.id === n.empresa ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select></label>
     <div class="grid sm:grid-cols-3 gap-3">
       <label class="block text-base sm:text-sm text-slate-300">Desde${campo('desde', 'type="date"')}</label>
@@ -9319,7 +9322,7 @@ function fzListadoHtml() {
   if (fz.nueva) return fzNuevaHtml();
   const orden = [...fz.lista].sort((a, b) => String(b.desde).localeCompare(String(a.desde)));
   const porCobrar = orden.filter(f => !f.pagada);
-  return fzBoton(FZ_AZUL, 'fzNueva()', 'Nueva factura')
+  return fzBoton(FZ_AZUL, 'fzNueva()', 'Hacer una factura')
     + `<p role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(fz.msg)}</p>` + avisoArchivoHtml('fz-aviso', fz.aviso, 'fzVerArchivadas()')
     + (porCobrar.length ? `<div class="divide-y divide-slate-800">${porCobrar.map(fzFilaHtml).join('')}</div>`
       : '<p class="text-base sm:text-sm text-slate-400">No hay facturas por cobrar.</p>')
@@ -9343,7 +9346,7 @@ function vsLimpiar() {
   vsum.turno++; vsum.sesion++; Object.assign(vsum, VS_NADA());
   $('vs-bloque').classList.add('hidden'); $('vs-cuerpo').innerHTML = ''; $('vs-msg').textContent = '';
 }
-// Al entrar a la pestaña se olvidan los mensajes de antes; lo escrito en los montos se conserva
+// Al entrar a la pantalla se olvidan los mensajes de antes; lo escrito en los montos se conserva
 function vsEntrar() {
   if (!vsum.ocupado) Object.assign(vsum, { msg: '', deshacer: null, error: null });
   vsPintar(); vsCargar();
@@ -9390,9 +9393,9 @@ function vsFilaHtml(x) {
       x.falta_cobro ? boton(FZ_GRIS, `vsYa('${id}', 'cobro', true)`, 'Ya está en la factura') : ''}</div></li>`;
 }
 const vsErrorHtml = () => `<p role="alert" class="text-base sm:text-sm text-rose-400 break-words">${esc(vsum.error.texto)}</p><div><button type="button" class="${FZ_GRIS}" onclick="vsum.error?.repetir()">Reintentar</button></div>`;
-// El bloque solo se ve en su pestaña y cuando hay algo que decir
+// El bloque solo se ve en Facturas y en Pagar, y cuando hay algo que decir
 function vsPintar() {
-  const ver = actual === 'adelantos' && !!(vsum.lista?.length || vsum.falla || vsum.msg || vsum.error);
+  const ver = (actual === 'facturas' || actual === 'pagos') && !!(vsum.lista?.length || vsum.falla || vsum.msg || vsum.error);
   $('vs-bloque').classList.toggle('hidden', !ver);
   $('vs-msg').textContent = vsum.msg;
   const lista = vsum.lista || [], d = vsum.deshacer;
@@ -9475,7 +9478,9 @@ async function vsCrearFactura(id) {
   const x = vsFila(id);
   if (!x || vsum.ocupado || fz.ocupado) return;
   if (fzAMedias() && !confirm('Hay una factura a medio llenar. ¿Descartar lo escrito?')) return;
+  if (actual !== 'facturas') await mostrar('facturas');   // espera su carga: después nada repinta encima
   if (!fz.lista) await fzCargar();
+  if (actual !== 'facturas') return;
   const decir = (t) => { vsum.avisos = { [id]: t }; vsPintar(); };
   if (!fz.lista) return decir('No se pudieron cargar las facturas. Inténtalo otra vez.');
   const primero = (vsum.lista || []).filter(v => v.empresa_id === x.empresa_id && v.falta_cobro && !v.factura_id).map(v => v.fecha).sort()[0] || x.fecha;
@@ -9496,7 +9501,7 @@ async function verComprobante(id) {
   await irAFactura();
 }
 // Desde el Inicio: abre la pestaña y baja al bloque cuando aparezca
-async function verViajesPorSumar() { vsum.ir = true; await mostrar('adelantos'); if (actual === 'adelantos') $('vs-bloque').scrollIntoView({ block: 'start' }); }
+async function verViajesPorSumar() { vsum.ir = true; await mostrar('facturas'); if (actual === 'facturas') $('vs-bloque').scrollIntoView({ block: 'start' }); }
 
 /* ---------- Facturas de empresas: cliente (solo lectura) ---------- */
 // sesion solo sube al salir: una recarga a mitad de un envío no descarta su resultado
@@ -10152,7 +10157,7 @@ function geFormHtml(n, x) {
       + geSelect('dias', 'Días', GE_DIAS.map(d => ({ v: d, t: d })))
       + geSelect('chofer', 'Chofer', [{ v: '', t: 'Sin chofer por ahora' }, ...ge.datos.conductores.map(c => ({ v: c.id, t: c.nombre }))])
       + `<fieldset><legend class="text-base sm:text-sm text-slate-300">Pasajeros de esta ruta</legend>${x.pas.length ? x.pas.map(p => `<label class="flex items-center gap-3 min-h-[44px] text-base sm:text-sm text-slate-100"><input type="checkbox" id="ge-p-${esc(p.id)}" class="w-5 h-5 shrink-0 accent-blue-500" ${f.ids.includes(p.id) ? 'checked' : ''} onchange="geMarcar('${esc(p.id)}', this.checked)"><span class="break-words min-w-0">${esc(p.nombre)}</span></label>`).join('') : geTexto('Todavía no hay pasajeros.')}</fieldset>
-      ${geTexto('El orden de recogida lo cambias en Rutas por empresa.')}`;
+      ${geTexto('El orden de recogida lo cambias en Rutas fijas.')}`;
   }
   if (n === 5) {
     enviar = 'Darle acceso';
@@ -11018,7 +11023,7 @@ async function todasLasFilas(consulta) {
     data.push(...r.data);
   }
 }
-// 'grafica': la de Facturas y pagos. 'crec': la del Inicio
+// 'grafica': la del bloque desplegable. 'crec': las líneas de arriba, las dos en «Cómo va el negocio»
 async function graficaCargar(cual = 'grafica') {
   const turno = ++gan[cual], dia = hoy(), caja = $(cual === 'crec' ? 'crec-cuerpo' : 'gan-grafica-cuerpo');
   if (cual !== 'crec' || !caja.innerHTML) caja.innerHTML = '<p class="text-base sm:text-sm text-slate-400"><span class="esq">Cargando…</span></p>';
