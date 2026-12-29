@@ -386,6 +386,34 @@
     .odo b { display: block; height: 38px; font-weight: 700; }
     @media (min-width: 1024px) { #fg-lista > .pg-fila { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: .5rem 1.25rem; } #fg-lista > .pg-fila > .w-full { grid-column: 1 / -1; } }
     #fg-lista #pg-pago { padding: .9rem 1rem !important; }
+    /* Viajes: cada ruta es una carretera con sus paradas. De pie en lo angosto, acostada donde caben */
+    .paradas-caja { container-type: inline-size; }
+    .paradas { position: relative; list-style: none; margin: 0; padding: .5rem 0; background: #41494c; overflow: hidden; }
+    .paradas li { position: relative; min-height: 60px; padding: .6rem 1rem .6rem 128px; line-height: 1.25; color: #fff; font-weight: 600; font-size: 1rem; overflow-wrap: anywhere; }
+    .paradas li small { display: block; color: #fff; font-weight: 400; font-size: .9375rem; }
+    .paradas li::before { content: ''; position: absolute; left: 105px; top: 0; bottom: 0; width: 4px; background: repeating-linear-gradient(#f4f6f5 0 12px, transparent 12px 22px); }
+    .paradas li:first-child::before { top: 24px; } .paradas li:last-child::before { bottom: auto; height: 24px; } .paradas li:only-child::before { content: none; }
+    .paradas li i { position: absolute; left: 95px; top: 12px; width: 24px; height: 24px; border-radius: 50%; border: 4px solid #fff; background: #41494c; z-index: 1; font: 800 1rem/16px var(--f-texto); text-align: center; color: #fff; }
+    .paradas li.ya i { background: #ffc629; border-color: #ffc629; }
+    .paradas li.no i { border-color: #ff8f85; color: #ff8f85; }
+    .paradas li.espera i { border-color: #ffc629; }
+    .paradas li.punto i { border-radius: 5px; }
+    .paradas .p-carro { position: absolute; left: 12px; top: 6px; width: 72px; z-index: 2; }
+    .ruta-ficha { padding: 1.1rem 0; } .ruta-ficha + .ruta-ficha { border-top: 1px solid var(--linea); }
+    @container (min-width: 560px) { .paradas:is(.n2, .n3, .n4, .n5) { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 0; }
+      .paradas:is(.n2, .n3, .n4, .n5) li { padding: 88px .4rem .9rem; text-align: center; }
+      .paradas:is(.n2, .n3, .n4, .n5) li::before { left: 0; right: 0; top: 64px; bottom: auto; width: auto; height: 4px; background: repeating-linear-gradient(90deg, #f4f6f5 0 22px, transparent 22px 40px); }
+      .paradas:is(.n2, .n3, .n4, .n5) li:first-child::before { left: 50%; } .paradas:is(.n2, .n3, .n4, .n5) li:last-child::before { right: 50%; }
+      .paradas:is(.n2, .n3, .n4, .n5) li i { left: 50%; margin-left: -12px; top: 54px; }
+      .paradas:is(.n2, .n3, .n4, .n5) .p-carro { left: 50%; margin-left: -36px; top: 12px; --dx: calc(var(--i) * -100cqw / var(--n)); --dy: 0px; } }
+    @container (min-width: 860px) { .paradas:is(.n6, .n7, .n8) { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 0; }
+      .paradas:is(.n6, .n7, .n8) li { padding: 88px .4rem .9rem; text-align: center; }
+      .paradas:is(.n6, .n7, .n8) li::before { left: 0; right: 0; top: 64px; bottom: auto; width: auto; height: 4px; background: repeating-linear-gradient(90deg, #f4f6f5 0 22px, transparent 22px 40px); }
+      .paradas:is(.n6, .n7, .n8) li:first-child::before { left: 50%; } .paradas:is(.n6, .n7, .n8) li:last-child::before { right: 50%; }
+      .paradas:is(.n6, .n7, .n8) li i { left: 50%; margin-left: -12px; top: 54px; }
+      .paradas:is(.n6, .n7, .n8) .p-carro { left: 50%; margin-left: -36px; top: 12px; --dx: calc(var(--i) * -100cqw / var(--n)); --dy: 0px; } }
+    @media (prefers-reduced-motion: no-preference) { .paradas.rueda .p-carro { animation: parada-llega 1.2s cubic-bezier(.4, 0, .2, 1) backwards; } }
+    @keyframes parada-llega { from { transform: translate(var(--dx, 0px), var(--dy, calc(var(--i) * -60px))); } }
     /* Más: una fila por pantalla */
     #p-mas button { display: block; width: 100%; min-height: 52px !important; padding: .7rem .25rem; text-align: left; border-bottom: 1px solid var(--linea); }
     #p-mas button:hover { background: var(--superficie-2); }
@@ -3014,12 +3042,26 @@ function quienHtml(filas, conTitulo = true) {
   return [...grupos.values()].map(g => {
     const s = g[0], titulo = [s.empresa, s.servicio, s.turno, s.conductor].filter(Boolean).join(' · ');
     return `<div class="space-y-1">${conTitulo ? `<p class="font-semibold text-slate-100 break-words">${esc(titulo)}</p>` : ''}
-      <ul class="text-base sm:text-sm">${g.map(p => `<li class="flex justify-between gap-3 py-1"><span class="min-w-0 break-words text-slate-200">${esc(p.pasajero)}</span>${
-        p.estado === 'subio' ? `<span class="whitespace-nowrap text-emerald-300">${esc(horaLocal(p.marcado_en))}</span>`
-          : p.estado === 'no_salio' ? `<span class="whitespace-nowrap text-amber-300">No salió${p.marcado_en ? ' · ' + esc(horaLocal(p.marcado_en)) : ''}</span>`
-          : p.estado === 'esperando' ? `<span class="whitespace-nowrap text-slate-100">Esperándolo desde ${esc(horaLocal(p.marcado_en))}</span>`
-          : '<span class="whitespace-nowrap text-slate-400">Sin marcar</span>'}</li>`).join('')}</ul></div>`;
+      ${paradasHtml(g.map(p => ({ t: p.pasajero, ...paradaMarca(p) })), rutaCarro(s, g))}</div>`;
   }).join('');
+}
+// Lo que dice cada parada según la marca del chofer
+function paradaMarca(p) {
+  const h = p.marcado_en ? horaLocal(p.marcado_en) : '';
+  return p.estado === 'subio' ? { d: 'Subió' + (h ? ' ' + h : ''), c: 'ya' }
+    : p.estado === 'no_salio' ? { d: 'No salió' + (h ? ' · ' + h : ''), c: 'no', s: '×' }
+    : p.estado === 'esperando' ? { d: 'Esperándolo desde ' + h, c: 'espera' } : { d: 'Sin marcar', c: '' };
+}
+// Dónde va la camioneta: en la última parada marcada. De regreso y en los extras no se sabe, y no se dibuja
+function rutaCarro(s, paradas) {
+  if (!s.ruta_id || !s.iniciada_en || esRegreso(s.turno)) return -1;
+  return s.finalizada_en ? paradas.length - 1 : paradas.findLastIndex(p => p.estado && p.estado !== 'sin_marcar');
+}
+// paradas: { t: nombre, d: detalle, c: clase, s: signo }. carro: en cuál está la camioneta (-1: ninguna)
+function paradasHtml(paradas, carro = -1, color = '#fff', rueda = false) {
+  const n = paradas.length;
+  return `<div class="paradas-caja"><ul class="paradas n${n}${rueda ? ' rueda' : ''}" style="--n:${n}">${paradas.map((p, i) => `<li class="${p.c || ''}">${
+    i === carro ? `<span class="p-carro" style="--i:${i}" aria-hidden="true">${viaCarro(color)}</span>` : ''}<i aria-hidden="true">${p.s || ''}</i>${esc(p.t)}${p.d ? `<small>${esc(p.d)}</small>` : ''}</li>`).join('')}</ul></div>`;
 }
 async function leerAbordajes(fecha) {
   try { const r = await db.rpc('admin_abordajes', { p_fecha: fecha }); return r.error ? null : r.data || []; }
@@ -3954,10 +3996,11 @@ async function cargarRutas() {
     db.from('conductores').select('id, nombre, telefono').eq('activo', true).order('nombre'),
   ]);
   if (ch.data) gr.conductores = ch.data;
+  const marcas = ej.data?.length ? await leerAbordajes(fecha) : [];   // si no cargan, la ruta se ve sin marcas
   const delDia = {};
   (dia.data || []).forEach(x => (delDia[x.ruta_id] ||= []).push(x.pasajero_id));
   adminEmp = {
-    empresas: em.data || [], rutas: rt.data || [], ejecs: ej.data || [], pasajeros: pa.data || [], fijos: fijos.data || [],
+    empresas: em.data || [], rutas: rt.data || [], ejecs: ej.data || [], marcas: marcas || [], pasajeros: pa.data || [], fijos: fijos.data || [],
     rutasHoy: conChoferDelDia(rt.data || [], cambios),   // para mostrar; «Gestionar rutas» sigue con el chofer fijo
     errorRutas: rt.error ? rt.error.message : null,
     fecha, delDia, ausentes, cambios, errorDia: dia.error ? dia.error.message : null,
@@ -4727,36 +4770,40 @@ function renderEmpresa() {
   const rutaDe = {};
   misRutas.forEach(r => paradasEmp(r).forEach(id => { rutaDe[id] = nombreConChofer(r, r.conductores?.nombre); }));
   const porIdPas = new Map(pasajeros.map(p => [p.id, p]));
-  const sede = sedeRuta(emp), sedeFuerte = `<strong>${esc(sede.nombre)}</strong>`;
+  const sede = sedeRuta(emp);
 
   const filasRutas = errorRutas
-    ? `<tr><td colspan="6" class="px-4 py-6 text-center text-rose-400">No se pudieron cargar las rutas: ${esc(textoFallo(errorRutas))}</td></tr>`
+    ? `<p class="py-4 text-rose-400">No se pudieron cargar las rutas: ${esc(textoFallo(errorRutas))}</p>`
     : !misRutas.length
-      ? `<tr><td colspan="6" class="px-4 py-6 text-center text-slate-400">${esc(emp.nombre)} no tiene rutas fijas cargadas. Sus servicios se registran en Viajes hechos.</td></tr>`
+      ? `<p class="py-4 text-slate-400">${esc(emp.nombre)} no tiene rutas fijas cargadas. Sus servicios se registran en Viajes hechos.</p>`
       : misRutas.map(r => {
-          const armada = armadaEmp(r);
-          const recorrido = paradasEmp(r).map(id => esc(r.ruta_paradas?.find(x => x.pasajero_id === id)?.pasajeros?.nombre || porIdPas.get(id)?.nombre || 'Pasajero'))
-            .concat(llegaASede(r, sede) ? [sedeFuerte] : []).join(' → ');
-          const recorridoFinal = !armada ? `<span class="text-amber-300">${adminEmp.errorDia ? 'No se pudo leer la lista de hoy' : 'Sin armar hoy'}</span>`
-            : esRegreso(r.turno) ? sedeFuerte + ' → ' + recorrido : recorrido;
+          const armada = armadaEmp(r), regreso = esRegreso(r.turno), e = ejecs.find(x => x.ruta_id === r.id);
+          const marcas = (adminEmp.marcas || []).filter(m => m.ruta_id === r.id), noVan = adminEmp.ausentes?.(turnoRuta(r));
+          const paradas = paradasEmp(r).map(id => {
+            const t = r.ruta_paradas?.find(x => x.pasajero_id === id)?.pasajeros?.nombre || porIdPas.get(id)?.nombre || 'Pasajero';
+            const m = marcas.filter(x => x.pasajero === t);   // con dos del mismo nombre no se sabe de quién es la marca
+            return m.length === 1 ? { t, estado: m[0].estado, ...paradaMarca(m[0]) } : noVan?.has(id) ? { t, d: 'No viaja hoy', c: 'no', s: '×' } : { t };
+          });
+          const gente = paradas.length, punto = { t: regreso ? sede.nombre : llegaASede(r, sede) ? sede.nombre : r.destino, d: regreso ? 'Salida' : 'Llegada', c: 'punto' };
+          if (regreso) paradas.unshift(punto); else if (punto.t) paradas.push(punto);
+          // Sin iniciar: gris, en la primera parada
+          const carro = !e ? 0 : regreso && !e.finalizada_en ? -1 : e.finalizada_en ? paradas.length - 1 : Math.max(0, paradas.findLastIndex(p => p.estado && p.estado !== 'sin_marcar'));
           const chofer = r.conductores?.nombre ? esc(r.conductores.nombre) + (r.reemplazo ? ' <span class="text-xs text-slate-400">(solo hoy)</span>' : '') : '<span class="text-amber-300">Sin asignar</span>';
-          const e = ejecs.find(x => x.ruta_id === r.id);
-          const hoyTxt = !e ? '<span class="text-slate-500">Sin iniciar</span>'
-            : !e.finalizada_en ? `<span class="text-xs px-2 py-0.5 rounded-full border ${OK}">En curso desde ${esc(horaLocal(e.iniciada_en))}</span>`
+          const hoyTxt = !e ? '<span class="text-slate-400">Sin iniciar</span>'
+            : !e.finalizada_en ? `<span class="font-semibold text-emerald-300">En curso desde ${esc(horaLocal(e.iniciada_en))}</span>`
             : `<span class="text-slate-300">Finalizada ${esc(horaLocal(e.iniciada_en))} a ${esc(horaLocal(e.finalizada_en))}</span>`;
-          return `<tr class="hover:bg-slate-800/40">
-            <td data-label="Ruta" class="px-4 py-3 text-slate-200">${esc(nombreTurno(r))}</td>
-            <td data-label="Chofer" class="${esDiaria(r.turno) ? '' : 'ancho '}px-4 py-3 text-slate-200">${esDiaria(r.turno) ? chofer : choferFijoHtml(r.id, r.reemplazo ? r.conductores?.nombre : '')}</td>
-            <td data-label="Salida" class="px-4 py-3 text-slate-200">${hora(r.hora_inicio)}</td>
-            <td data-label="Destino" class="px-4 py-3 text-slate-200">${escd(r.destino)}</td>
-            <td data-label="Recorrido" class="ancho px-4 py-3 text-slate-300">${recorridoFinal || '-'}
-              <div class="${armada ? 'flex' : 'hidden'} flex-wrap gap-2 mt-2">${telWhatsApp(r.conductores?.telefono) ? `<button type="button" onclick="compartirRuta('${esc(r.id)}', true)" class="btn-wa text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition">Enviar al chofer</button>` : ''}<button type="button" onclick="compartirRuta('${esc(r.id)}', false)" class="btn-wa text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition">Compartir</button></div></td>
-            <td data-label="Hoy" class="px-4 py-3">${hoyTxt}${r.conductores?.nombre ? `
-              <details class="mt-1"><summary class="btn-fila text-xs text-sky-300 cursor-pointer">Registrar una ruta que no se inició</summary>
-                <div class="mt-1 flex flex-wrap items-center gap-1">
-                  <input type="date" id="rg-${esc(r.id)}" max="${hoy()}" value="${hoy()}" aria-label="Fecha de la ruta" class="bg-slate-800 border border-slate-700 rounded px-2 py-1 text-xs text-white">
-                  <button type="button" onclick="registrarRutaAdmin('${esc(r.id)}', this)" class="btn-fila text-xs bg-sky-700 hover:bg-sky-600 disabled:opacity-50 text-white px-2 py-1 rounded transition">Registrar</button>
-                </div><p class="text-[11px] text-slate-500 mt-1">Cuenta como hecha. Si ese día hubo un reemplazo, se aplican su pago y el descuento.</p></details>` : ''}</td></tr>`;
+          return `<article class="ruta-ficha space-y-3">
+            <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1"><h5 class="text-lg font-semibold text-white break-words">${esc(nombreTurno(r))}, ${hora(r.hora_inicio)}</h5><p class="text-base sm:text-sm">${hoyTxt}</p></div>
+            ${!armada ? `<p class="text-amber-300">${adminEmp.errorDia ? 'No se pudo leer la lista de hoy' : 'Sin armar hoy'}</p>` : gente ? paradasHtml(paradas, carro, e ? '#fff' : '#cdd5d0', true) : '<p class="text-slate-400">Todavía no tiene pasajeros.</p>'}
+            <div class="flex flex-wrap items-start gap-x-4 gap-y-2">
+              <div class="min-w-0 text-slate-200">${esDiaria(r.turno) ? `<p>Chofer: ${chofer}</p>` : choferFijoHtml(r.id, r.reemplazo ? r.conductores?.nombre : '')}</div>
+              <div class="${armada ? 'flex' : 'hidden'} flex-wrap gap-2">${telWhatsApp(r.conductores?.telefono) ? `<button type="button" onclick="compartirRuta('${esc(r.id)}', true)" class="${FZ_GRIS}">Enviar al chofer</button>` : ''}<button type="button" onclick="compartirRuta('${esc(r.id)}', false)" class="${FZ_GRIS}">Compartir</button></div>
+            </div>${r.conductores?.nombre ? `
+              <details><summary class="btn-fila text-sm text-sky-300 cursor-pointer">Registrar una ruta que no se inició</summary>
+                <div class="mt-2 flex flex-wrap items-center gap-2">
+                  <input type="date" id="rg-${esc(r.id)}" max="${hoy()}" value="${hoy()}" aria-label="Fecha de la ruta" class="min-h-[44px] bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
+                  <button type="button" onclick="registrarRutaAdmin('${esc(r.id)}', this)" class="${FZ_GRIS}">Registrar</button>
+                </div><p class="text-sm text-slate-400 mt-1">Cuenta como hecha. Si ese día hubo un reemplazo, se aplican su pago y el descuento.</p></details>` : ''}</article>`;
         }).join('');
 
   const filasPas = misPas.length
@@ -4774,15 +4821,7 @@ function renderEmpresa() {
     ${partes.length ? `<p class="text-sm text-slate-300">${partes.map(esc).join(' · ')}</p>` : ''}
     <div>
       <h4 class="text-sm font-semibold text-white mb-2">Rutas</h4>
-      <div class="overflow-x-auto border border-slate-800 rounded-lg">
-        <table class="fichas-emp w-full text-sm text-left">
-          <thead class="bg-slate-800/60 text-slate-300 text-xs"><tr>
-            <th class="px-4 py-3">Ruta</th><th class="px-4 py-3">Chofer</th><th class="px-4 py-3">Salida</th>
-            <th class="px-4 py-3">Destino</th><th class="px-4 py-3">Recorrido</th><th class="px-4 py-3">Hoy</th>
-          </tr></thead>
-          <tbody class="divide-y divide-slate-800">${filasRutas}</tbody>
-        </table>
-      </div>
+      ${filasRutas}
     </div>
     <details class="rounded-xl border border-slate-800" ${gr.pasajerosAbierto ? 'open' : ''} ontoggle="gr.pasajerosAbierto=this.open">
       <summary class="cursor-pointer p-4 flex items-center justify-between gap-3"><span class="font-semibold text-white">Pasajeros (${misPas.length})</span><span class="flecha text-sm text-slate-400"></span></summary>
