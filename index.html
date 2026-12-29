@@ -13379,6 +13379,7 @@ const horaDeMin = (m) => hora(String(Math.floor(m / 60)).padStart(2, '0') + ':' 
 // ¿Ya se puede iniciar esta ruta? Desde 30 min antes de su hora de salida, y solo los días que sale
 function ventanaRuta(r) {
   const a = ahoraCaracas();
+  if (r.no_trabaja) return { ok: false, noHoy: true, texto: 'Hoy la empresa no trabaja: esta ruta no sale' };
   if (/lunes a viernes/i.test(r.dias || '') && a.finDeSemana) return { ok: false, noHoy: true, texto: 'Esta ruta no sale los fines de semana' };
   const desde = minDeHora(r.hora_inicio) - ANTICIPO_RUTA_MIN;
   if (a.min < desde) return { ok: false, texto: 'Se activa a las ' + horaDeMin(desde) };
@@ -13479,11 +13480,11 @@ function eleccionAhora(rutas, ejecs, extras, { min, dia, ventana, avisos = new M
 }
 const comoLlegarHtml = (url) => url ? `<a href="${esc(url)}" target="_blank" rel="noopener" class="rounded-lg bg-slate-700 hover:bg-slate-600 text-white px-4">Cómo llegar</a>` : '';
 const buscarEnMapa = (lugar) => lugar ? 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(lugar) + '&travelmode=driving' : '';
-function ahoraHtml() {
+const loQueToca = () => rutasEstado ? eleccionAhora(rutasChofer, ejecsChofer, extraFilas || [], { min: ahoraCaracas().min, dia: hoy(), ventana: ventanaRuta, avisos: avisosRutaChofer }) : null;
+function ahoraHtml(e = loQueToca()) {
   const marco = (cuerpo) => `<section class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2"><h3 class="font-semibold text-white">Ahora te toca</h3>${cuerpo}</section>`;
   const nota = (t) => marco(`<p class="text-slate-300">${t}</p>`);
   if (!rutasEstado) return nota('Cargando…');
-  const e = eleccionAhora(rutasChofer, ejecsChofer, extraFilas || [], { min: ahoraCaracas().min, dia: hoy(), ventana: ventanaRuta, avisos: avisosRutaChofer });
   if (!e) {
     if (rutasEstado === 'falla') return nota('No se pudo cargar tu ruta. Revisa tu conexión y vuelve a abrir la página.');
     if (extraFilas === false) return nota('No se pudieron cargar tus servicios extra. Toca «Extras» y luego «Reintentar».');
@@ -13515,10 +13516,38 @@ function ahoraHtml() {
     !e.enCurso && lugar ? 'Empiezas en: ' + esc(lugar) : '')
     + (!e.enCurso && intento?.aviso ? cajaAvisoHtml(intento.aviso) : '') + `<div class="ahora-botones">${boton}${comoLlegarHtml(url)}</div>`);
 }
+// Debajo de «Ahora te toca»: sus demás servicios extra, en curso y por iniciar, y los que faltan por aceptar
+function ahoraExtrasHtml(e) {
+  const caja = (titulo, cuerpo) => `<section class="mt-4 bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2"><h3 class="font-semibold text-white">${titulo}</h3>${cuerpo}</section>`;
+  const boton = (accion, texto) => `<div class="ahora-botones"><button type="button" onclick="${accion}" class="rounded-lg bg-slate-700 hover:bg-slate-600 text-white px-4">${texto}</button></div>`;
+  if (extraFilas === false) return e ? caja('Tus servicios extra', '<p class="text-slate-300">No se pudieron cargar.</p>' + boton('cargarExtras()', 'Reintentar')) : '';
+  const vivos = (extraFilas || []).filter(s => !s.servicio_finalizado_en && !/cancel|rechaz/i.test(s.estado || ''));
+  const dia = hoy(), min = ahoraCaracas().min, dias = s => (Date.parse(s.fecha || dia) - Date.parse(dia)) / 864e5;
+  const falta = s => dias(s) * 1440 + (s.hora ? minDeHora(s.hora) - min : 0);   // minutos para su hora
+  const mios = vivos.filter(s => s.aceptada_por_mi && s.id !== e?.extra?.id)
+    .sort((a, b) => !!b.servicio_iniciado_en - !!a.servicio_iniciado_en || falta(a) - falta(b));
+  const libres = vivos.filter(s => !s.aceptada_chofer).length;
+  const fila = (s) => {
+    const d = dias(s), curso = !!s.servicio_iniciado_en, intento = inicioExtra?.id === s.id ? inicioExtra : null;
+    const cuando = curso ? 'En curso desde las ' + horaLocal(s.servicio_iniciado_en)
+      : (d === 0 ? 'Hoy' : d === 1 ? 'Mañana' : extraFecha(s.fecha)) + (s.hora ? ' a las ' + hora(s.hora) : ', sin hora fija');
+    const b = curso ? `<button type="button" data-finalizar-extra="${esc(s.id)}" onclick="servicioExtraIniciarFinalizar(this, false)" class="rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white px-4">Finalizar servicio</button>`
+      : falta(s) <= 180 ? `<button type="button" data-iniciar-extra="${esc(s.id)}" onclick="servicioExtraIniciarFinalizar(this, true)"${intento?.comprobando ? ' disabled' : ''} class="rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white px-4">${intento?.comprobando ? 'Comprobando tu ubicación…' : 'Iniciar servicio'}</button>` : '';
+    return `<li class="py-3 space-y-1 break-words"><p class="text-lg font-semibold text-white">${esc(s.empresa)}</p>
+      <p class="${curso ? 'font-semibold text-emerald-300' : 'text-slate-200'}">${esc(cuando)}</p>
+      ${s.origen || s.destino ? `<p class="text-slate-300">${esc([s.origen, s.destino].filter(Boolean).join(' → '))}</p>` : ''}
+      ${!curso && intento?.aviso ? cajaAvisoHtml(intento.aviso) : ''}${b ? `<div class="ahora-botones pt-1">${b}</div>` : ''}</li>`;
+  };
+  // los que están en curso o ya tocan salen siempre; de los siguientes, hasta completar tres
+  const urgentes = mios.filter(s => s.servicio_iniciado_en || falta(s) <= 180).length, ver = mios.slice(0, Math.max(3, urgentes)), mas = mios.length - ver.length;
+  return (libres ? caja(libres === 1 ? 'Hay 1 servicio extra por aceptar' : `Hay ${libres} servicios extra por aceptar`, boton("mostrarChofer('extras')", libres === 1 ? 'Verlo' : 'Verlos')) : '')
+    + (ver.length ? caja(e?.tipo === 'extra' ? 'Tus otros servicios extra' : 'Tus servicios extra', `<ul class="divide-y divide-slate-800">${ver.map(fila).join('')}</ul>` + (mas ? boton("mostrarChofer('extras')", `Ver ${mas} más`) : '')) : '');
+}
 function pintarAhora() {
   const c = $('ahora-toca');
   if (!c) return;
-  const h = ahoraHtml();
+  const e = loQueToca();
+  const h = ahoraHtml(e) + ahoraExtrasHtml(e);
   if (c._html !== h) c.innerHTML = c._html = h;   // solo si cambia: se repinta cada 30 s
 }
 
@@ -14620,7 +14649,7 @@ async function cargarRutaSiguiente() {
   }).join('');
   box.classList.remove('hidden');
 }
-const firmaRutaChofer = (filas) => JSON.stringify((filas || []).map(f => [f.ruta_id, f.orden, f.pasajero, !!f.ausente, f.lat, f.lng]));
+const firmaRutaChofer = (filas) => JSON.stringify((filas || []).map(f => [f.ruta_id, f.orden, f.pasajero, !!f.ausente, f.lat, f.lng, !!f.no_trabaja]));
 function decirNovedad(t) {
   const n = $('ruta-novedad');
   n.textContent = t;
