@@ -31,7 +31,7 @@
   <link rel="apple-touch-icon" href="app/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Overpass:wght@400;600;700;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Lexend:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     /* ===== Diseño: blanco, verde de la marca y líneas finas. Solo estilos; la estructura y los datos no cambian ===== */
     :root {
@@ -116,7 +116,7 @@
     body .text-\[\#188038\] { color: #137333 !important; }
 
     /* Cabecera verde. En computadora con menú lateral pasa a ser la columna de la izquierda (más abajo) */
-    header { background: var(--verde-marca); color: #fff; position: sticky; }
+    header { --f-texto: 'Hanken Grotesk', system-ui, sans-serif; font-family: var(--f-texto); background: var(--verde-marca); color: #fff; position: sticky; }
     header h1 { color: #fff !important; font-size: 1.2rem !important; font-weight: 700; line-height: 1.15; }
     .logo-marca { height: 36px; width: 36px; object-fit: contain; }
     header > div:first-child { padding-top: .5rem !important; padding-bottom: .5rem !important; }
@@ -279,12 +279,11 @@
     .tar-cola { display: flex; flex-direction: column; min-width: 0; padding-bottom: 1rem; background: var(--gris); }
     .tar-det { display: flex; flex-direction: column; gap: 1rem; min-width: 0; scroll-margin-top: calc(var(--alto-cabecera, 6rem) + 1rem); }
     /* «La vía»: letra del panel del administrador y la carretera de hoy */
-    @font-face { font-family: 'Punto medio'; src: local('Arial'), local('Roboto'), local('Helvetica'); unicode-range: U+00B7; }   /* el « · » de Overpass sale pegado a la palabra siguiente */
-    #vista-admin { --f-texto: 'Punto medio', 'Overpass', 'Hanken Grotesk', system-ui, sans-serif; font-family: var(--f-texto); }
+    body:has(#vista-app:not(.hidden) > #vista-admin:not(.hidden)), #vista-admin { --f-texto: 'Lexend', 'Hanken Grotesk', system-ui, sans-serif; font-family: var(--f-texto); }
     body #vista-admin > #pestanas .tab { font-size: 1.0625rem !important; }
     #vista-admin > #pestanas .tab:not(.bg-blue-600) { font-weight: 600; }
     #via { min-width: 0; }
-    #tar-fecha { display: none; padding: 1.5rem 2.5rem 0; font-size: 2.125rem !important; font-weight: 900; letter-spacing: -.02em; }
+    #tar-fecha { display: none; padding: 1.5rem 2.5rem 0; font-size: 2.125rem !important; font-weight: 800; letter-spacing: -.02em; }
     #via-frase { padding: 0 0 .6rem; font-size: 1.125rem; }
     #via-dia { display: none; }
     .via-pista { --foco: #FFC93C; position: relative; height: 96px; overflow: hidden; background: #41494c; color: #fff; }
@@ -292,9 +291,9 @@
     .via-pista::before { top: 44px; }
     .via-pista::after { bottom: 0; }
     .via-raya { position: absolute; left: 0; right: 0; height: 4px; background: repeating-linear-gradient(90deg, #f4f6f5 0 38px, transparent 38px 80px); }
-    .via-km { position: absolute; top: 0; height: 44px; line-height: 46px; transform: translateX(-50%); font-weight: 700; font-size: .9375rem; white-space: nowrap; }
+    .via-km { position: absolute; top: 0; height: 44px; line-height: 44px; transform: translateX(-50%); font-weight: 600; font-size: .9375rem; white-space: nowrap; }
     .via-ahora { position: absolute; top: 44px; bottom: 0; width: 4px; background: #ffc629; }
-    .via-ahora span { position: absolute; top: -37px; left: 50%; transform: translateX(-50%); background: #ffc629; color: #1d1d1d; font-weight: 900; font-size: .9375rem; line-height: 1.2; padding: 6px 9px 3px; border-radius: 4px; white-space: nowrap; }
+    .via-ahora span { position: absolute; top: -37px; left: 50%; transform: translateX(-50%); background: #ffc629; color: #1d1d1d; font-weight: 800; font-size: .9375rem; line-height: 1.2; padding: 4px 9px; border-radius: 4px; white-space: nowrap; }
     #via-lista button { position: absolute; left: 0; top: 48px; z-index: 1; display: flex; align-items: center; gap: 9px; height: 44px; width: max-content; min-width: 44px; white-space: nowrap; text-align: left; font-weight: 700; font-size: 1rem; }
     #via-lista button:focus-visible { outline-offset: -3px; }
     #via-lista button.izq { flex-direction: row-reverse; }
@@ -314,10 +313,10 @@
     /* Falta hacer: cada pendiente con su rombo de aviso */
     #pr-lista .tar-it { display: flex; align-items: center; gap: .5rem; }
     .rombo { flex: none; display: grid; place-items: center; width: 30px; height: 30px; margin: 6px; background: #ffc629; border-radius: 5px; transform: rotate(45deg); box-shadow: inset 0 0 0 2px #ffc629, inset 0 0 0 4px #1d1d1d; color: #1d1d1d; }
-    .rombo i { transform: rotate(-45deg); font-style: normal; font-weight: 900; line-height: 1; padding-top: 2px; }
+    .rombo i { transform: rotate(-45deg); font-style: normal; font-weight: 800; line-height: 1; }
     .pr-txt { flex: 1; min-width: 0; }
     #pr-lista { overflow: hidden; }   /* el que sale deslizándose no ensancha la columna */
-    .tar-cola .tar-grupo { padding: 1.1rem 1.25rem .4rem; font-size: 1.125rem !important; font-weight: 900; color: var(--tinta); }
+    .tar-cola .tar-grupo { padding: 1.1rem 1.25rem .4rem; font-size: 1.125rem !important; font-weight: 800; color: var(--tinta); }
     .tar-cola li.px-4 { padding-inline: 1.25rem; }
     #rh-resumen { padding: 0 1.25rem .4rem; }
     #rh-resumen:empty { display: none; }
@@ -326,7 +325,7 @@
     .tar-it:focus-visible { outline-offset: -3px; }
     .tar-it[aria-current] { background: #fff; box-shadow: inset 0 0 0 2px var(--verde-marca); }
     .tar-t, .tar-l { display: block; overflow-wrap: anywhere; }
-    .tar-det h3#tar-titulo { font-size: 1.6rem !important; font-weight: 900; line-height: 1.2; }
+    .tar-det h3#tar-titulo { font-size: 1.6rem !important; font-weight: 800; line-height: 1.2; }
     /* un solo título y una sola explicación: los de la sección prestada sobran */
     #tar-alojo #dn-admin-titulo, #tar-alojo #ext-titulo, #tar-det #ss-titulo, #tar-det .cuentas-queda > h3,
     #p-solicitudes > div:first-child h3, #p-seguridad h3, #tar-alojo #p-extras-precio > div:first-child > div:first-child { display: none; }
@@ -344,6 +343,49 @@
     .tar-cola .accesos button { flex-direction: row; justify-content: flex-start; text-align: left; padding: 1rem; font-size: 1.0625rem; font-weight: 700; background: var(--verde-marca); border-color: var(--verde-marca); border-radius: 12px !important; box-shadow: inset 0 0 0 4px var(--verde-marca), inset 0 0 0 6px #fff; color: #fff; transform-origin: 50% 0; }
     .tar-cola .accesos button:hover { background: var(--verde-osc); }
     #a-accesos button { min-height: 84px !important; }
+    /* Señal de tránsito: el botón que hace avanzar */
+    body #vista-admin .senal { min-height: 52px; padding: .5rem 1.1rem; border-radius: 10px !important; background: var(--verde-marca); color: #fff !important; font-size: 1rem; font-weight: 700; box-shadow: inset 0 0 0 3px var(--verde-marca), inset 0 0 0 5px #fff; }
+    body #vista-admin .senal:hover { background: var(--verde-osc); }
+    body #vista-admin .senal.clara { background: #fff; color: #1d2422 !important; box-shadow: inset 0 0 0 3px #fff, inset 0 0 0 5px #1d2422; }
+    body #vista-admin .senal.clara:hover { background: #e9eeeb; }
+    /* Cobrar: cada empresa espera en el peaje */
+    .peaje { background: #41494c; }
+    .canal { --foco: #FFC93C; position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 180px 225px; gap: .75rem 1.25rem; align-items: center; min-height: 112px; padding: .9rem 1.25rem; overflow: hidden; }
+    .canal + .canal { border-top: 4px dashed #f4f6f5; }
+    .canal :is(p, span) { color: #fff !important; }
+    .canal .canal-e { font-size: 1.15rem; font-weight: 700; line-height: 1.25; }
+    .canal .canal-m { font-size: 1.75rem; font-weight: 800; line-height: 1.25; }
+    .canal .canal-ojo { color: #ffd84d !important; font-weight: 600; }
+    .canal-b { display: flex; flex-wrap: wrap; gap: .6rem; justify-content: flex-end; }
+    .barrera { position: relative; height: 80px; }
+    .barrera i { position: absolute; left: 0; bottom: 0; width: 20px; height: 60px; background: #ffc629; border-radius: 4px 4px 0 0; }
+    .barrera u { position: absolute; left: 10px; bottom: 40px; width: 165px; height: 13px; border-radius: 7px; background: repeating-linear-gradient(115deg, #d9302c 0 22px, #fff 22px 44px); transform-origin: 0 50%; }
+    .canal.ok .barrera u { transform: rotate(-68deg) scaleX(.36); }
+    .canal-carro { position: absolute; left: 0; bottom: 8px; width: 84px; transform: translateX(-100px); }
+    @media (max-width: 767px) {
+      .peaje { margin-inline: -.75rem; }
+      .canal { grid-template-columns: minmax(0, 1fr); }
+      .canal-b { justify-content: flex-start; }
+      .barrera { height: 60px; }
+      .barrera u { width: min(280px, 70vw); }
+      .canal.ok .barrera u { transform: scaleX(0); }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .canal.ok .barrera u { animation: peaje-abre .7s var(--t, 0s) cubic-bezier(.16, 1, .3, 1) backwards; }
+      .canal.ok .canal-carro { animation: peaje-pasa 1.7s calc(var(--t, 0s) + .35s) cubic-bezier(.5, 0, .8, .6) forwards; }
+      .odo.rueda i { animation: odo-gira 1.2s var(--t, 0s) cubic-bezier(.16, 1, .3, 1) backwards; }
+    }
+    @keyframes peaje-abre { from { transform: none; } }
+    @keyframes peaje-pasa { to { transform: translateX(1600px); } }
+    @keyframes odo-gira { from { transform: none; } }
+    /* Pagar: el cuentakilómetros */
+    .odo { display: inline-flex; align-items: center; gap: 3px; max-width: 100%; padding: 6px 8px; border-radius: 8px; background: #1d2422; color: #fff; font-size: 1.4rem; font-weight: 700; line-height: 38px; }
+    .odo span { display: block; width: 26px; height: 38px; overflow: hidden; border-radius: 4px; background: linear-gradient(#111, #3a4340 50%, #111); text-align: center; }
+    .odo span.c { background: #ffc629; color: #1d1d1d; }
+    .odo i { display: block; font-style: normal; transform: translateY(calc(var(--d) * -38px)); }
+    .odo b { display: block; height: 38px; font-weight: 700; }
+    @media (min-width: 1024px) { #fg-lista > .pg-fila { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: .5rem 1.25rem; } #fg-lista > .pg-fila > .w-full { grid-column: 1 / -1; } }
+    #fg-lista #pg-pago { padding: .9rem 1rem !important; }
     /* Más: una fila por pantalla */
     #p-mas button { display: block; width: 100%; min-height: 52px !important; padding: .7rem .25rem; text-align: left; border-bottom: 1px solid var(--linea); }
     #p-mas button:hover { background: var(--superficie-2); }
@@ -2905,7 +2947,7 @@ function acomodarVia() {
   for (let i = 1; i < n; i++) marcas += `<div class="via-raya" style="top:${42 + i * 52}px"></div>`;
   for (let h = Math.ceil(desde / 60 / paso) * paso; h < 24; h += paso) {
     const px = x(h * 60);
-    if (Math.abs(px - lineaX) < 60 || px < 30 || px > ancho - 30) continue;
+    if (Math.abs(px - lineaX) < 76 || px < 30 || px > ancho - 30) continue;
     marcas += `<span class="via-km" style="left:${px}px">${(h % 12) || 12} ${h >= 12 ? 'pm' : 'am'}</span>`;
   }
   $('via-marcas').innerHTML = marcas + `<div class="via-ahora" style="left:${lineaX}px"><span>${hora(relojCaracas.format(new Date()))}</span></div>`;
@@ -9057,7 +9099,7 @@ const fzAMedias = () => !!(fz.nueva || fz.datos || fz.editando || (fz.abierta &&
 const fzBoton = (clase, accion, texto) => `<button type="button" class="${clase}" onclick="${accion}" ${fz.ocupado ? 'disabled' : ''}>${texto}</button>`;
 function fzLimpiar() {
   avisosDe = null;
-  fz.turno++; fz.turnoDetalle++; fz.ocupado = false; Object.assign(fz, FZ_NADA());
+  fz.turno++; fz.turnoDetalle++; fz.ocupado = false; fzRecien = null; Object.assign(fz, FZ_NADA());
   $('fz-cuerpo').innerHTML = ''; $('factura-doc-g').innerHTML = '';
 }
 async function fzCargar() {
@@ -9549,13 +9591,47 @@ function fzNuevaHtml() {
 const fzFilaHtml = (f) => `<div id="fz-f-${esc(f.id)}" class="py-3 flex flex-wrap items-center justify-between gap-3">
       <div class="min-w-0"><p class="text-slate-100 break-words">${esc(fzNombre(f.empresa_id))}</p><p class="text-base sm:text-sm text-slate-400">${esc(fzPeriodoTxt(f))}</p>${fzEstadoHtml(f)}${!f.pagada && cpUltimo(fz.pagos, f.id)?.estado === 'Por revisar' ? '<p class="text-base sm:text-sm text-amber-300">Comprobante por revisar</p>' : ''}</div>
       <div class="flex flex-wrap items-center gap-3"><div><span class="text-lg font-semibold text-white whitespace-nowrap">${usd(f.monto_usd)}</span><p class="text-base sm:text-sm text-slate-400">${fzPartesTxt(f)}</p>${fzRealHtml(f, 'text-base sm:text-xs')}</div>${fzBoton(FZ_GRIS, `fzAbrir('${esc(f.id)}')`, 'Abrir')}</div></div>`;
+// El peaje: lo que falta por cobrar, con la barrera abajo. «Ya me pagó» solo cuando la factura ya no suma viajes
+const fzLista = (f) => Number(f.monto_usd) > 0 && (!!f.cerrada_en || f.hasta < hoy());
+let fzRecien = null;   // la que se acaba de cobrar: { id, en }; su barrera se levanta y sale de la lista
+function fzCanalHtml(f) {
+  const ok = fzRecien?.id === f.id && f.pagada, revisar = cpUltimo(fz.pagos, f.id)?.estado === 'Por revisar';
+  const estado = ok ? 'Pagada' : revisar ? 'Comprobante por revisar' : f.cerrada_en ? 'Cerrada: por cobrar' : f.hasta < hoy() ? 'Terminó el período' : 'Todavía suma viajes';
+  return `<div id="${ok ? 'fz-recien' : 'fz-f-' + esc(f.id)}" class="canal${ok ? ' ok' : ''}"${ok ? ` style="--t:${fzRecien.en - Date.now()}ms"` : ''}>
+      <div class="min-w-0"><p class="canal-e break-words">${esc(fzNombre(f.empresa_id))}</p><p class="canal-m break-words">${usd(f.monto_usd)}</p>
+        <p class="text-base sm:text-sm">${esc(fzPeriodoTxt(f))}</p><p class="text-base sm:text-sm">${fzPartesTxt(f)}</p>${fzRealHtml(f, 'text-base sm:text-sm')}
+        <p class="text-base sm:text-sm canal-ojo">${estado}${ok || f.visible_cliente ? '' : ' · La empresa no la ve'}</p></div>
+      <div class="barrera" aria-hidden="true"><u></u><i></i></div>
+      <div class="canal-b">${ok ? '' : (fzLista(f) && !revisar ? fzBoton('senal disabled:opacity-50', `fzCobrada('${esc(f.id)}')`, 'Ya me pagó') : '') + fzBoton('senal clara disabled:opacity-50', `fzAbrir('${esc(f.id)}')`, revisar ? 'Revisar' : 'Abrir')}</div>
+      ${ok ? `<div class="canal-carro" aria-hidden="true">${viaCarro('#fff')}</div>` : ''}</div>`;
+}
+async function fzCobrada(id) {
+  const f = fz.lista?.find(x => x.id === id);
+  if (!f || f.pagada || fz.ocupado || !fzLista(f)) return;
+  if (!await preguntar('¿' + fzNombre(f.empresa_id) + ' ya te pagó ' + usd(f.monto_usd) + '? La factura quedará pagada y pasará al archivo.', 'Ya me pagó')) return;
+  const sesion = fz.turno;
+  fzRecien = { id, en: Date.now() };
+  await fzCambiar(f, { pagada: true, pagada_en: hoy() });
+  if (!fz.lista?.find(x => x.id === id)?.pagada) {   // no se guardó: la barrera sigue abajo y se dice por qué
+    fzRecien = null;
+    if (sesion === fz.turno && !fz.abierta) { fz.msg = fz.msgAccion || fz.msg; fz.msgAccion = ''; fzPintar(); }
+    return;
+  }
+  fzRecien = { id, en: Date.now() };
+  fzPintar();
+  setTimeout(() => {
+    if (fzRecien?.id !== id) return;
+    fzRecien = null;
+    if (!fz.abierta && !fz.nueva && !fz.ocupado && fz.lista) fzPintar();
+  }, 2600);
+}
 function fzListadoHtml() {
   if (fz.nueva) return fzNuevaHtml();
   const orden = [...fz.lista].sort((a, b) => String(b.desde).localeCompare(String(a.desde)));
-  const porCobrar = orden.filter(f => !f.pagada);
+  const porCobrar = orden.filter(f => !f.pagada || f.id === fzRecien?.id);
   return fzBoton(FZ_AZUL, 'fzNueva()', 'Hacer una factura')
     + `<p role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(fz.msg)}</p>` + avisoArchivoHtml('fz-aviso', fz.aviso, 'fzVerArchivadas()')
-    + (porCobrar.length ? `<div class="divide-y divide-slate-800">${porCobrar.map(fzFilaHtml).join('')}</div>`
+    + (porCobrar.length ? `<div class="peaje">${porCobrar.map(fzCanalHtml).join('')}</div>`
       : '<p class="text-base sm:text-sm text-slate-400">No hay facturas por cobrar.</p>')
     + archivoHtml({ id: 'fz-pagadas', est: fz.arch, estado: 'fz.arch', pintar: 'fzPintar()', titulo: 'Archivo de facturas pagadas', rotulo: 'Empresa', todos: 'Todas',
       quien: f => f.empresa_id, nombre: f => fzNombre(f.empresa_id), fila: fzFilaHtml,
@@ -11591,7 +11667,7 @@ const pgAMedias = () => !!(pg.editando || pg.dividir || pg.pagando?.archivo || (
 const pgBoton = (clase, accion, texto) => `<button type="button" class="${clase}" onclick="${accion}" ${pg.ocupado ? 'disabled' : ''}>${texto}</button>`;
 function pgLimpiar() {
   pg.turno++; pg.turnoDetalle++; pg.ocupado = false; pg.lista = null; pg.leida = null; pg.empresas = null; pg.arch = archNada(); Object.assign(pg, PG_NADA());
-  $('fg-lista').innerHTML = ''; $('fg-resumen').innerHTML = '';
+  $('fg-lista').innerHTML = ''; $('fg-resumen').innerHTML = ''; pgVistos.clear();
 }
 const pgBs = (n) => 'Bs ' + FMT_USD.format(Number(n || 0));
 const pgNumero = (n) => Number(n).toLocaleString('es-VE', { maximumFractionDigits: 4 });
@@ -11865,14 +11941,26 @@ async function pgActualizarTotal() {
 function pgEstadoHtml(f) {
   return `<p class="text-base sm:text-sm ${f.pagada ? 'text-emerald-300' : 'text-amber-300'}">${esProvisional(f) ? 'Provisional: solo los extras hasta el 3 de enero. ' : ''}${f.pagada ? 'Pagado' + (f.pagada_en ? ' el ' + esc(fechaC(f.pagada_en)) : '') : 'Por pagar'}</p>`;
 }
-const pgFilaHtml = (x) => `<div id="pg-f-${esc(x.id)}" class="py-2 flex flex-wrap items-center justify-between gap-2">
+// El monto como un cuentakilómetros: gira la primera vez que se ve y cada vez que cambia
+const pgVistos = new Map();   // pago: { n, en }
+function odoHtml(clave, titulo, n) {
+  const visto = pgVistos.get(clave);
+  if (visto?.n !== n) pgVistos.set(clave, { n, en: Date.now() });
+  const van = Date.now() - pgVistos.get(clave).en, texto = FMT_USD.format(n), coma = texto.lastIndexOf(',');
+  return `<p class="text-base sm:text-sm text-slate-300">${titulo}</p><div class="odo${van < 1200 ? ' rueda' : ''}" style="--t:${-van}ms" role="img" aria-label="${titulo} ${usd(n)}">$${[...texto].map((d, i) =>
+    /\d/.test(d) ? `<span${coma >= 0 && i > coma ? ' class="c"' : ''}><i style="--d:${d}">${[...'0123456789'].map(x => `<b>${x}</b>`).join('')}</i></span>` : d).join('')}</div>`;
+}
+const pgOdoHtml = (x) => x.costo_real_usd != null
+  ? odoHtml(x.id, 'Te cuesta', Number(x.costo_real_usd)) + pgTasaHtml(x) + `<p class="text-base sm:text-xs text-slate-400 break-words">${esc(pgDetalleBs(x))}</p>`
+  : odoHtml(x.id, 'Al chofer', Number(x.neto_usd || 0));
+const pgFilaHtml = (x) => `<div id="pg-f-${esc(x.id)}" class="${x.pagada ? '' : 'pg-fila '}py-2 flex flex-wrap items-center justify-between gap-2">
       <div class="min-w-0"><p class="text-slate-100 break-words">${esc(x.conductores?.nombre)} <span class="text-base sm:text-xs text-slate-400">Del ${esc(fechaC(x.desde))} al ${esc(fechaC(x.hasta))}</span></p>${pgEstadoHtml(x)}</div>
-      <div class="min-w-0">${pgImporteHtml(x, 'text-base')}<p class="text-base sm:text-xs text-slate-400 break-words">${esc(pgPartes(x))}</p></div>
+      <div class="min-w-0">${x.pagada ? pgImporteHtml(x, 'text-base') : pgOdoHtml(x)}<p class="text-base sm:text-xs text-slate-400 break-words">${esc(pgPartes(x))}</p></div>
       <div class="flex flex-wrap items-center gap-3">${pgBoton('btn-fila bg-slate-700 hover:bg-slate-600 text-white px-3 py-1 rounded-lg text-xs', `pgAbrir('${esc(x.id)}')`, 'Abrir')}
         ${x.pagada
           ? `${x.comprobante ? pgBoton('btn-fila bg-slate-700 hover:bg-slate-600 text-white px-3 py-1 rounded-lg text-xs', `pgVerComprobante('${esc(x.id)}')`, 'Ver comprobante') : ''}
         <button type="button" onclick="deshacerPago('${esc(x.id)}')" class="btn-fila text-xs text-slate-400 hover:text-slate-200">Deshacer</button>`
-          : `<button type="button" onclick="pgAbrirPago('${esc(x.id)}')" class="btn-fila bg-emerald-700 hover:bg-emerald-600 text-white px-3 py-1 rounded-lg text-xs">Marcar pagado</button>`}
+          : `<button type="button" onclick="pgAbrirPago('${esc(x.id)}')" class="senal">Marcar pagado</button>`}
         ${x.pagada ? '' : `<button type="button" onclick="borrarFacturaGuardada('${esc(x.id)}')" class="btn-fila text-xs text-rose-300 hover:text-rose-200">Borrar</button>`}</div>
       ${pgVerHtml(x)}${pg.pagando?.id === x.id ? pgPagoHtml(x) : ''}
     </div>`;
