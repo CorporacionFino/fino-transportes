@@ -963,6 +963,10 @@
           </div>
           <div id="empresa-contenido" class="p-4 space-y-5"></div>
           <div id="rutas-gestion" class="p-4 pt-0 space-y-5"></div>
+          <div class="p-4 pt-0"><details id="er-bloque" ontoggle="if (this.open) erCargar()" class="rounded-xl border border-slate-800">
+            <summary class="cursor-pointer p-4 flex items-center justify-between gap-3 min-h-[44px]"><span class="font-semibold text-white">Cambiar o quitar una ruta</span><span class="flecha text-sm text-slate-400"></span></summary>
+            <div id="er-cuerpo" class="px-4 pb-4 space-y-4"></div>
+          </details></div>
         </div>
 
         <div id="p-fijos" class="hidden">
@@ -1025,6 +1029,20 @@
           <section class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4" aria-label="Mis cuentas">
             <p class="text-base sm:text-sm text-slate-300">Tus clientes ven estos datos al tocar «Pagar» en su factura.</p>
             <div id="mp-cuerpo" class="space-y-4"></div>
+          </section>
+        </div>
+
+        <div id="p-accesos" class="hidden">
+          <section class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4" aria-label="Accesos">
+            <p class="text-base sm:text-sm text-slate-300">Quién puede entrar al panel. Las contraseñas no se ven aquí.</p>
+            <div id="ac-cuerpo" class="space-y-6"></div>
+          </section>
+        </div>
+
+        <div id="p-comohago" class="hidden">
+          <section class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4" aria-label="¿Cómo hago…?">
+            <label class="block text-base sm:text-sm text-slate-300">¿Qué quieres hacer?<input id="ay-buscar" type="search" autocomplete="off" placeholder="Por ejemplo: factura" oninput="ayFiltrar(this.value)" class="mt-1 w-full min-h-[44px] bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-base text-white"></label>
+            <div id="ay-lista" class="space-y-6"></div>
           </section>
         </div>
 
@@ -1231,6 +1249,10 @@
               <div id="ge-cuerpo" class="space-y-4"></div>
             </section>
           </div>
+          <details id="pe-bloque" ontoggle="if (this.open) peCargar()" class="hidden bg-slate-900 border border-slate-800 rounded-xl">
+            <summary class="cursor-pointer p-4 flex items-center justify-between gap-3 min-h-[44px]"><span class="font-semibold text-white">Panel de cada empresa</span><span class="flecha text-sm text-slate-400"></span></summary>
+            <div id="pe-cuerpo" class="px-4 pb-4 space-y-4"></div>
+          </details>
           <section id="ext-bloque" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3" style="scroll-margin-top:6rem" aria-labelledby="ext-titulo">
             <h3 id="ext-titulo" tabindex="-1" class="font-semibold text-white">Personas de la página de la empresa</h3>
             <p id="ext-msg" role="alert" class="text-sm text-rose-400 empty:hidden"></p>
@@ -1335,19 +1357,10 @@
             </table>
           </div>
           <details id="vc-bloque" class="hidden bg-slate-900 border border-slate-800 rounded-xl">
-            <summary class="cursor-pointer p-4 flex items-center justify-between gap-3"><span class="font-semibold text-white">Acceso de clientes</span><span class="flecha text-sm text-slate-400"></span></summary>
+            <summary class="cursor-pointer p-4 flex items-center justify-between gap-3"><span class="font-semibold text-white">Tarifas fijas por servicio extra</span><span class="flecha text-sm text-slate-400"></span></summary>
             <div class="px-4 pb-4 space-y-3">
-            <p class="text-xs text-slate-400">1) Crea el usuario en Supabase (Authentication, Add user) con la contraseña que elijas y se la entregas tú. 2) Vincula aquí su correo con la empresa.</p>
-            <form class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end" onsubmit="vincularClienteA(event)">
-              <div><label for="vc-correo" class="text-xs text-slate-400">Correo del usuario</label><input id="vc-correo" type="email" required class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
-              <div><label for="vc-empresa" class="text-xs text-slate-400">Empresa</label><select id="vc-empresa" required class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></select></div>
-              <div><label for="vc-nombre" class="text-xs text-slate-400">Nombre a mostrar (opcional)</label><input id="vc-nombre" type="text" maxlength="80" class="mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>
-              <div class="sm:col-span-3 flex flex-wrap items-center gap-3">
-                <button type="submit" class="text-sm bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg transition">Vincular cliente</button>
-                <p id="vc-msg" role="status" class="text-sm"></p>
-              </div>
-            </form>
-            <div><p class="text-xs text-slate-400 mb-1">Clientes vinculados</p><ul id="vc-lista" class="text-sm divide-y divide-slate-800"></ul></div>
+            <p class="text-base sm:text-sm text-slate-300">Lo que pagas y cobras siempre por cada extra de esa empresa. Para que alguien pueda entrar al panel, ve a <button type="button" class="underline min-h-[44px]" onclick="mostrar('accesos')">Accesos</button>.</p>
+            <div><ul id="vc-lista" class="text-sm divide-y divide-slate-800"></ul></div>
             </div>
           </details>
         </div>
@@ -2047,6 +2060,7 @@ const SECCIONES = {
       { k: 'direccion', l: 'Dirección / referencia', t: 'text' },
       { k: 'lat', l: 'Latitud (se fija con "Ubicar pasajeros")', t: 'number', paso: 'any', sinMin: true },
       { k: 'lng', l: 'Longitud', t: 'number', paso: 'any', sinMin: true },
+      { k: 'adicional_tarde_usd', l: 'Adicional al chofer en la tarde (USD, opcional)', t: 'number' },
       { k: 'activo', l: 'Activo', t: 'checkbox', def: true },
     ],
   },
@@ -2109,6 +2123,8 @@ const SECCIONES = {
       { k: 'cedula', l: 'Cédula', t: 'text' },
       { k: 'telefono', l: 'Teléfono', t: 'text' },
       { k: 'base_botinfy_usd', l: 'Base fija Botinfy (USD)', t: 'number', def: 0 },
+      { k: 'tarifa_fija_servicio_usd', l: 'Cobra por servicio extra (USD, vacío: por km)', t: 'number' },
+      { k: 'tarifa_por_km_usd', l: 'Cobra por kilómetro (USD)', t: 'number', req: true, def: 0.5 },
       { k: 'vehiculo_asignado_id', l: 'Vehículo asignado', t: 'select', ops: () => cat.vehiculos },
       { k: 'activo', l: 'Activo', t: 'checkbox', def: true },
     ],
@@ -2185,8 +2201,8 @@ const SECCIONES = {
 const TABS = [
   ['inicio', 'Inicio'], ['envivo', 'Mapa'], ['gastos', 'Extras'], ['tarde', 'Tarde y noche'], ['rutas', 'Rutas fijas'], ['dias', 'Días sin servicio'], ['viajes', 'Viajes hechos'],
   ['facturas', 'Facturas'], ['metodos', 'Mis cuentas'], ['pagos', 'Choferes'], ['adelantos', 'Adelantos'], ['operativos', 'Gastos'],
-  ['conductores', 'Choferes'], ['vehiculos', 'Carros'], ['papeles', 'Papeles'], ['pasajeros', 'Pasajeros'], ['empresas', 'Empresas'],
-  ['mas', 'Más'], ['negocio', 'Cómo va el negocio'], ['posibles', 'Posibles clientes'], ['solicitudes', 'Pedidos y avisos de las empresas'], ['calculo', 'Calcular un cobro entre fechas'],
+  ['conductores', 'Choferes'], ['vehiculos', 'Carros'], ['papeles', 'Papeles'], ['pasajeros', 'Pasajeros'], ['empresas', 'Empresas'], ['accesos', 'Accesos'],
+  ['mas', 'Más'], ['comohago', '¿Cómo hago…?'], ['negocio', 'Cómo va el negocio'], ['posibles', 'Posibles clientes'], ['solicitudes', 'Pedidos y avisos de las empresas'], ['calculo', 'Calcular un cobro entre fechas'],
   ['excel', 'Bajar a Excel'], ['copia', 'Copia de seguridad'], ['historial', 'Historial de cambios'], ['telefonos', 'Avisos en los teléfonos'], ['fallos', 'Fallos del panel'],
 ];
 const ICONOS = {
@@ -2214,11 +2230,12 @@ const GRUPOS_MENU = [
   ['viajes', 'Viajes', ['gastos', 'tarde', 'rutas', 'dias', 'viajes']],
   ['cobrar', 'Cobrar', ['facturas', 'metodos']],
   ['pagar', 'Pagar', ['pagos', 'adelantos', 'operativos']],
-  ['personas', 'Personas', ['conductores', 'vehiculos', 'papeles', 'pasajeros', 'empresas']],
-  ['mas', 'Más', ['mas', 'negocio', 'posibles', 'solicitudes', 'calculo', 'excel', 'copia', 'historial', 'telefonos', 'fallos']],
+  ['personas', 'Personas', ['conductores', 'vehiculos', 'papeles', 'pasajeros', 'empresas', 'accesos']],
+  ['mas', 'Más', ['mas', 'comohago', 'negocio', 'posibles', 'solicitudes', 'calculo', 'excel', 'copia', 'historial', 'telefonos', 'fallos']],
 ];
 // La frase de cada fila de «Más»
 const FRASES_MAS = {
+  comohago: 'Todo lo que puedes hacer en el panel, paso a paso.',
   negocio: 'Lo que facturas y lo que te queda, quincena por quincena.',
   posibles: 'A quién ofrecerle el servicio y a quién escribirle.',
   solicitudes: 'Lo que piden y avisan las empresas.',
@@ -2294,7 +2311,8 @@ function adminOlvidar() {
   mpLimpiar();
   pcLimpiar();
   pvLimpiar();
-  geLimpiar(); cpCerrar();
+  geLimpiar(); cpCerrar(); acLimpiar(); peLimpiar(); erLimpiar(); ayBusca = '';
+  Object.assign(qc, { ej: '', msg: '', de: '', ocupado: false }); Object.keys(pagoExtra).forEach(k => delete pagoExtra[k]);
   sfLimpiar(); xnLimpiar();
   qvLimpiar();
   tlLimpiar();
@@ -2446,6 +2464,9 @@ async function mostrar(tab) {
   ['copia', 'historial', 'telefonos', 'fallos'].forEach(k => $('seg-' + k).classList.toggle('hidden', tab !== k));
   $('p-mas').classList.toggle('hidden', tab !== 'mas');
   $('p-metodos').classList.toggle('hidden', tab !== 'metodos');
+  $('p-accesos').classList.toggle('hidden', tab !== 'accesos');
+  $('p-comohago').classList.toggle('hidden', tab !== 'comohago');
+  $('pe-bloque').classList.toggle('hidden', tab !== 'empresas');
   $('p-fijos').classList.toggle('hidden', tab !== 'rutas');
   $('p-posibles').classList.toggle('hidden', tab !== 'posibles');
   $('p-papeles').classList.toggle('hidden', tab !== 'papeles');
@@ -2481,6 +2502,8 @@ async function mostrar(tab) {
   if (tab === 'negocio') { graficaCargar('crec'); return; }   // sin await: no frena el resto
   if (tab === 'excel') { $('xl-bloque').open = true; return; }
   if (tab === 'metodos') return mpEntrar();
+  if (tab === 'accesos') return acEntrar();
+  if (tab === 'comohago') return ayPintar();
   if (tab === 'posibles') return pcEntrar();
   if (tab === 'papeles') return pvEntrar();
   if (tab === 'gastos') { xnEntrar(); cargarExtrasEmpresas(); cargarPreciosExtra(); cargarHistorialExtrasAdmin(); return; }   // sin await: los tres bloques cargan a la vez
@@ -2746,7 +2769,7 @@ async function cargarPorResolver() {
   if (!$('pr-lista')) return;
   const turno = ++prTurno;
   const hace6 = new Date(hoy() + 'T00:00:00Z'); hace6.setUTCDate(hace6.getUTCDate() - 6);
-  const [sol, sp, ru, ss, fa, ej, ve, dn, ext, cop, err, disp, plv, vps, comp, deb, hoyR, pos, pap] = await Promise.all([
+  const [sol, sp, ru, ss, fa, ej, ve, dn, ext, cop, err, disp, plv, vps, comp, deb, hoyR, pos, pap, abi] = await Promise.all([
     // los servicios ya terminados se cuentan en "sin precio", no dos veces
     db.from('solicitudes').select('id', { count: 'exact', head: true }).eq('estado', 'Pendiente').is('servicio_finalizado_en', null),
     db.from('solicitudes').select('id', { count: 'exact', head: true }).eq('tipo', 'servicio_extra').not('servicio_finalizado_en', 'is', null).is('viaje_id', null),
@@ -2767,6 +2790,7 @@ async function cargarPorResolver() {
     db.rpc('admin_estado_rutas'),
     db.from('posibles_clientes').select('nombre').eq('estado', 'Abierto').lte('proximo', hoy()).order('proximo'),
     db.from('papeles').select('nombre, vence, conductores(nombre, activo), vehiculos(placa, activo)').not('vence', 'is', null).lte('vence', planSumar(hoy(), 30)).order('vence'),
+    db.from('ruta_ejecuciones').select('fecha, finalizada_en, rutas(nombre, turno), conductores(nombre)').is('finalizada_en', null).lt('fecha', hoy()).order('fecha'),
   ]);
   if (turno !== prTurno) return;   // ya hay una carga más nueva
   const emp = comp.data?.length || deb.data?.length ? await db.from('empresas').select('id, nombre') : { data: [] };
@@ -2801,6 +2825,8 @@ async function cargarPorResolver() {
   const nVS = (vps.data || []).length;
   if (nVS) items.push(punto('viajes-sumar', pl(nVS, 'viaje por sumar', 'viajes por sumar'), 'Terminados que faltan en el pago del chofer o en la factura de la empresa.', 'Ver viajes', 'verViajesPorSumar()'));
   if (nSS) items.push(punto('sin-salida', pl(nSS, 'ruta sin salida registrada', 'rutas sin salida registrada'), 'De los últimos 7 días.' + (avisadas ? ' El chofer avisó que sí hizo ' + avisadas + '.' : ' Si se hizo, regístrala.'), '', '', { ss: true }));
+  const abiertas = (abi.data || []).filter(r => !r.finalizada_en && r.fecha < hoy());
+  if (abiertas.length) items.push(punto('rutas-abiertas', pl(abiertas.length, 'ruta quedó sin terminar', 'rutas quedaron sin terminar'), abiertas.slice(0, 3).map(r => nomRuta(r.rutas) + ' del ' + fechaC(r.fecha) + (r.conductores?.nombre ? ', ' + r.conductores.nombre : '')).join(' · '), 'Terminarla', `verQuien('${esc(abiertas[0].fecha)}')`));
   if (fa.data?.length) items.push(punto('pagos-atrasados', pl(fa.data.length, 'pago a chofer atrasado', 'pagos a choferes atrasados'), 'De quincenas que ya cerraron: ' + usd(fa.data.reduce((s, x) => s + costoPago(x), 0)) + '.', 'Ver pagos', "mostrar('pagos')"));
   const porDecidir = (dn.data || []).filter(d => d.estado === 'Pendiente').sort((a, b) => a.fecha.localeCompare(b.fecha));
   if (porDecidir.length) {
@@ -3056,13 +3082,13 @@ async function cargarRutasHoyAdmin() {
 
 /* ---------- Quién se montó (solo administrador) ---------- */
 // filas de admin_abordajes: una por persona, ya ordenadas. No afirma que alguien no viajó: solo si el chofer lo marcó
-function quienHtml(filas, conTitulo = true) {
+function quienHtml(filas, conTitulo = true) {   // con título: Viajes hechos. Sin título: el detalle de una ruta en Hoy
   const grupos = new Map();
   filas.forEach(f => { const k = f.ejecucion_id || f.solicitud_id; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(f); });
   return [...grupos.values()].map(g => {
     const s = g[0], titulo = [s.empresa, s.servicio, s.turno, s.conductor].filter(Boolean).join(' · ');
     return `<div class="space-y-1">${conTitulo ? `<p class="font-semibold text-slate-100 break-words">${esc(titulo)}</p>` : ''}
-      ${paradasHtml(g.map(p => ({ t: p.pasajero, ...paradaMarca(p) })), rutaCarro(s, g))}</div>`;
+      ${paradasHtml(g.map(p => ({ t: p.pasajero, ...paradaMarca(p) })), rutaCarro(s, g))}${qcHtml(g, conTitulo ? 'qv' : 'ab')}</div>`;
   }).join('');
 }
 // Lo que dice cada parada según la marca del chofer
@@ -3089,18 +3115,69 @@ async function leerAbordajes(fecha) {
 }
 let qvTurno = 0, abTurno = 0, ab = { fecha: '', filas: null, falla: false };   // ab: última lectura de hoy, para el detalle
 function qvLimpiar() {
-  qvTurno++; abTurno++; ab = { fecha: '', filas: null, falla: false };
+  qvTurno++; abTurno++; ab = { fecha: '', filas: null, falla: false }; qvFilas = null;
   $('qv-cuerpo').innerHTML = ''; $('qv-fecha').value = ''; $('qv-bloque').open = false;
 }
-async function qvCargar() {
+let qvFilas = null;
+function qvPintar(foco = '') { pintarConFoco($('qv-cuerpo'), qvFilas?.length ? quienHtml(qvFilas) : '<p class="text-base sm:text-sm text-slate-400">Ese día no hay marcas de los choferes.</p>', foco); }
+// callado: se relee sin borrar lo que está a la vista
+async function qvCargar(callado) {
   const turno = ++qvTurno, caja = $('qv-cuerpo');
   const fecha = $('qv-fecha').value || ($('qv-fecha').value = hoy());
-  caja.innerHTML = '<p class="text-base sm:text-sm text-slate-400"><span class="esq">Cargando…</span></p>';
+  if (callado !== true) { caja.innerHTML = '<p class="text-base sm:text-sm text-slate-400"><span class="esq">Cargando…</span></p>'; Object.assign(qc, { ej: '', msg: '', de: '' }); }
   const filas = await leerAbordajes(fecha);
   if (turno !== qvTurno) return;
-  caja.innerHTML = !filas ? `<p role="alert" class="text-base sm:text-sm text-rose-400">No se pudo cargar. Revisa tu conexión.</p><button type="button" class="${FZ_AZUL}" onclick="qvCargar()">Reintentar</button>`
-    : filas.length ? quienHtml(filas) : '<p class="text-base sm:text-sm text-slate-400">Ese día no hay marcas de los choferes.</p>';
+  qvFilas = filas;
+  if (filas) return qvPintar();
+  caja.innerHTML = `<p role="alert" class="text-base sm:text-sm text-rose-400">No se pudo cargar. Revisa tu conexión.</p><button type="button" class="${FZ_AZUL}" onclick="qvCargar()">Reintentar</button>`;
 }
+/* ---------- Quién se montó: corregir una marca y terminar una ruta que quedó abierta (solo administrador) ---------- */
+// donde: 'qv' en Viajes hechos, 'ab' en el detalle de la ruta en Hoy
+const qc = { ej: '', ocupado: false, msg: '', mal: false, de: '' };
+function qcHtml(g, donde) {
+  const s = g[0], ej = s.ejecucion_id;
+  if (!ej) return '';
+  const off = qc.ocupado ? 'disabled' : '', abierto = qc.ej === ej;
+  const boton = (clase, id, accion, texto, mas = '') => `<button type="button" id="${donde}-${id}" data-f="${id}" class="${clase}" onclick="${accion}" ${mas} ${off}>${texto}</button>`;
+  const aviso = qc.de === ej && qc.msg ? `<p role="status" class="text-base sm:text-sm ${qc.mal ? 'text-rose-300' : 'text-emerald-300'} break-words">${esc(qc.msg)}</p>` : '';
+  if (!abierto) return `<div class="space-y-2 pt-1">${aviso}<div class="flex flex-wrap gap-2">${s.finalizada_en ? '' : boton(FZ_AZUL, 'qc-fin-' + esc(ej), `qcTerminar('${esc(ej)}')`, 'Terminar esta ruta')}
+    ${g.some(p => p.pasajero_id) ? boton(FZ_GRIS, 'qc-abrir-' + esc(ej), `qcAbrir('${esc(ej)}')`, 'Corregir quién se montó') : ''}</div></div>`;
+  return `<div class="space-y-2 pt-1"><ul class="divide-y divide-slate-800">${g.filter(p => p.pasajero_id).map(p => {
+    const una = (si, texto) => { const puesto = p.estado === (si ? 'subio' : 'no_salio');
+      return boton(`chip-ruta ${puesto ? 'chip-on' : ''} min-h-[44px] px-4 py-2 rounded-full border text-base sm:text-sm`, `qc-${si ? 'si' : 'no'}-${esc(p.pasajero_id)}`, `qcMarcar('${esc(ej)}', '${esc(p.pasajero_id)}', ${si})`, texto, `aria-pressed="${puesto}" aria-label="${esc(p.pasajero)}: ${texto.toLowerCase()}"`); };
+    return `<li class="py-2 flex flex-wrap items-center justify-between gap-2"><span class="text-base text-slate-100 break-words min-w-0">${esc(p.pasajero)}</span><span class="flex gap-2">${una(true, 'Se montó')}${una(false, 'No se montó')}</span></li>`; }).join('')}</ul>
+    ${aviso}${boton(FZ_GRIS, 'qc-listo', "qcAbrir('')", 'Listo')}</div>`;
+}
+function qcPintar(foco = '') {
+  if (actual === 'viajes') qvPintar(foco && 'qv-' + foco); else if (actual === 'inicio' && tar.clave) pintarDetalle();
+}
+function qcAbrir(ej) { if (qc.ocupado) return; const antes = qc.ej; Object.assign(qc, { ej, msg: '', de: '' }); qcPintar(ej ? 'qc-listo' : 'qc-abrir-' + antes); }
+async function qcHacer(ej, tarea) {
+  if (qc.ocupado) return;
+  const sesion = sesionAdmin, donde = actual;
+  Object.assign(qc, { ocupado: true, msg: '', de: ej }); qcPintar();
+  let r;
+  try { r = await tarea(); } catch (e) { r = { error: e }; }
+  if (sesion !== sesionAdmin) return;
+  Object.assign(qc, { ocupado: false, mal: !!r.error, msg: r.error ? 'No se pudo: ' + (textoFallo(r.error) || 'revisa tu conexión.') : r.data || 'Guardado.' });
+  if (actual !== donde) return;
+  if (donde === 'viajes') return qvCargar(true);
+  await abCargar();
+  if (!r.error && actual === 'inicio') return r;
+}
+const qcMarcar = (ej, pasajero, subio) => qcHacer(ej, () => db.rpc('admin_marcar_abordaje', { p_ejecucion: ej, p_pasajero: pasajero, p_subio: subio }));
+async function qcTerminar(ej) {
+  if (qc.ocupado || !await preguntar('¿Terminar esta ruta? Queda registrada como hecha, igual que si el chofer tocara «Finalizar», y la empresa recibe el aviso.', 'Terminar ruta')) return;
+  if (await qcHacer(ej, () => db.rpc('admin_finalizar_ruta', { p_ejecucion: ej }))) await Promise.all([cargarRutasHoyAdmin(), cargarJornada(), cargarPorResolver()]);
+}
+// Desde «Por resolver»: abre ese día en Viajes hechos
+async function verQuien(fecha) {
+  await mostrar('viajes');
+  $('qv-fecha').value = fecha;
+  if ($('qv-bloque').open) await qvCargar(); else $('qv-bloque').open = true;   // al abrirse, carga
+  $('qv-bloque').scrollIntoView({ block: 'start' });
+}
+
 /* ---------- Teléfonos de los pasajeros, cargados en lista (solo administrador) ---------- */
 // escrito: id -> lo que se escribió y aún no se guardó; sobrevive a los repintados y a las relecturas
 const TL_NADA = () => ({ filas: null, falla: false, escrito: new Map(), msg: '', mal: false, guardando: false, foco: '' });
@@ -4197,6 +4274,76 @@ async function grCrearRuta(ev) {
   f.reset?.();
   await cargarRutas();
   alert('Ruta creada. Ahora carga sus pasajeros en «Pasajeros de una ruta».');
+}
+
+/* ---------- Cambiar o quitar una ruta: nombre, hora, destino y días ---------- */
+const ER_NADA = () => ({ rutas: null, falla: '', form: null, msg: '', mal: false, ocupado: false });
+const er = { turno: 0, ...ER_NADA() };
+const erRuta = () => er.rutas?.find(r => r.id === er.form?.id);
+function erLimpiar() { er.turno++; Object.assign(er, ER_NADA()); $('er-cuerpo').innerHTML = ''; $('er-bloque').open = false; }
+async function erCargar() {
+  const turno = ++er.turno;
+  er.falla = ''; erPintar();
+  let r;
+  try { r = await db.from('rutas').select('id, nombre, turno, hora_inicio, destino, dias, activa, empresas(nombre)').order('hora_inicio').order('nombre'); } catch (e) { r = { error: e }; }
+  if (turno !== er.turno) return;
+  if (r.error) er.falla = textoFallo(r.error) || 'Revisa tu conexión.'; else er.rutas = (r.data || []).filter(x => !esDiaria(x.turno));   // las de tarde y noche se arman cada día
+  if (!erRuta()) er.form = null;
+  erPintar();
+}
+const erForm = (r) => ({ id: r.id, nombre: r.nombre || '', hora: String(r.hora_inicio || '').slice(0, 5), destino: r.destino || '', dias: r.dias || 'Lunes a viernes' });
+function erElegir(id) { if (er.ocupado) return; const r = er.rutas.find(x => x.id === id); Object.assign(er, { form: r ? erForm(r) : null, msg: '' }); erPintar(); }
+async function erHacer(tarea, listo) {
+  const turno = er.turno;
+  er.ocupado = true; er.msg = ''; erPintar();
+  let r;
+  try { r = await tarea(); if (!r.error && Array.isArray(r.data) && !r.data.length) r = { error: 'Esa ruta ya no existe.' }; } catch (e) { r = { error: e }; }
+  er.ocupado = false;
+  if (turno !== er.turno) return;
+  Object.assign(er, { mal: !!r.error, msg: r.error ? 'No se pudo: ' + (textoFallo(r.error) || 'revisa tu conexión.') : listo });
+  if (r.error) return erPintar();
+  er.form = null;
+  await erCargar();
+  if (actual === 'rutas' && !gr.cambios) await cargarRutas();   // con pasajeros a medio cambiar no se repinta
+}
+async function erGuardar(ev) {
+  ev?.preventDefault();
+  const r = erRuta(), v = er.form;
+  if (!r || er.ocupado) return;
+  const decir = (t) => { Object.assign(er, { msg: t, mal: true }); erPintar(); };
+  if (!v.nombre.trim()) return decir('Escribe el nombre de la ruta.');
+  if (!v.hora) return decir('Pon la hora de salida.');
+  const nuevaHora = v.hora !== String(r.hora_inicio || '').slice(0, 5);
+  if (nuevaHora && !await preguntar(`¿${nombreTurno(r)} sale desde ahora a las ${hora(v.hora)}? Avísales a los pasajeros y al chofer: el panel no les escribe.`, 'Cambiar hora')) return;
+  await erHacer(() => db.from('rutas').update({ nombre: v.nombre.trim(), hora_inicio: v.hora, destino: v.destino.trim() || null, dias: v.dias }).eq('id', r.id).select('id'), 'Ruta guardada.');
+}
+async function erActiva(poner) {
+  const r = erRuta();
+  if (!r || er.ocupado) return;
+  if (!poner && !await preguntar(`¿Quitar ${nombreTurno(r)}${r.empresas?.nombre ? ' de ' + r.empresas.nombre : ''}? Deja de salir desde hoy. Lo que ya se hizo se queda, y puedes volver a ponerla.`, 'Quitar ruta', true)) return;
+  await erHacer(async () => {
+    if (!poner) {
+      const e = await db.from('ruta_ejecuciones').select('id, finalizada_en').eq('ruta_id', r.id).is('finalizada_en', null);
+      if (e.error) return e;
+      if (e.data?.length) return { error: 'Esa ruta está en curso. Termínala antes de quitarla.' };
+    }
+    return db.from('rutas').update({ activa: poner }).eq('id', r.id).select('id');
+  }, poner ? 'La ruta vuelve a salir.' : 'Ruta quitada.');
+}
+function erPintar() {
+  const off = er.ocupado ? 'disabled' : '', texto = 'text-base sm:text-sm', r = erRuta(), v = er.form;
+  const campo = (k, t, mas) => `<label class="block ${texto} text-slate-300">${t}<input id="er-${k}" value="${esc(v[k])}" oninput="er.form.${k}=this.value" autocomplete="off" class="${FZ_CAMPO}" ${mas}></label>`;
+  const op = (x) => `<option value="${esc(x.id)}" ${x.id === v?.id ? 'selected' : ''}>${esc([x.empresas?.nombre, nombreTurno(x), hora(x.hora_inicio)].filter(Boolean).join(', '))}</option>`;
+  const dias = r ? [...new Set([...GE_DIAS, v.dias])] : [];
+  const activas = (er.rutas || []).filter(x => x.activa), quitadas = (er.rutas || []).filter(x => !x.activa);
+  pintarConFoco($('er-cuerpo'), (er.falla ? `<p role="alert" class="${texto} text-rose-400 break-words">No se pudo cargar. ${esc(er.falla)}</p><button type="button" class="${FZ_AZUL}" onclick="erCargar()">Reintentar</button>` : '')
+    + (!er.rutas ? (er.falla ? '' : '<p class="text-base text-slate-400"><span class="esq">Cargando…</span></p>')
+    : `<label class="block ${texto} text-slate-300">Ruta<select id="er-ruta" onchange="erElegir(this.value)" class="${FZ_CAMPO}" ${off}><option value="">Elige la ruta</option>${activas.map(op).join('')}${quitadas.length ? `<optgroup label="Quitadas">${quitadas.map(op).join('')}</optgroup>` : ''}</select></label>`)
+    + `<p role="status" class="${texto} ${er.mal ? 'text-rose-300' : 'text-emerald-300'} break-words empty:hidden">${esc(er.msg)}</p>`
+    + (!r ? '' : !r.activa ? `<button type="button" id="er-poner" class="${FZ_AZUL}" onclick="erActiva(true)" ${off}>Volver a ponerla</button>`
+    : `<form onsubmit="erGuardar(event)" novalidate class="space-y-3"><div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${campo('nombre', 'Nombre', 'maxlength="60"')}${campo('hora', 'Hora de salida', 'type="time"')}${campo('destino', 'Destino', 'maxlength="80"')}
+      <label class="block ${texto} text-slate-300">Días<select id="er-dias" onchange="er.form.dias=this.value" class="${FZ_CAMPO}">${dias.map(d => `<option ${d === v.dias ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select></label></div>
+      <div class="flex flex-wrap gap-2"><button type="submit" id="er-guardar" class="${FZ_AZUL}" ${off}>${er.ocupado ? 'Guardando…' : 'Guardar cambios'}</button><button type="button" id="er-quitar" class="${FZ_GRIS}" onclick="erActiva(false)" ${off}>Quitar ruta</button></div></form>`));
 }
 
 /* ---------- Tarde y noche: montar el regreso (chofer, hora y pasajeros) en una sola pantalla ---------- */
@@ -5659,6 +5806,7 @@ const CAMPOS_HIST = {
   zona: 'Zona', direccion: 'Dirección', lat: 'Latitud', lng: 'Longitud', turno: 'Turno', conductor_habitual_id: 'Chofer habitual', hora_inicio: 'Hora de salida', dias: 'Días', rol: 'Tipo de usuario', notas: 'Notas',
   dia: 'Día', mensaje: 'Nota', num_pasajeros: 'Número de pasajeros', quitado: 'Quitado',
   contacto: 'Persona', proximo: 'Cuándo escribirle', veces: 'Veces que se le escribió', ultimo: 'Última vez',
+  opciones_panel: 'Lo que ve en su panel', pausa_desde: 'Pausa desde', pausa_hasta: 'Pausa hasta', panel_desde: 'Ve sus viajes desde', adicional_tarde_usd: 'Adicional al chofer en la tarde',
   periodo: 'El precio es', lineas: 'Servicios', prueba: 'Con prueba', valida_hasta: 'Vale hasta',
 };
 const UUID_HIST = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
@@ -5676,6 +5824,7 @@ function valorHist(k, v) {
   if (k.endsWith('_usd') && Number.isFinite(Number(v))) return usd(v);
   if (k === 'lineas' && Array.isArray(v)) return v.map(l => `${l.que}${l.personas ? ' (' + l.personas + ' personas)' : ''} ${usd(l.precio)}`).join('; ');
   if (k === 'periodo') return { mes: 'al mes', corte: 'cada 2 semanas', viaje: 'por viaje' }[v] || String(v);
+  if (k === 'opciones_panel' && Array.isArray(v)) return v.map(o => PE_GRUPOS.flatMap(g => g[1]).find(x => x[0] === o)?.[1]).filter(Boolean).join(', ') || 'lo básico';
   if (typeof v === 'object') return 'varios datos';
   const t = String(v);
   if (/^\d{4}-\d\d-\d\d$/.test(t)) return fechaC(t);
@@ -8156,7 +8305,7 @@ async function pintarRutasDeAvisos() {
 async function cargarSolicitudes() {
   $('sol-filtros').innerHTML = [['Pendiente', 'Pendientes'], ['todas', 'Todas']].map(([k, t]) =>
     `<button type="button" aria-pressed="${solFiltro === k}" onclick="solFiltro='${k}'; cargarSolicitudes()" class="chip-ruta text-sm px-3 py-1 rounded-full border ${solFiltro === k ? 'chip-on' : ''}">${t}</button>`).join('');
-  let q = db.from('solicitudes').select('*, empresas(nombre, tarifa_por_pasajero_usd), extras_externos(pago_usd), extras_cobro(cobro_usd)').order('creado_en', { ascending: false }).limit(100);
+  let q = db.from('solicitudes').select('*, empresas(nombre, tarifa_por_pasajero_usd), extras_externos(pago_usd), extras_cobro(cobro_usd), extras_pago(pago_usd)').order('creado_en', { ascending: false }).limit(100);
   if (solFiltro === 'Pendiente') q = q.eq('estado', 'Pendiente');
   const [{ data, error }, choferes] = await Promise.all([q, choferesExtra(), leerTarifasTrab()]);
   $('sol-lista').innerHTML = error ? `<li class="py-3 text-rose-400">No se pudo cargar: ${esc(textoFallo(error))} · Revisa tu conexión y vuelve a entrar.</li>`
@@ -8168,13 +8317,12 @@ async function cargarSolicitudes() {
 
 // Acceso de clientes (en Empresas): empresas para vincular y los clientes ya vinculados con su tarifa
 async function cargarAccesos() {
-  const [emps, cls, tars] = await Promise.all([
-    db.from('empresas').select('id, nombre').eq('activa', true).order('nombre'),
+  const [cls, tars] = await Promise.all([
     db.from('perfiles').select('id, nombre_completo, empresas(nombre)').eq('rol', 'cliente'),
     db.rpc('admin_tarifas_clientes'),
   ]);
   const tarifaDe = Object.fromEntries((tars.data || []).map(t => [t.perfil_id, t]));
-  $('vc-empresa').innerHTML = (emps.data || []).map(e => `<option value="${esc(e.id)}">${esc(e.nombre)}</option>`).join('');
+
   $('vc-lista').innerHTML = (cls.data || []).length
     ? cls.data.map(c => { const t = tarifaDe[c.id]; return `<li class="py-2 text-slate-200">
         <div>${esc(c.nombre_completo)} <span class="text-xs text-slate-400">· ${esc(c.empresas?.nombre || '')}</span></div>
@@ -8367,7 +8515,7 @@ function solicitudConAcciones(s, donde, choferes) {
       ? `<button type="button" onclick="resolverSolicitud('${esc(s.id)}','Aprobada',this)" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg transition">Aprobar</button>
          <button type="button" onclick="resolverSolicitud('${esc(s.id)}','Rechazada',this)" class="text-xs bg-rose-600 hover:bg-rose-500 text-white px-3 py-1.5 rounded-lg transition">Rechazar</button>`
       : `<button type="button" onclick="resolverSolicitud('${esc(s.id)}','Atendida',this)" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg transition">Marcar atendida</button>`}</div>`;
-  return itemSolicitud(s, true).replace(/<\/li>$/, () => controlChoferHtml(s, donde, choferes) + acciones + xnCobroHtml(s, donde) + xnCancelarHtml(s) + '</li>');
+  return itemSolicitud(s, true).replace(/<\/li>$/, () => controlChoferHtml(s, donde, choferes) + acciones + xnCobroHtml(s, donde) + xnPagoHtml(s, donde) + xnCancelarHtml(s) + '</li>');
 }
 
 /* ---------- Pestaña Extras: servicios extra finalizados, para ponerles el precio ---------- */
@@ -8512,7 +8660,7 @@ let sxFiltro = 'proximos';
 async function cargarExtrasEmpresas() {
   $('sx-filtros').innerHTML = [['proximos', 'Pendientes y próximos'], ['todos', 'Todos']].map(([k, t]) =>
     `<button type="button" aria-pressed="${sxFiltro === k}" onclick="sxFiltro='${k}'; cargarExtrasEmpresas()" class="chip-ruta text-sm px-3 py-1 rounded-full border ${sxFiltro === k ? 'chip-on' : ''}">${t}</button>`).join('');
-  let q = db.from('solicitudes').select('*, empresas(nombre, tarifa_por_pasajero_usd), extras_externos(pago_usd), extras_cobro(cobro_usd)').eq('tipo', 'servicio_extra')
+  let q = db.from('solicitudes').select('*, empresas(nombre, tarifa_por_pasajero_usd), extras_externos(pago_usd), extras_cobro(cobro_usd), extras_pago(pago_usd)').eq('tipo', 'servicio_extra')
     .order('fecha', { ascending: sxFiltro === 'proximos', nullsFirst: false }).order('creado_en', { ascending: false }).limit(100);
   if (sxFiltro === 'proximos') q = q.or(`estado.eq.Pendiente,fecha.gte.${hoy()}`).neq('estado', 'Rechazada');
   const [res, choferes] = await Promise.all([q, choferesExtra(), leerTarifasTrab()]), error = res.error;
@@ -8622,6 +8770,38 @@ function xnCobroHtml(s, donde) {
     <button type="submit" class="${FZ_GRIS}">${c == null ? 'Guardar monto' : 'Cambiar monto'}</button>
     <p role="status" class="w-full text-base sm:text-sm break-words empty:hidden ${aviso?.bien ? 'text-emerald-300' : 'text-rose-300'}">${aviso ? esc(aviso.aviso) : ''}</p></form>`;
 }
+/* ---------- Lo que cobra el chofer por un extra, antes de que termine ---------- */
+const pagoPuesto = (s) => (Array.isArray(s.extras_pago) ? s.extras_pago[0] : s.extras_pago)?.pago_usd ?? null;
+const pagoExtra = {};   // lo escrito y el último aviso de cada servicio; sobreviven a la recarga
+function xnPagoHtml(s, donde) {
+  // los externos y los servicios fijos ya tienen su pago en otro sitio
+  if (s.tipo !== 'servicio_extra' || !['Pendiente', 'Aprobada'].includes(s.estado) || s.respuesta === CANCELADA_C || s.servicio_finalizado_en || s.servicio_fijo_id || !s.aceptada_por) return '';
+  const p = pagoPuesto(s), v = pagoExtra[s.id] || {}, id = donde + '-' + s.id, aviso = v.aviso && Date.now() - v.t < 60000 ? v : null;
+  return `<details class="w-full" ${v.texto != null || aviso ? 'open' : ''}><summary class="cursor-pointer min-h-[44px] py-3 text-base sm:text-sm text-slate-300">Pago del chofer: ${p == null ? 'el de siempre' : usd(p)}</summary>
+    <form class="flex flex-wrap items-center gap-2" onsubmit="xnPagoGuardar(event, '${esc(s.id)}', ${p != null})" novalidate>
+    <label for="pagochofer-${esc(id)}" class="text-base sm:text-sm text-slate-300">Le pagas $</label>
+    <input id="pagochofer-${esc(id)}" name="pago" type="text" inputmode="decimal" autocomplete="off" value="${esc(v.texto ?? planTexto(p))}" oninput="xnPagoEscribir('${esc(s.id)}', this.value)" class="w-28 min-h-[44px] bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white">
+    <button type="submit" class="${FZ_GRIS}">Guardar pago</button>
+    <p class="w-full text-base sm:text-sm text-slate-400">Vacío: se le paga lo de siempre. El chofer ve este monto; la empresa no.</p>
+    <p role="status" class="w-full text-base sm:text-sm break-words empty:hidden ${aviso?.bien ? 'text-emerald-300' : 'text-rose-300'}">${aviso ? esc(aviso.aviso) : ''}</p></form></details>`;
+}
+function xnPagoEscribir(id, texto) { pagoExtra[id] = { texto }; }
+async function xnPagoGuardar(ev, id, habia) {
+  ev.preventDefault();
+  const f = ev.target, boton = f.querySelector('button'), pago = planMonto(f.pago.value);
+  if (boton.disabled) return;
+  const decir = (aviso) => { f.querySelector('[role=status]').textContent = aviso; f.pago.focus(); };
+  if (pago === null && !habia) return decir('Escribe el monto.');
+  if (pago !== null && !(pago >= 0 && pago <= 1000)) return decir('Revisa el monto: va de 0 a 1.000 dólares.');
+  boton.disabled = true;
+  let error;
+  try { ({ error } = await db.rpc('admin_extra_pago', { p_id: id, p_pago: pago })); } catch (e) { error = e; }
+  boton.disabled = false;
+  if (error) return decir('No se pudo guardar: ' + (textoFallo(error) || 'revisa tu conexión.'));
+  pagoExtra[id] = { aviso: pago === null ? 'Listo: se le paga lo de siempre.' : 'Guardado: se le paga ' + usd(pago) + '.', bien: true, t: Date.now() };
+  if (actual === 'gastos') { cargarExtrasEmpresas(); cargarPreciosExtra(); } else cargarSolicitudes();
+}
+
 function xnCobroEscribir(id, texto) { cobroExtra[id] = { texto }; }
 async function xnCobroGuardar(ev, id, habia) {
   ev.preventDefault();
@@ -8733,17 +8913,6 @@ async function guardarTarifaCliente(ev, perfilId) {
   const { error } = await db.rpc('tarifa_extra_cliente', { p_perfil: perfilId, p_cobro: c, p_pago: p });
   btn.disabled = false;
   if (error) { alert('No se pudo guardar la tarifa: ' + textoFallo(error)); return; }
-  cargarAccesos();
-}
-
-async function vincularClienteA(ev) {
-  ev.preventDefault();
-  const { data, error } = await db.rpc('vincular_cliente', {
-    p_correo: $('vc-correo').value.trim(), p_empresa: $('vc-empresa').value, p_nombre: $('vc-nombre').value.trim() || null,
-  });
-  if (error) return mensajeForm('vc-msg', textoFallo(error), false);
-  mensajeForm('vc-msg', data + '. Ya puede entrar con su correo y la contraseña que le diste.', true);
-  $('vc-correo').value = ''; $('vc-nombre').value = '';
   cargarAccesos();
 }
 
@@ -9430,7 +9599,7 @@ async function fzBorrarRenglon(id) {
 function fzAbrirDatos() {
   const f = fzActual();
   if (!f || f.pagada || fz.ocupado) return;
-  fz.datos = { base: Number(f.base_usd || 0).toFixed(2).replace('.', ','), numero: f.numero || '' }; fz.msgDatos = ''; fzPintar();
+  fz.datos = { base: Number(f.base_usd || 0).toFixed(2).replace('.', ','), numero: f.numero || '', desde: f.desde, hasta: f.hasta }; fz.msgDatos = ''; fzPintar();
 }
 function fzCerrarDatos() { if (fz.ocupado) return; fz.datos = null; fz.msgDatos = ''; fzPintar(); }
 // Al cambiar la base, el total lo recalcula la base de datos: se vuelve a leer la fila
@@ -9442,20 +9611,34 @@ async function fzGuardarDatos(ev) {
   const decir = (t) => { fz.msgDatos = t; fzPintar(); };
   if (Number.isNaN(base)) return decir('No entendí la base. Escribe solo el número, por ejemplo 12,50.');
   if (numero.length > 40) return decir('El número es muy largo (máximo 40).');
+  const fechas = d.desde !== f.desde || d.hasta !== f.hasta ? { desde: d.desde, hasta: d.hasta } : null;   // solo se mandan si cambiaron
+  if (fechas) {
+    if (!d.desde || !d.hasta) return decir('Pon las dos fechas.');
+    if (d.hasta < d.desde) return decir('La factura termina antes de empezar. Revisa las fechas.');
+    if (!fz.renglones) return decir('Espera a que carguen los viajes y vuelve a guardar.');
+    const fuera = fz.renglones.filter(r => !cubre(fechas, r.fecha));
+    if (fuera.length) return decir('Hay ' + (fuera.length === 1 ? 'un viaje' : fuera.length + ' viajes') + ' fuera de esas fechas (' + fechaC(fuera[0].fecha) + '). Bórralo de la factura o elige otras fechas.');
+    const otra = (fz.lista || []).find(x => x.id !== f.id && x.empresa_id === f.empresa_id && x.desde <= d.hasta && x.hasta >= d.desde);
+    if (otra) return decir('Se cruza con otra factura de esta empresa, ' + fzPeriodoTxt(otra) + '.');
+  }
   await fzHacer(async () => {
-    const { data, error } = await db.from('facturas_empresas').update({ base_usd: base, numero: numero || null }).eq('id', f.id).eq('pagada', false).select('id');
+    const { data, error } = await db.from('facturas_empresas').update({ base_usd: base, numero: numero || null, ...fechas }).eq('id', f.id).eq('pagada', false).select('id');
     if (error) throw error;
     if (!data?.length) throw new Error('La factura ya no se puede cambiar.');
     fz.datos = null;
+    if (fechas) vsCargar();   // con otras fechas pueden entrar otros viajes
     await fzRefrescar(f.id);
   }, 'msgDatos');
 }
+// la semanal la crea y la cierra el panel por sus fechas: no se tocan
+const fzSemanal = (f) => !!fzEmpresa(f.empresa_id)?.opciones_panel?.includes('pago_semanal');
 function fzDatosHtml(f) {
   if (f.pagada || f.cerrada_en) return '';
   const d = fz.datos;
-  if (!d) return `<div>${fzBoton(FZ_GRIS, 'fzAbrirDatos()', 'Cambiar base o número')}</div>`;
+  if (!d) return `<div>${fzBoton(FZ_GRIS, 'fzAbrirDatos()', fzSemanal(f) ? 'Cambiar base o número' : 'Cambiar fechas, base o número')}</div>`;
   const campo = (k, mas) => `<input value="${esc(d[k])}" oninput="fz.datos.${k}=this.value" class="${FZ_CAMPO}" ${mas}>`;
   return `<form onsubmit="fzGuardarDatos(event)" novalidate class="border border-slate-800 rounded-xl p-3 space-y-3">
+    ${fzSemanal(f) ? '' : `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3"><label class="block text-base sm:text-sm text-slate-300">Desde${campo('desde', 'id="fz-desde" type="date"')}</label><label class="block text-base sm:text-sm text-slate-300">Hasta${campo('hasta', 'id="fz-hasta" type="date"')}</label></div>`}
     <label class="block text-base sm:text-sm text-slate-300">Base fija ($)${campo('base', 'inputmode="decimal" autocomplete="off"')}</label>
     <label class="block text-base sm:text-sm text-slate-300">Número de factura${campo('numero', 'maxlength="40"')}</label>
     <p role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(fz.msgDatos)}</p>
@@ -10604,6 +10787,221 @@ function gePintar() {
   const falla = !ge.falla ? '' : `<p role="alert" class="text-base sm:text-sm text-rose-400 break-words">No se pudieron cargar los datos. ${esc(ge.falla)}</p>${geBoton(FZ_AZUL, 'ge-reintentar', 'geCargar()', 'Reintentar')}`;
   ge.enfocar = pintarConFoco($('ge-cuerpo'), falla + (ge.v ? geGuiaHtml() : geListaHtml()), ge.enfocar);
 }
+
+/* ---------- Accesos: quién puede entrar al panel (solo administrador) ---------- */
+const AC_NADA = () => ({ filas: null, choferes: [], empresas: [], falla: '', msg: '', mal: false, ocupado: false, quien: {} });
+const ac = { turno: 0, ...AC_NADA() };
+function acLimpiar() { ac.turno++; Object.assign(ac, AC_NADA()); $('ac-cuerpo').innerHTML = ''; }
+function acEntrar() { if (!ac.ocupado) ac.msg = ''; return acCargar(); }
+async function acCargar() {
+  const turno = ++ac.turno;
+  ac.falla = ''; acPintar();
+  let r;
+  try {
+    r = await Promise.all([db.rpc('admin_usuarios'), db.from('conductores').select('id, nombre, perfil_id').eq('activo', true).order('nombre'), db.from('empresas').select('id, nombre').eq('activa', true).order('nombre')]);
+  } catch (e) { r = [{ error: e }]; }
+  if (turno !== ac.turno) return;
+  const mala = r.find(x => x.error);
+  if (mala) ac.falla = textoFallo(mala.error) || 'Revisa tu conexión.';
+  else Object.assign(ac, { filas: r[0].data || [], choferes: (r[1].data || []).filter(c => !c.perfil_id), empresas: r[2].data || [] });
+  acPintar();
+}
+async function acHacer(tarea) {
+  const turno = ac.turno;
+  ac.ocupado = true; ac.msg = ''; acPintar();
+  let r;
+  try { r = await tarea(); } catch (e) { r = { error: e }; }
+  if (turno !== ac.turno) { ac.ocupado = false; return; }
+  Object.assign(ac, { ocupado: false, mal: !!r.error, msg: r.error ? 'No se pudo: ' + (textoFallo(r.error) || 'revisa tu conexión.') : r.data || 'Guardado.' });
+  await acCargar();
+}
+async function acDar(id) {
+  const u = ac.filas?.find(x => x.id === id), [tipo, quien] = (ac.quien[id] || '').split(':');
+  if (!u || ac.ocupado) return;
+  const nombre = (tipo === 'c' ? ac.choferes : ac.empresas).find(x => x.id === quien)?.nombre;
+  if (!nombre) { ac.msg = 'Elige primero quién es ' + u.correo + '.'; ac.mal = true; return acPintar(); }
+  if (!await preguntar(`¿Darle a ${u.correo} acceso como ${nombre}? ${tipo === 'c' ? 'Verá sus rutas y sus pagos.' : 'Verá el panel de esa empresa y sus facturas.'}`, 'Dar acceso')) return;
+  await acHacer(() => tipo === 'c' ? db.rpc('admin_vincular_chofer', { p_correo: u.correo, p_conductor: quien }) : db.rpc('vincular_cliente', { p_correo: u.correo, p_empresa: quien, p_nombre: null }));
+}
+async function acQuitar(id) {
+  const u = ac.filas?.find(x => x.id === id);
+  if (!u || ac.ocupado || !await preguntar(`¿Quitarle el acceso a ${u.correo}? Ya no podrá entrar ni recibirá avisos. Sus viajes, pagos y facturas se quedan.` + (u.rol === 'cliente' ? ' Si tenía una tarifa fija por servicio extra, se borra.' : ''), 'Quitar acceso', true)) return;
+  await acHacer(() => db.rpc('admin_quitar_acceso', { p_usuario: id }));
+}
+function acPintar() {
+  const off = ac.ocupado ? 'disabled' : '', filas = ac.filas || [], texto = 'text-base sm:text-sm';
+  const entro = (u) => u.ultima_entrada ? 'Entró por última vez el ' + fechaC(new Date(u.ultima_entrada).toLocaleDateString('en-CA', { timeZone: 'America/Caracas' })) : 'Todavía no ha entrado';
+  const fila = (u) => `<li class="py-3 flex flex-wrap items-center justify-between gap-2"><div class="min-w-0"><p class="text-base font-semibold text-slate-100 break-words">${esc(u.chofer || u.empresa || u.nombre || u.correo)}</p>
+    <p class="${texto} text-slate-300 break-all">${esc(u.correo)}</p><p class="${texto} text-slate-400">${entro(u)}</p></div>${u.rol === 'admin' ? '' : `<button type="button" id="ac-quitar-${esc(u.id)}" class="${FZ_GRIS}" onclick="acQuitar('${esc(u.id)}')" ${off}>Quitar acceso</button>`}</li>`;
+  const lista = (titulo, rol) => { const x = filas.filter(u => u.rol === rol); return x.length ? `<section><h3 class="font-semibold text-white">${titulo}</h3><ul class="divide-y divide-slate-800">${x.map(fila).join('')}</ul></section>` : ''; };
+  const nuevos = filas.filter(u => !u.rol), op = (t, v, elegido) => `<option value="${esc(v)}" ${v === elegido ? 'selected' : ''}>${esc(t)}</option>`;
+  const nuevo = (u) => `<li class="py-3 space-y-2"><p class="text-base font-semibold text-slate-100 break-all">${esc(u.correo)}</p>
+    <label class="block ${texto} text-slate-300">¿Quién es?<select id="ac-quien-${esc(u.id)}" onchange="ac.quien['${esc(u.id)}']=this.value" class="${FZ_CAMPO}">${op('Elige', '', ac.quien[u.id] || '')}
+      ${ac.choferes.length ? `<optgroup label="Choferes sin usuario">${ac.choferes.map(c => op(c.nombre, 'c:' + c.id, ac.quien[u.id])).join('')}</optgroup>` : ''}<optgroup label="Empresas">${ac.empresas.map(e => op(e.nombre, 'e:' + e.id, ac.quien[u.id])).join('')}</optgroup></select></label>
+    <button type="button" id="ac-dar-${esc(u.id)}" class="${FZ_AZUL}" onclick="acDar('${esc(u.id)}')" ${off}>Dar acceso</button></li>`;
+  pintarConFoco($('ac-cuerpo'), (ac.falla ? `<p role="alert" class="${texto} text-rose-400 break-words">No se pudo cargar. ${esc(ac.falla)}</p><button type="button" class="${FZ_AZUL}" onclick="acCargar()">Reintentar</button>` : '')
+    + `<p role="status" class="${texto} ${ac.mal ? 'text-rose-300' : 'text-emerald-300'} break-words empty:hidden">${esc(ac.msg)}</p>`
+    + (!ac.filas ? (ac.falla ? '' : '<p class="text-base text-slate-400"><span class="esq">Cargando…</span></p>') : `
+    ${nuevos.length ? `<section><h3 class="font-semibold text-white">Falta decir quién es</h3><ul class="divide-y divide-slate-800">${nuevos.map(nuevo).join('')}</ul></section>` : ''}
+    <details><summary id="ac-agregar" class="${FZ_AZUL} inline-flex items-center cursor-pointer">Agregar a alguien</summary>
+      <ol class="list-decimal pl-5 pt-3 space-y-3 text-base text-slate-100"><li>Abre Supabase y toca «Add user», «Create new user».<br><a href="${GE_USUARIOS()}" target="_blank" rel="noopener" class="${FZ_GRIS} inline-flex items-center mt-2">Abrir Supabase</a></li>
+      <li>Escribe su correo y la contraseña que tú elijas. Deja marcado «Auto Confirm User» y guarda.</li>
+      <li>Vuelve aquí y toca «Actualizar». Saldrá su correo para que digas quién es.<br><button type="button" id="ac-actualizar" class="${FZ_GRIS} mt-2" onclick="acCargar()" ${off}>Actualizar</button></li></ol></details>
+    ${lista('Choferes', 'conductor')}${lista('Empresas', 'cliente')}${lista('Administradores', 'admin')}`));
+}
+
+/* ---------- Panel de cada empresa: qué ve y sus fechas (solo administrador) ---------- */
+// [opción, nombre, qué hace, lo que se avisa al ponerla, lo que se avisa al quitarla]
+const PE_GRUPOS = [
+  ['Lo que ve', [
+    ['menu_lateral', 'Menú a un lado', 'Las secciones salen en una barra lateral.'],
+    ['compacto', 'Inicio resumido', 'Lo menos usado queda plegado.'],
+    ['turnos', 'Rutas por turno', 'Separa mañana, tarde y noche.'],
+    ['viajes_en_vivo', 'Viajes pedidos en el mapa', 'Ve por dónde va cada viaje que pidió. Es para empresas sin rutas fijas.'],
+    ['grafico', 'Gráfico de lo que paga', 'Una línea con sus facturas, quincena por quincena.'],
+  ]],
+  ['Lo que puede hacer', [
+    ['extra_general', 'Pedir viajes para cualquiera', 'No solo para los pasajeros que tiene cargados.'],
+    ['plan_semanal', 'Planificar sus viajes por semana', 'Marca quién entra y quién sale cada día.', 'Los viajes que planifique se crean solos con la tarifa de cada trabajador. Revisa que todos tengan su tarifa.'],
+    ['dias_no_trabajados', 'Avisar días que no trabaja', 'Solo se descuentan si tú los apruebas.'],
+    ['sin_traslado_hoy', 'Botón «Hoy no hay traslado»', 'Reemplaza a «Avisar quién no viaja».'],
+    ['sin_avisar_pasajeros', 'Quitar «Avisar quién no viaja»', 'Para empresas que solo piden viajes.'],
+  ]],
+  ['Sus cobros', [
+    ['extras_factura', 'Sumar los extras a su factura', 'Cada extra terminado entra solo en la factura abierta.', 'Desde ahora, cada extra terminado se le suma solo a la factura abierta.', 'Desde ahora, los extras no entran solos en su factura: los sumas tú en «Viajes por sumar».'],
+    ['pago_semanal', 'Factura semanal automática', 'Se crea sola y se cierra con el último viaje planificado de la semana.', 'Desde ahora se le crea una factura cada semana, y se cierra sola.', 'Desde ahora tendrás que crear y cerrar sus facturas a mano.'],
+    ['recibo_pago', 'Decir «Recibo de pago»', 'En vez de «Factura».'],
+    ['monto_bs', 'Ver el monto en bolívares', 'Al pagar, con la tasa del día.'],
+  ]],
+];
+const PE_NADA = () => ({ lista: null, id: '', falla: '', msg: '', mal: false, ocupado: false, fechas: null });
+const pe = { turno: 0, ...PE_NADA() };
+const peEmp = () => pe.lista?.find(e => e.id === pe.id);
+const peFechas = (e) => ({ desde: e?.pausa_desde || '', hasta: e?.pausa_hasta || '', panel: e?.panel_desde || '' });
+function peLimpiar() { pe.turno++; Object.assign(pe, PE_NADA()); $('pe-cuerpo').innerHTML = ''; $('pe-bloque').open = false; }
+async function peCargar() {
+  const turno = ++pe.turno;
+  pe.falla = ''; pePintar();
+  let r;
+  try { r = await db.from('empresas').select('id, nombre, opciones_panel, pausa_desde, pausa_hasta, panel_desde').eq('activa', true).order('nombre'); } catch (e) { r = { error: e }; }
+  if (turno !== pe.turno) return;
+  if (r.error) pe.falla = textoFallo(r.error) || 'Revisa tu conexión.';
+  else { pe.lista = r.data || []; if (!peEmp()) { pe.id = ''; pe.fechas = null; } else if (!pe.fechas) pe.fechas = peFechas(peEmp()); }
+  pePintar();
+}
+function peElegir(id) { if (pe.ocupado) return; Object.assign(pe, { id, msg: '' }); pe.fechas = id ? peFechas(peEmp()) : null; pePintar(); }
+async function peHacer(tarea, listo) {
+  const turno = pe.turno;
+  pe.ocupado = true; pe.msg = ''; pePintar();
+  let r;
+  try { r = await tarea(); } catch (e) { r = { error: e }; }
+  pe.ocupado = false;
+  if (turno !== pe.turno) return;
+  if (!r.error) listo(r.data);
+  Object.assign(pe, { mal: !!r.error, msg: r.error ? 'No se pudo guardar: ' + (textoFallo(r.error) || 'revisa tu conexión.') : 'Guardado. La empresa lo verá la próxima vez que abra su panel.' });
+  pePintar();
+}
+async function peCambiar(k, poner) {
+  const e = peEmp(), o = PE_GRUPOS.flatMap(g => g[1]).find(x => x[0] === k), aviso = o?.[poner ? 3 : 4];
+  if (!e || !o || pe.ocupado) return pePintar();
+  if (aviso && !await preguntar(`${e.nombre}: ${aviso} ¿Seguir?`, poner ? 'Activar' : 'Quitar')) return pePintar();   // la casilla vuelve a como estaba
+  await peHacer(() => db.rpc('admin_empresa_opcion', { p_empresa: e.id, p_opcion: k, p_poner: poner }), (d) => { e.opciones_panel = d || e.opciones_panel; });
+}
+async function peGuardarFechas(ev) {
+  ev?.preventDefault();
+  const e = peEmp(), f = pe.fechas;
+  if (!e || pe.ocupado) return;
+  const decir = (t) => { Object.assign(pe, { msg: t, mal: true }); pePintar(); };
+  if (!f.desde !== !f.hasta) return decir('La pausa necesita las dos fechas: desde y hasta.');
+  if (f.desde && f.hasta < f.desde) return decir('La pausa termina antes de empezar. Revisa las fechas.');
+  const nuevo = { pausa_desde: f.desde || null, pausa_hasta: f.hasta || null, panel_desde: f.panel || null };
+  await peHacer(() => db.rpc('admin_empresa_fechas', { p_empresa: e.id, p_pausa_desde: nuevo.pausa_desde, p_pausa_hasta: nuevo.pausa_hasta, p_panel_desde: nuevo.panel_desde }), () => Object.assign(e, nuevo));
+}
+function pePintar() {
+  const e = peEmp(), off = pe.ocupado ? 'disabled' : '', texto = 'text-base sm:text-sm';
+  const fecha = (k, t) => `<label class="block ${texto} text-slate-300">${t}<input type="date" id="pe-${k}" value="${esc(pe.fechas[k])}" oninput="pe.fechas.${k}=this.value" class="${FZ_CAMPO}"></label>`;
+  pintarConFoco($('pe-cuerpo'), (pe.falla ? `<p role="alert" class="${texto} text-rose-400 break-words">No se pudo cargar. ${esc(pe.falla)}</p><button type="button" class="${FZ_AZUL}" onclick="peCargar()">Reintentar</button>` : '')
+    + (!pe.lista ? (pe.falla ? '' : '<p class="text-base text-slate-400"><span class="esq">Cargando…</span></p>')
+    : `<label class="block ${texto} text-slate-300">Empresa<select id="pe-empresa" onchange="peElegir(this.value)" class="${FZ_CAMPO}" ${off}><option value="">Elige la empresa</option>${pe.lista.map(x => `<option value="${esc(x.id)}" ${x.id === pe.id ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select></label>`)
+    + `<p role="status" class="${texto} ${pe.mal ? 'text-rose-300' : 'text-emerald-300'} break-words empty:hidden">${esc(pe.msg)}</p>`
+    + (!e ? '' : `<div class="grid gap-x-10 gap-y-6 lg:grid-cols-2">${PE_GRUPOS.map(([titulo, ops]) => `<fieldset class="min-w-0"><legend class="font-semibold text-white">${titulo}</legend>${ops.map(([k, t, d]) => `
+      <label class="flex items-start gap-3 py-2 min-h-[44px] cursor-pointer"><input type="checkbox" id="pe-o-${k}" class="mt-1 w-5 h-5 shrink-0 accent-blue-500" ${e.opciones_panel.includes(k) ? 'checked' : ''} onchange="peCambiar('${k}', this.checked)" ${off}><span class="min-w-0"><span class="block text-base text-slate-100">${t}</span><span class="block ${texto} text-slate-400">${d}</span></span></label>`).join('')}</fieldset>`).join('')}
+      <form onsubmit="peGuardarFechas(event)" novalidate class="space-y-3 min-w-0"><h4 class="font-semibold text-white">Fechas</h4>
+        <p class="${texto} text-slate-400">En pausa no salen sus rutas ni sus servicios fijos, y no cuentan como faltas. No descuenta nada de su factura.</p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${fecha('desde', 'Pausa desde')}${fecha('hasta', 'Pausa hasta')}</div>
+        ${fecha('panel', 'Ve sus viajes desde (vacío: todos)')}
+        <button type="submit" id="pe-guardar" class="${FZ_AZUL}" ${off}>${pe.ocupado ? 'Guardando…' : 'Guardar fechas'}</button></form></div>`));
+}
+
+/* ---------- ¿Cómo hago…?: las tareas de la oficina, con sus pasos y el botón que abre la pantalla ---------- */
+// [grupo, [pregunta, pasos, pantalla, otras palabras para encontrarla]]
+const AYUDA_ADMIN = [
+  ['Viajes', [
+    ['Cargar un servicio extra', ['Toca «Cargar servicio extra» y elige la empresa.', 'Pon día, hora, de dónde a dónde y quiénes van.', 'Elige el chofer. Si es de fuera, escoge «Chofer externo» y escribe cuánto le pagas.'], 'gastos', 'viaje especial pedir nuevo'],
+    ['Cambiar o quitar el chofer de un extra', ['Busca el servicio en la lista.', 'Elige otro chofer y guarda. Solo se puede antes de que lo inicie.'], 'gastos', 'asignar soltar'],
+    ['Cambiar lo que cobra el chofer por un extra', ['Antes de terminar: en el servicio, toca «Pago del chofer», escribe el monto y guarda.', 'Ya terminado: en Pagar, abre su pago, busca el extra y toca «Cambiar monto».'], 'gastos', 'pagar monto tarifa'],
+    ['Cambiar lo que le cobro a la empresa por un extra', ['En el servicio, escribe «Le cobras a la empresa» y guarda.', 'Si ya terminó, está en «Poner precio a los servicios terminados».'], 'gastos', 'precio cobro'],
+    ['Armar la ruta de la tarde o de la noche', ['Elige el turno y el chofer.', 'Marca a los pasajeros y toca «Guardar ruta de hoy».'], 'tarde', 'montar regreso'],
+    ['Poner un chofer distinto solo por un día', ['En Hoy, toca la ruta.', 'Toca «Cambiar chofer solo hoy» y elige quién la hace.'], 'inicio', 'reemplazo falta enfermo accidente'],
+    ['Cambiar el chofer o los pasajeros de una ruta fija', ['Elige la empresa.', 'Escoge el chofer en la misma ruta, o abre «Pasajeros de una ruta» para cambiar la lista.'], 'rutas', 'editar orden paradas'],
+    ['Cambiar la hora de una ruta, o quitarla', ['Abre «Cambiar o quitar una ruta» y elige cuál.', 'Cambia la hora, el nombre, el destino o los días y guarda. O toca «Quitar ruta»: puedes volver a ponerla después.'], 'rutas', 'horario eliminar borrar salida dias'],
+    ['Crear una ruta nueva', ['Baja hasta «Nueva ruta» y ábrela.', 'Llena los datos y toca «Crear ruta». Después cárgale los pasajeros.'], 'rutas', 'agregar'],
+    ['Crear un viaje que se repite cada semana', ['En «Viajes que se repiten», toca «Agregar servicio fijo».', 'Marca los días, la hora, dónde lo busca y a dónde lo lleva. El pago al chofer está en «Más datos».'], 'rutas', 'limpieza señora fijo pausar'],
+    ['Registrar una ruta que el chofer hizo y no inició', ['En Hoy, abre «rutas sin salida registrada».', 'Toca «Registrar» en la que sí se hizo.'], 'inicio', 'olvidó iniciar'],
+    ['Terminar una ruta que el chofer dejó abierta', ['Abre «Quién se montó» y elige el día.', 'En esa ruta, toca «Terminar esta ruta».'], 'viajes', 'finalizar olvidó cerrar'],
+    ['Corregir quién se montó', ['Abre «Quién se montó» y elige el día.', 'Toca «Corregir quién se montó» y marca a cada persona. Si alguien tiene adicional de la tarde, se le suma o se le quita al chofer.'], 'viajes', 'abordaje subió'],
+    ['Decir que una empresa no trabaja unos días', ['Abre «Panel de cada empresa» y elige la empresa.', 'Pon «Pausa desde» y «Pausa hasta», y guarda.'], 'empresas', 'vacaciones feriado navidad pausa'],
+  ]],
+  ['Cobrar', [
+    ['Crear la factura de una empresa', ['Toca «Hacer una factura».', 'Elige la empresa y las fechas. Los extras terminados se suman desde «Viajes por sumar».'], 'facturas', 'nueva cobro recibo'],
+    ['Cambiar las fechas, la base o el número de una factura', ['Abre la factura.', 'Toca «Cambiar fechas, base o número». Si está cerrada, primero toca «Abrir para cambiarla».'], 'facturas', 'alargar periodo extender'],
+    ['Agregar o quitar un viaje de una factura', ['Abre la factura.', 'Usa «Agregar viaje», o «Editar» y «Borrar» en cada línea.'], 'facturas', 'renglon monto corregir'],
+    ['Cerrar una factura y recordar el pago', ['Abre la factura y toca «Cerrar factura». Ya no cambia y la empresa la ve.', 'Toca «Recordar por WhatsApp» para escribirle.'], 'facturas', 'enviar avisar'],
+    ['Marcar que una empresa ya pagó', ['Si cargó su comprobante, revísalo y toca «Confirmar pago».', 'Si te pagó por fuera, toca «Marcar pagada».'], 'facturas', 'comprobante pagada'],
+    ['Cambiar mis cuentas para que me paguen', ['Toca «Agregar método de pago» o «Editar» en el que ya tienes.'], 'metodos', 'banco pago movil zelle'],
+    ['Subirle el precio a una empresa', ['Toca «Editar» en la empresa y cambia «Tarifa base mensual» o «Tarifa por pasajero».', 'El precio nuevo vale desde que guardas: hazlo el día en que empieza.', 'Las facturas ya creadas no cambian solas.'], 'empresas', 'aumento tarifa'],
+  ]],
+  ['Pagar', [
+    ['Ver y corregir el pago de un chofer', ['Abre su pago para ver cada extra y cada descuento.', 'Toca «Cambiar monto» en el que haga falta.'], 'pagos', 'extras quincena'],
+    ['Marcar que ya le pagué a un chofer', ['Abre su pago y márcalo como pagado.', 'Carga el comprobante. A él le llega el aviso.'], 'pagos', 'comprobante pagado'],
+    ['Darle un adelanto o ponerle un descuento', ['Toca «+ Agregar», elige el chofer y pon el monto.', 'Se le resta en su próximo pago.'], 'adelantos', 'prestamo restar'],
+    ['Cambiar cuánto gana un chofer', ['Toca «Editar» en el chofer.', 'Cambia la base al mes, lo que cobra por extra o lo que cobra por kilómetro.'], 'conductores', 'base tarifa sueldo km'],
+    ['Pagarle más por llevar a una persona en la tarde', ['Toca «Editar» en el pasajero.', 'Pon «Adicional al chofer en la tarde». Se suma solo cuando el chofer marca que se montó.'], 'pasajeros', 'adicional extra'],
+    ['Anotar un gasto', ['Toca «+ Agregar» y pon la fecha, para qué fue y el monto.'], 'operativos', 'operativo'],
+  ]],
+  ['Personas', [
+    ['Agregar una empresa', ['Toca «Empresa nueva» y sigue los pasos. Puedes dejarla a la mitad y seguir después.'], 'empresas', 'cliente nuevo'],
+    ['Agregar un chofer', ['Toca «+ Agregar chofer» y llena sus datos.', 'Después ve a Accesos para que pueda entrar.'], 'conductores', 'nuevo'],
+    ['Agregar un pasajero', ['Toca «+ Agregar pasajero», elige la empresa y guarda.', 'Después márcalo en el mapa y súmalo a su ruta en «Rutas fijas».'], 'pasajeros', 'trabajador nuevo personal'],
+    ['Darle usuario a un chofer o a una empresa', ['Toca «Agregar a alguien» y sigue los tres pasos.'], 'accesos', 'correo entrar cuenta vincular enlazar'],
+    ['Alguien olvidó su contraseña', ['En la pantalla de entrada, que toque «¿Olvidaste tu contraseña?». Le llega un correo para poner otra.', 'Si no le llega, cámbiala tú en Supabase.'], 'accesos', 'clave recuperar'],
+    ['Quitarle el acceso a alguien', ['Busca a la persona y toca «Quitar acceso».'], 'accesos', 'despedir borrar bloquear'],
+    ['Cambiar lo que ve una empresa en su panel', ['Abre «Panel de cada empresa» y elige la empresa.', 'Marca o desmarca cada cosa. Se guarda al tocarla.'], 'empresas', 'opciones activar personalizar'],
+    ['Mover el punto de una casa o de la empresa', ['Toca arriba «Ubicar pasajeros».', 'Elige a la persona, toca su sitio en el mapa y guarda.', 'El punto de una empresa se marca en Empresas, al completar sus datos.'], 'pasajeros', 'ubicacion direccion mapa'],
+    ['Cargar cuándo vencen los papeles', ['Busca el chofer o el carro y pon la fecha.', 'El panel te avisa 30 días antes.'], 'papeles', 'licencia seguro'],
+  ]],
+  ['Cuidar el panel', [
+    ['Guardar una copia de mis datos', ['Toca «Descargar copia» y guarda el archivo en un sitio seguro.'], 'copia', 'respaldo seguridad'],
+    ['Saber quién cambió algo', ['Busca en la lista: dice quién, qué y cuándo.'], 'historial', 'error cambio'],
+  ]],
+];
+const AYUDA_FUERA = ['Dejar listo un precio nuevo para una fecha que viene: se cambia el mismo día en que empieza.', 'La forma de calcular los cobros de cada empresa.', 'El calendario de los cortes de cada quincena.', 'Las horas en que salen los avisos automáticos.', 'El diseño y las funciones nuevas del panel.', 'La app Fino Choferes.'];
+let ayBusca = '';
+function ayPintar() {
+  $('ay-buscar').value = ayBusca;
+  ayFiltrar(ayBusca);
+}
+function ayFiltrar(t) {
+  ayBusca = t;
+  const palabras = normTxt(t).split(/\s+/).filter(p => p.length > 2), va = (q) => palabras.every(p => normTxt(q[0] + ' ' + q[1].join(' ') + ' ' + q[3]).includes(p));
+  const grupos = AYUDA_ADMIN.map(([g, qs]) => [g, qs.filter(va)]).filter(x => x[1].length);
+  $('ay-lista').innerHTML = (grupos.map(([g, qs]) => `<section><h3 class="font-semibold text-white">${g}</h3><div class="divide-y divide-slate-800">${qs.map(q => `<details><summary class="cursor-pointer min-h-[44px] py-3 text-base text-slate-100">${q[0]}</summary>
+      <div class="pb-4 space-y-3"><ol class="list-decimal pl-5 space-y-2 text-base text-slate-300">${q[1].map(p => `<li>${p}</li>`).join('')}</ol><button type="button" class="${FZ_AZUL}" onclick="mostrar('${q[2]}')">Ir a ${esc(ayDonde(q[2]))}</button></div></details>`).join('')}</div></section>`).join('')
+    || '<p class="text-base text-slate-300">No hay nada con esas palabras. Prueba con una sola, por ejemplo «factura».</p>')
+    + (palabras.length ? '' : `<section class="space-y-2"><h3 class="font-semibold text-white">Lo que todavía no se cambia desde aquí</h3><ul class="list-disc pl-5 space-y-1 text-base text-slate-300">${AYUDA_FUERA.map(x => `<li>${x}</li>`).join('')}</ul></section>`);
+}
+// «Choferes» está en Pagar y en Personas: se dice de cuál se habla
+const ayDonde = (tab) => tab === 'pagos' ? 'Pagar a los choferes' : TABS.find(t => t[0] === tab)[1];
 
 /* ---------- Perfil del chofer: él ve lo suyo y cambia su teléfono; el administrador ve además pagos, avisos y calificaciones ---------- */
 const pfLinea = (t, v) => `<div class="py-2 sm:flex sm:justify-between sm:gap-4"><dt class="text-base sm:text-sm text-slate-400">${t}</dt><dd class="text-base text-slate-100 break-words min-w-0 sm:text-right">${v}</dd></div>`;
