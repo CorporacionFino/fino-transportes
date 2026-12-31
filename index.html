@@ -852,9 +852,9 @@
             <div class="tar-cola">
               <section id="hoy-saldo" aria-label="Lo que te deben y lo que debes">
                 <button type="button" onclick="irAFactura()"><span>Te deben</span><b id="hoy-deben">—</b></button>
-                <button type="button" onclick="mostrar('pagos')"><span>Debes a los choferes</span><b id="hoy-debes">—</b></button>
+                <button type="button" id="hoy-debes-ir" onclick="mostrar('pagos')"><span>Debes</span><b id="hoy-debes">—</b></button>
                 <p><span id="hoy-saldo-t">Te quedaría</span><b id="hoy-saldo-monto">—</b></p>
-                <small id="hoy-saldo-nota">Cuenta las facturas sin cobrar y los pagos guardados sin pagar.</small>
+                <small id="hoy-saldo-nota">Cuenta las facturas sin cobrar, los pagos guardados a choferes y los gastos sin pagar.</small>
               </section>
               <section id="hoy-mapa-caja" aria-label="Carros en el mapa"><div id="hoy-mapa"></div><p id="hoy-mapa-nota" role="status"></p></section>
               <div class="hoy-lista">
@@ -887,7 +887,8 @@
                 <section aria-labelledby="hoy-cobrar-t"><h3 id="hoy-cobrar-t">Por cobrar</h3><div id="hoy-cobrar"></div>
                   <button type="button" class="hoy-ir" onclick="irAFactura()">Cobrarle a una empresa</button></section>
                 <section aria-labelledby="hoy-pagar-t"><h3 id="hoy-pagar-t">Por pagar</h3><div id="hoy-pagar"></div>
-                  <button type="button" class="hoy-ir" onclick="mostrar('pagos')">Pagarle a un chofer</button></section>
+                  <button type="button" class="hoy-ir" onclick="mostrar('pagos')">Pagarle a un chofer</button>
+                  <button type="button" class="hoy-ir" onclick="mostrar('operativos')">Ver los gastos</button></section>
               </div>
               <section id="hoy-crece" aria-label="Cómo va el negocio"><div id="hoy-crec"></div></section>
               <section aria-labelledby="qn-titulo" class="hoy-mas">
@@ -2249,17 +2250,20 @@ const SECCIONES = {
   operativos: {
     tituloForm: ['Nuevo gasto operativo', 'Editar gasto operativo'],
     titulo: 'Gastos operativos', nuevo: 'gasto operativo', tabla: 'gastos_operativos', select: '*', orden: ['fecha', false],
-    resumen: (f) => [['Gastos', f.length], ['Monto total', usd(f.reduce((s, r) => s + Number(r.monto_usd || 0), 0)), '', 'text-rose-300']],
+    resumen: (f) => [['Gastos', f.length], ['Monto total', usd(f.reduce((s, r) => s + Number(r.monto_usd || 0), 0)), '', 'text-rose-300'],
+      ['Por pagar', usd(f.filter(r => !r.pagado).reduce((s, r) => s + Number(r.monto_usd || 0), 0)), 'toca «Ya lo pagué» al pagarlo', 'text-amber-300']],
     columnas: [
       ['Fecha', r => r.fecha], ['Categoría', r => r.categoria],
-      ['Descripción', r => r.descripcion], ['Monto', r => usd(r.monto_usd), r => Number(r.monto_usd || 0)],
+      ['Descripción', r => r.descripcion], ['Monto', r => usd(r.monto_usd), r => Number(r.monto_usd || 0)], ['Pagado', r => r.pagado ? 'Sí' : 'No'],
     ],
+    boton: (r) => r.pagado ? '' : `<button onclick="gastoPagado('${esc(r.id)}')" class="btn-fila text-blue-400 text-xs mr-3">Ya lo pagué</button>`,
     campos: [
       { k: 'fecha', l: 'Fecha', t: 'date', req: true },
       { k: 'categoria', l: 'Categoría', t: 'select', ops: () => opciones(['Publicidad','Internet y teléfono','Sistema y página web','Papelería','Comisiones bancarias','Chofer de fuera','Otro']), req: true },
       { k: 'descripcion', l: 'Descripción', t: 'text', req: true },
       { k: 'monto_usd', l: 'Monto (USD)', t: 'number', req: true },
       { k: 'empresa_id', l: 'De qué empresa fue (vacío: de todo el negocio)', t: 'select', ops: () => cat.empresas },
+      { k: 'pagado', l: 'Ya está pagado', t: 'checkbox', def: true },
     ],
   },
   adelantos: {
@@ -2810,9 +2814,11 @@ async function cargarMapaHoy() {
   if (puntos.length && !hoyMapa.encuadrado) { hoyMapa.encuadrado = true; hoyMapa.mapa.fitBounds(L.latLngBounds(puntos).pad(.3), { maxZoom: 14 }); }
 }
 // Lista corta de dinero por nombre, con su total
-function pintarSaldo(deben, debes, recibes = deben) {
+function pintarSaldo(deben, debes, recibes = deben, gastos = 0) {
+  $('hoy-debes-ir').onclick = () => mostrar(gastos && debes !== null && debes - gastos < .01 ? 'operativos' : 'pagos');
   const queda = recibes === null || debes === null ? null : Math.round((recibes - debes) * 100) / 100;
-  $('hoy-saldo-nota').textContent = 'Cuenta las facturas sin cobrar y los pagos guardados sin pagar.'
+  $('hoy-saldo-nota').textContent = 'Cuenta las facturas sin cobrar, los pagos guardados a choferes y los gastos sin pagar.'
+    + (gastos && debes !== null ? ' Debes ' + usd(debes - gastos) + ' a choferes y ' + usd(gastos) + ' en gastos.' : '')
     + (deben !== null && Math.abs(deben - recibes) >= .01 ? ' Al cambiar los bolívares recibes ' + usd(recibes) + ', y «Te quedaría» usa esa cifra.' : '');
   $('hoy-deben').textContent = deben === null ? '—' : usd(deben);
   $('hoy-debes').textContent = debes === null ? '—' : usd(debes);
@@ -4115,7 +4121,7 @@ async function cargarInicio() {
     db.from('facturas_conductores').select('id, conductor_id, desde, hasta, base_usd, extras_usd, descuentos_usd, neto_usd, costo_real_usd, tasa_bcv, tasa_binance, manual').eq('manual', true).lte('desde', tope).gte('hasta', dia),
   ]);
   const { desde: qDesde, hasta: qHasta } = rangoCuenta(dia, fe.data, pm.data), qIni = inicioCorte(qDesde, qHasta);
-  const [v, vAnt, vq, g, a, emps, chs, dnt, fr, fx, rp, rc, ts] = await Promise.all([
+  const [v, vAnt, vq, g, a, emps, chs, dnt, fr, fx, rp, rc, ts, gd] = await Promise.all([
     db.from('viajes').select('estado, es_viaje_extra, empresas(nombre)').gte('fecha', desde),
     db.from('viajes').select('estado, es_viaje_extra, empresas(nombre)').gte('fecha', desdeAnt).lte('fecha', hastaAnt),
     // También los que pasan a pagarse en esta quincena (fecha_pago)
@@ -4131,6 +4137,7 @@ async function cargarInicio() {
     pm.data?.length ? db.from('facturas_conductores_renglones').select('factura_id, tipo, monto_usd, empresa_id, viajes(monto_cobro_usd, adicional_de, solicitudes(servicio_fijo_id))').in('factura_id', pm.data.map(p => p.id)) : { data: [] },
     db.from('facturas_empresas_renglones').select('factura_id, viaje_id, fecha, monto_usd').gte('fecha', qIni).lte('fecha', qHasta),
     leerTasa(),
+    db.from('gastos_operativos').select('monto_usd').eq('pagado', false),   // de cualquier fecha: se deben hasta marcarlos
   ]);
   if (sesion !== sesionAdmin) return;   // salió mientras cargaba: no se pinta ninguna cifra
   // Al chofer solo se le paga por viaje lo extra (Evolve o viaje extra); lo demás lo cubre su base. Misma regla que las facturas.
@@ -4166,13 +4173,14 @@ async function cargarInicio() {
   $('hoy-queda-monto').textContent = $('qn-monto').textContent;
   $('hoy-queda-cuando').textContent = c.titulo + ' · día ' + c.diaN + ' de ' + c.diasTotal;
   $('hoy-queda-empresas').innerHTML = margenMal ? '' : (c.quedaEmpresas || []).map(x => `<li><span>${esc(x.nombre)}</span><span>${(x.monto < 0 ? '−' : '') + usd(Math.abs(x.monto))}</span></li>`).join('');
-  $('hoy-pagar').innerHTML = hoyCuentas((a.data || []).map(x => [x.conductores?.nombre || 'Chofer', costoPago(x)]), a.error, 'No debes pagos guardados.');
+  $('hoy-pagar').innerHTML = hoyCuentas([...(a.data || []).map(x => [x.conductores?.nombre || 'Chofer', costoPago(x)]), ...(gd.data || []).map(x => ['Gastos operativos', Number(x.monto_usd)])], a.error || gd.error, 'No debes nada guardado.');
   const porCobrar = await db.from('facturas_empresas').select('id, empresa_id, monto_usd').eq('pagada', false).eq('visible_cliente', true);   // los borradores no cuentan
   if (sesion !== sesionAdmin) return;
   const nombres = new Map((emps.data || []).map(e => [e.id, e.nombre]));
   const reales = new Map((fr.data || []).map(r => [r.factura_id, r.real_usd]));   // lo que de verdad entra al cambiar bolívares
   const sumar = (monto) => porCobrar.error ? null : (porCobrar.data || []).reduce((t, f) => t + Number(monto(f)), 0);
-  pintarSaldo(sumar(f => f.monto_usd), a.error ? null : adel, sumar(f => reales.get(f.id) ?? f.monto_usd));
+  const gastosDeben = (gd.data || []).reduce((t, x) => t + Number(x.monto_usd), 0);
+  pintarSaldo(sumar(f => f.monto_usd), a.error || gd.error ? null : adel + gastosDeben, sumar(f => reales.get(f.id) ?? f.monto_usd), gastosDeben);
   $('hoy-cobrar').innerHTML = hoyCuentas((porCobrar.data || []).map(f => [nombres.get(f.empresa_id) || 'Empresa', Number(f.monto_usd)]), porCobrar.error || emps.error, 'Ninguna factura por cobrar.');
   const fila = (titulo, signo, monto, detalle, destino) => `<button type="button" class="cuenta" onclick="mostrar('${destino}')">
       <span><b>${titulo}</b>${detalle ? '<small>' + esc(detalle) + '</small>' : ''}</span><span class="monto">${monto === null ? '—' : signo + usd(monto)}</span></button>`;
@@ -5704,6 +5712,13 @@ $('form-crud').addEventListener('submit', async (e) => {
   await cargarTabla();
 });
 
+async function gastoPagado(id) {
+  if (!await preguntar('¿Marcar este gasto como pagado? Dejará de contar en lo que debes.', 'Ya lo pagué')) return;
+  const { error } = await db.from('gastos_operativos').update({ pagado: true }).eq('id', id);
+  if (error) return alert('No se pudo guardar: ' + textoFallo(error));
+  await cargarTabla();
+}
+
 /* ---- Lista con resumen, buscador, filtro de estado y orden ---- */
 let ctxTabla = {}, ordenDir = 1, filtroEstado = 'todos';
 const normTxt = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -5777,7 +5792,7 @@ function aplicarFiltrosCrud() {
   const filaHtml = ({ r, i }) => `<tr class="border-b border-slate-800/60 hover:bg-slate-800/40">
         ${cols.map(([t, f]) => `<td data-label="${esc(t)}" class="px-3 py-2 whitespace-nowrap">${s.celda?.[t] ? s.celda[t](r) : esc(t === 'Fecha' ? fechaC(f(r, ctxTabla)) : f(r, ctxTabla))}</td>`).join('')}
         <td class="acciones px-3 py-2 text-right whitespace-nowrap">
-          <button onclick="editar(${i})" class="btn-fila text-blue-400 hover:text-blue-300 text-xs mr-3">Editar</button>
+          ${s.boton?.(r) || ''}<button onclick="editar(${i})" class="btn-fila text-blue-400 hover:text-blue-300 text-xs mr-3">Editar</button>
           <button onclick="borrar(${i})" class="btn-fila text-rose-400 hover:text-rose-300 text-xs">Borrar</button>
         </td></tr>`;
   $('tabla-cuerpo').innerHTML = !lista.length
@@ -5938,7 +5953,7 @@ const CAMPOS_HIST = {
   base_botinfy_usd: 'Base fija', tarifa_por_km_usd: 'Tarifa por km', tarifa_fija_servicio_usd: 'Tarifa fija por servicio',
   conductor_id: 'Chofer', vehiculo_id: 'Vehículo', vehiculo_asignado_id: 'Vehículo asignado', empresa_id: 'Empresa',
   placa: 'Placa', marca_modelo: 'Marca y modelo', combustible: 'Combustible', puestos: 'Puestos', kilometraje_actual: 'Kilometraje', proximo_cambio_aceite_km: 'Próximo cambio de aceite (km)',
-  fecha: 'Fecha', hora: 'Hora', categoria: 'Categoría', descripcion: 'Descripción', concepto: 'Concepto', monto_usd: 'Monto', liquidado: 'Descontado',
+  fecha: 'Fecha', hora: 'Hora', categoria: 'Categoría', descripcion: 'Descripción', concepto: 'Concepto', monto_usd: 'Monto', liquidado: 'Descontado', pagado: 'Pagado',
   estado: 'Estado', es_viaje_extra: 'Servicio extra', pasajeros: 'Pasajeros', origen: 'Origen', destino: 'Destino', distancia_km: 'Distancia (km)',
   monto_cobro_usd: 'Precio', monto_pago_conductor_usd: 'Pago al chofer', cobro_empresa_usd: 'Paga la empresa', pago_chofer_usd: 'Cobra el chofer',
   desde: 'Desde', hasta: 'Hasta', neto_usd: 'Neto', pagada: 'Pagado', pagada_en: 'Pagado el', numero: 'Número', motivo: 'Motivo', descuento_usd: 'Descuento',
@@ -11319,7 +11334,8 @@ const AYUDA_ADMIN = [
     ['Darle un adelanto o ponerle un descuento', ['Toca «+ Agregar», elige el chofer y pon el monto.', 'Se le resta en su próximo pago.'], 'adelantos', 'prestamo restar'],
     ['Cambiar cuánto gana un chofer', ['Toca «Editar» en el chofer.', 'Cambia la base al mes, lo que cobra por extra o lo que cobra por kilómetro.'], 'conductores', 'base tarifa sueldo km'],
     ['Pagarle más por llevar a una persona en la tarde', ['Toca «Editar» en el pasajero.', 'Pon «Adicional al chofer en la tarde». Se suma solo cuando el chofer marca que se montó.'], 'pasajeros', 'adicional extra'],
-    ['Anotar un gasto', ['Toca «+ Agregar» y pon la fecha, para qué fue y el monto.'], 'operativos', 'operativo'],
+    ['Anotar un gasto', ['Toca «+ Agregar» y pon la fecha, para qué fue y el monto.', 'Si todavía lo debes, quita la marca «Ya está pagado».'], 'operativos', 'operativo'],
+    ['Marcar un gasto como pagado', ['En el gasto, toca «Ya lo pagué». Deja de contar en lo que debes.'], 'operativos', 'operativo'],
   ]],
   ['Personas', [
     ['Agregar una empresa', ['Toca «Empresa nueva» y sigue los pasos. Puedes dejarla a la mitad y seguir después.'], 'empresas', 'cliente nuevo'],
