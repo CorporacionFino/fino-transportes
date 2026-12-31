@@ -10516,7 +10516,7 @@ function geFormDe(n) {
     forma: e?.forma_pago || 'dolares', precio: e?.tarifa_base_mensual_usd != null ? String(Number(e.tarifa_base_mensual_usd)) : '' };
   if (!id || !ge.datos) return null;
   if (n === 2) return { lista: '' };
-  if (n === 5) return { correo: '', nombre: '' };
+  if (n === 5) return { correo: '', clave: '', nombre: '' };
   if (n !== 4) return null;
   const x = geEstado(id);
   if (x.rutas.length && !x.listo[3]) return null;   // primero hay que arreglar las que hay
@@ -10674,12 +10674,14 @@ function geGuardarRuta() {
   });
 }
 
-// La contraseña la crea el dueño en Supabase: aquí solo se enlaza el correo, que no se anota en ningún registro
+// La contraseña la escribe el dueño: va directo al servidor y no se anota en ningún registro
 function geDarAcceso() {
-  const correo = ge.form.correo.trim(), nombre = ge.form.nombre.trim(), e = geEmp();
-  if (!/^\S+@\S+\.\S+$/.test(correo)) return geDecir('Escribe el correo completo. Por ejemplo: nombre@empresa.com');
-  if (!confirm(`¿Darle a ${correo} acceso al panel de ${e.nombre}?`)) return;
-  return geHacer(() => db.rpc('vincular_cliente', { p_correo: correo, p_empresa: e.id, p_nombre: nombre || null }));
+  const correo = ge.form.correo.trim().toLowerCase(), clave = ge.form.clave, nombre = ge.form.nombre.trim(), e = geEmp(), falta = usuarioFalta(correo, clave);
+  if (falta) return geDecir(falta);
+  return geHacer(async () => {
+    const r = await usuarioCrear(correo, clave, 'e', e.id, nombre);
+    return r.error ? r : { aviso: r.data };
+  });
 }
 
 // Abre «Rutas por empresa» en esta empresa
@@ -10702,8 +10704,6 @@ async function geEnlace() {
   if (actual === 'rutas' && empSel === id) verEnlaceEmpresa();
 }
 
-// Dirección partida a propósito: demo.html no carga si la página trae escrito el dominio de la base
-const GE_USUARIOS = () => `https://supabase${'.'}com/dashboard/project/${new URL(SUPABASE_URL).hostname.split('.')[0]}/auth/users`;
 const geLabel = 'block text-base sm:text-sm text-slate-300';
 const geTexto = (t, color = 'text-slate-400') => `<p class="text-base sm:text-sm ${color} break-words">${t}</p>`;
 const geBoton = (clase, id, accion, texto) => `<button type="button" id="${id}" class="${clase}" onclick="${accion}" ${ge.ocupado ? 'disabled' : ''}>${texto}</button>`;
@@ -10731,11 +10731,9 @@ function geFormHtml(n, x) {
       ${geTexto('El orden de recogida lo cambias en Rutas fijas.')}`;
   }
   if (n === 5) {
-    enviar = 'Darle acceso';
-    campos = `${geTexto('1. Crea su usuario en Supabase, con su correo y la contraseña que tú elijas.', 'text-slate-100')}
-      <a id="ge-supabase" href="${GE_USUARIOS()}" target="_blank" rel="noopener" class="${FZ_GRIS} inline-flex items-center">Abrir Supabase</a>
-      ${geTexto('2. Escribe aquí ese correo.', 'text-slate-100')}
-      ${geCampo('correo', 'Correo', 'type="email" inputmode="email" maxlength="120"')}${geCampo('nombre', 'Nombre a mostrar (opcional)', 'maxlength="80"')}`;
+    enviar = 'Crear usuario';
+    campos = geCampo('correo', 'Correo', 'type="email" inputmode="email" maxlength="120"') + claveHtml('ge-clave', 'Contraseña', 'ge.form.clave=this.value')
+      + geCampo('nombre', 'Nombre a mostrar (opcional)', 'maxlength="80"') + geTexto('Después envíale tú el correo y la contraseña.');
   }
   return `<form onsubmit="geGuardar(event)" novalidate class="space-y-3">${campos}
     <p role="alert" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(ge.err)}</p>
@@ -10786,13 +10784,36 @@ function gePintar() {
   $('p-crud').classList.toggle('ge-abierta', actual === 'empresas' && !!ge.v);
   const falla = !ge.falla ? '' : `<p role="alert" class="text-base sm:text-sm text-rose-400 break-words">No se pudieron cargar los datos. ${esc(ge.falla)}</p>${geBoton(FZ_AZUL, 'ge-reintentar', 'geCargar()', 'Reintentar')}`;
   ge.enfocar = pintarConFoco($('ge-cuerpo'), falla + (ge.v ? geGuiaHtml() : geListaHtml()), ge.enfocar);
+  if (ge.form && $('ge-clave')) $('ge-clave').value = ge.form.clave;
 }
 
 /* ---------- Accesos: quién puede entrar al panel (solo administrador) ---------- */
-const AC_NADA = () => ({ filas: null, choferes: [], empresas: [], falla: '', msg: '', mal: false, ocupado: false, quien: {} });
+// La contraseña nunca va dentro del HTML: se pone en el campo después de pintar
+const claveHtml = (id, texto, alEscribir) => `<div><label for="${id}" class="block text-base sm:text-sm text-slate-300">${texto}</label><div class="campo-clave"><input id="${id}" type="password" autocomplete="new-password" minlength="8" maxlength="72" aria-describedby="${id}-ayuda" oninput="${alEscribir}" class="${FZ_CAMPO}"><button type="button" data-clave="${id}" aria-pressed="false" aria-label="Ver la contraseña" onclick="verClave(this)">Ver</button></div>
+  <p id="${id}-ayuda" class="text-base sm:text-sm text-slate-400">Mínimo 8 caracteres.</p></div>`;
+const usuarioFalta = (correo, clave) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo) ? 'Escribe el correo completo. Por ejemplo: nombre@empresa.com' : clave.length < 8 ? 'La contraseña debe tener al menos 8 caracteres.' : '';
+async function usuarioPedir(cuerpo) {
+  let r, dijo = '';
+  try { r = await db.functions.invoke('usuarios', { body: cuerpo }); } catch (e) { r = { error: e }; }
+  if (!r.error && r.data?.ok) return r;
+  try { dijo = (await r.error.context.json()).error; } catch (e) {}
+  return { error: { message: dijo || 'no hubo respuesta. Revisa tu conexión y mira en Accesos si quedó creado antes de repetir.' } };
+}
+const usuarioEnlazar = (correo, tipo, quien, nombre) => tipo === 'c' ? db.rpc('admin_vincular_chofer', { p_correo: correo, p_conductor: quien }) : db.rpc('vincular_cliente', { p_correo: correo, p_empresa: quien, p_nombre: nombre || null });
+// Crea el usuario y dice de quién es. Si lo segundo falla, queda en «Falta decir quién es»
+async function usuarioCrear(correo, clave, tipo, quien, nombre) {
+  const r = await usuarioPedir({ accion: 'crear', correo, clave });
+  if (r.error) return r;
+  let v;
+  try { v = await usuarioEnlazar(correo, tipo, quien, nombre); } catch (e) { v = { error: e }; }
+  if (v.error) return { creado: r.data.id, error: { message: `el usuario se creó, pero falta decir quién es. Hazlo en Accesos. ${textoFallo(v.error)}` } };
+  return { data: `Listo. Ya puede entrar con ${correo}. Envíale tú la contraseña.` };
+}
+const AC_FORM = () => ({ correo: '', quien: '', clave: '' });
+const AC_NADA = () => ({ filas: null, choferes: [], empresas: [], falla: '', msg: '', mal: false, ocupado: false, quien: {}, abierto: '', err: '', form: AC_FORM() });
 const ac = { turno: 0, ...AC_NADA() };
 function acLimpiar() { ac.turno++; Object.assign(ac, AC_NADA()); $('ac-cuerpo').innerHTML = ''; }
-function acEntrar() { if (!ac.ocupado) ac.msg = ''; return acCargar(); }
+function acEntrar() { if (!ac.ocupado) Object.assign(ac, { msg: '', err: '', abierto: '', form: AC_FORM() }); return acCargar(); }
 async function acCargar() {
   const turno = ++ac.turno;
   ac.falla = ''; acPintar();
@@ -10806,9 +10827,52 @@ async function acCargar() {
   else Object.assign(ac, { filas: r[0].data || [], choferes: (r[1].data || []).filter(c => !c.perfil_id), empresas: r[2].data || [] });
   acPintar();
 }
+function acAbrir(cual) {
+  if (ac.ocupado) return;
+  Object.assign(ac, { abierto: ac.abierto === cual ? '' : cual, err: '', msg: '', form: AC_FORM() });
+  acPintar();
+  if (cual === 'nuevo') $('ac-de')?.focus();
+}
+const acDecir = (t) => { ac.err = t; acPintar(); };
+// Manda el formulario abierto: con un fallo se queda como estaba; si salió bien se cierra y se borra la contraseña
+async function acEnviar(tarea) {
+  const turno = ac.turno;
+  Object.assign(ac, { ocupado: true, err: '', msg: '' }); acPintar();
+  const r = await tarea();
+  if (turno !== ac.turno) { ac.ocupado = false; return; }
+  ac.ocupado = false;
+  if (r.error && !r.creado) ac.err = 'No se pudo: ' + (textoFallo(r.error) || 'revisa tu conexión.');
+  else {
+    if (r.creado) ac.quien[r.creado] = ac.form.quien;
+    Object.assign(ac, { abierto: '', form: AC_FORM(), mal: !!r.error, msg: r.error ? 'Atención: ' + r.error.message : r.data });
+  }
+  await acCargar();
+  $(ac.err ? 'ac-err' : 'ac-msg')?.scrollIntoView({ block: 'nearest' });
+}
+function acCrear(ev) {
+  ev?.preventDefault();
+  if (ac.ocupado || !ac.filas) return;
+  const { clave } = ac.form, correo = ac.form.correo.trim().toLowerCase(), [tipo, quien] = ac.form.quien.split(':'), ya = ac.filas.find(u => (u.correo || '').toLowerCase() === correo);
+  if (!quien) return acDecir('Elige para quién es.');
+  if (ya) return acDecir(ya.rol ? 'Ese correo ya lo usa ' + (ya.chofer || ya.empresa || ya.nombre || 'otra persona') + '.' : 'Ese correo ya tiene usuario. Está arriba, en «Falta decir quién es».');
+  const falta = usuarioFalta(correo, clave);
+  if (falta) return acDecir(falta);
+  return acEnviar(() => usuarioCrear(correo, clave, tipo, quien));
+}
+async function acCambiarClave(ev, id) {
+  ev?.preventDefault();
+  const u = ac.filas?.find(x => x.id === id), { clave } = ac.form;
+  if (!u || ac.ocupado) return;
+  if (clave.length < 8) return acDecir('La contraseña debe tener al menos 8 caracteres.');
+  if (!await preguntar(`¿Cambiarle la contraseña a ${u.correo}? La anterior deja de servir. Envíale tú la nueva.`, 'Cambiar')) return;
+  return acEnviar(async () => {
+    const r = await usuarioPedir({ accion: 'clave', usuario: id, clave });
+    return r.error ? r : { data: 'Contraseña cambiada. Envíasela tú a ' + u.correo + '.' };
+  });
+}
 async function acHacer(tarea) {
   const turno = ac.turno;
-  ac.ocupado = true; ac.msg = ''; acPintar();
+  Object.assign(ac, { ocupado: true, msg: '', err: '', abierto: '', form: AC_FORM() }); acPintar();
   let r;
   try { r = await tarea(); } catch (e) { r = { error: e }; }
   if (turno !== ac.turno) { ac.ocupado = false; return; }
@@ -10821,7 +10885,7 @@ async function acDar(id) {
   const nombre = (tipo === 'c' ? ac.choferes : ac.empresas).find(x => x.id === quien)?.nombre;
   if (!nombre) { ac.msg = 'Elige primero quién es ' + u.correo + '.'; ac.mal = true; return acPintar(); }
   if (!await preguntar(`¿Darle a ${u.correo} acceso como ${nombre}? ${tipo === 'c' ? 'Verá sus rutas y sus pagos.' : 'Verá el panel de esa empresa y sus facturas.'}`, 'Dar acceso')) return;
-  await acHacer(() => tipo === 'c' ? db.rpc('admin_vincular_chofer', { p_correo: u.correo, p_conductor: quien }) : db.rpc('vincular_cliente', { p_correo: u.correo, p_empresa: quien, p_nombre: null }));
+  await acHacer(() => usuarioEnlazar(u.correo, tipo, quien));
 }
 async function acQuitar(id) {
   const u = ac.filas?.find(x => x.id === id);
@@ -10831,23 +10895,29 @@ async function acQuitar(id) {
 function acPintar() {
   const off = ac.ocupado ? 'disabled' : '', filas = ac.filas || [], texto = 'text-base sm:text-sm';
   const entro = (u) => u.ultima_entrada ? 'Entró por última vez el ' + fechaC(new Date(u.ultima_entrada).toLocaleDateString('en-CA', { timeZone: 'America/Caracas' })) : 'Todavía no ha entrado';
-  const fila = (u) => `<li class="py-3 flex flex-wrap items-center justify-between gap-2"><div class="min-w-0"><p class="text-base font-semibold text-slate-100 break-words">${esc(u.chofer || u.empresa || u.nombre || u.correo)}</p>
-    <p class="${texto} text-slate-300 break-all">${esc(u.correo)}</p><p class="${texto} text-slate-400">${entro(u)}</p></div>${u.rol === 'admin' ? '' : `<button type="button" id="ac-quitar-${esc(u.id)}" class="${FZ_GRIS}" onclick="acQuitar('${esc(u.id)}')" ${off}>Quitar acceso</button>`}</li>`;
+  const err = `<p id="ac-err" role="alert" class="${texto} text-amber-300 break-words empty:hidden">${esc(ac.err)}</p>`;
+  const fila = (u) => { const id = esc(u.id), abierta = ac.abierto === u.id; return `<li class="py-3 space-y-3"><div class="flex items-center justify-between gap-3"><div class="min-w-0"><p class="text-base font-semibold text-slate-100 break-words">${esc(u.chofer || u.empresa || u.nombre || u.correo)}</p>
+    <p class="${texto} text-slate-300 break-all">${esc(u.correo)}</p><p class="${texto} text-slate-400">${entro(u)}</p></div>${u.rol === 'admin' ? '' : `<button type="button" id="ac-cambiar-${id}" class="${FZ_GRIS} shrink-0" aria-expanded="${abierta}" aria-label="${abierta ? 'Cerrar' : 'Cambiar'} ${esc(u.correo)}" onclick="acAbrir('${id}')" ${off}>${abierta ? 'Cerrar' : 'Cambiar'}</button>`}</div>
+    ${!abierta ? '' : `<form onsubmit="acCambiarClave(event, '${id}')" novalidate class="space-y-3">${claveHtml('ac-clave', 'Contraseña nueva', 'ac.form.clave=this.value')}${err}
+      <div class="flex flex-wrap gap-2"><button type="submit" id="ac-guardar-clave" class="${FZ_AZUL}" ${off}>${ac.ocupado ? 'Guardando…' : 'Guardar contraseña'}</button><button type="button" id="ac-quitar-${id}" class="${FZ_ROJO}" onclick="acQuitar('${id}')" ${off}>Quitar acceso</button></div></form>`}</li>`; };
   const lista = (titulo, rol) => { const x = filas.filter(u => u.rol === rol); return x.length ? `<section><h3 class="font-semibold text-white">${titulo}</h3><ul class="divide-y divide-slate-800">${x.map(fila).join('')}</ul></section>` : ''; };
   const nuevos = filas.filter(u => !u.rol), op = (t, v, elegido) => `<option value="${esc(v)}" ${v === elegido ? 'selected' : ''}>${esc(t)}</option>`;
+  const quienes = (elegido) => op('Elige', '', elegido) + (ac.choferes.length ? `<optgroup label="Choferes sin usuario">${ac.choferes.map(c => op(c.nombre, 'c:' + c.id, elegido)).join('')}</optgroup>` : '') + `<optgroup label="Empresas">${ac.empresas.map(e => op(e.nombre, 'e:' + e.id, elegido)).join('')}</optgroup>`;
   const nuevo = (u) => `<li class="py-3 space-y-2"><p class="text-base font-semibold text-slate-100 break-all">${esc(u.correo)}</p>
-    <label class="block ${texto} text-slate-300">¿Quién es?<select id="ac-quien-${esc(u.id)}" onchange="ac.quien['${esc(u.id)}']=this.value" class="${FZ_CAMPO}">${op('Elige', '', ac.quien[u.id] || '')}
-      ${ac.choferes.length ? `<optgroup label="Choferes sin usuario">${ac.choferes.map(c => op(c.nombre, 'c:' + c.id, ac.quien[u.id])).join('')}</optgroup>` : ''}<optgroup label="Empresas">${ac.empresas.map(e => op(e.nombre, 'e:' + e.id, ac.quien[u.id])).join('')}</optgroup></select></label>
+    <label class="block ${texto} text-slate-300">¿Quién es?<select id="ac-quien-${esc(u.id)}" onchange="ac.quien['${esc(u.id)}']=this.value" class="${FZ_CAMPO}">${quienes(ac.quien[u.id] || '')}</select></label>
     <button type="button" id="ac-dar-${esc(u.id)}" class="${FZ_AZUL}" onclick="acDar('${esc(u.id)}')" ${off}>Dar acceso</button></li>`;
+  const crear = ac.abierto !== 'nuevo' ? `<button type="button" id="ac-agregar" class="${FZ_AZUL}" onclick="acAbrir('nuevo')" ${off}>Crear usuario</button>` : `<form onsubmit="acCrear(event)" novalidate class="space-y-3" aria-labelledby="ac-titulo"><h3 id="ac-titulo" class="font-semibold text-white">Usuario nuevo</h3>
+    <label class="block ${texto} text-slate-300">¿Para quién es?<select id="ac-de" onchange="ac.form.quien=this.value" class="${FZ_CAMPO}">${quienes(ac.form.quien)}</select></label>
+    <label class="block ${texto} text-slate-300">Su correo<input id="ac-correo" type="email" inputmode="email" autocomplete="off" maxlength="120" value="${esc(ac.form.correo)}" oninput="ac.form.correo=this.value" class="${FZ_CAMPO}"></label>
+    ${claveHtml('ac-clave', 'Contraseña', 'ac.form.clave=this.value')}${err}
+    <div class="flex flex-wrap gap-2"><button type="submit" id="ac-crear" class="${FZ_AZUL}" ${off}>${ac.ocupado ? 'Creando…' : 'Crear usuario'}</button><button type="button" id="ac-cancelar" class="${FZ_GRIS}" onclick="acAbrir('nuevo')" ${off}>Cancelar</button></div></form>`;
   pintarConFoco($('ac-cuerpo'), (ac.falla ? `<p role="alert" class="${texto} text-rose-400 break-words">No se pudo cargar. ${esc(ac.falla)}</p><button type="button" class="${FZ_AZUL}" onclick="acCargar()">Reintentar</button>` : '')
-    + `<p role="status" class="${texto} ${ac.mal ? 'text-rose-300' : 'text-emerald-300'} break-words empty:hidden">${esc(ac.msg)}</p>`
+    + `<p id="ac-msg" role="status" class="${texto} ${ac.mal ? 'text-rose-300' : 'text-emerald-300'} break-words empty:hidden">${esc(ac.msg)}</p>`
     + (!ac.filas ? (ac.falla ? '' : '<p class="text-base text-slate-400"><span class="esq">Cargando…</span></p>') : `
     ${nuevos.length ? `<section><h3 class="font-semibold text-white">Falta decir quién es</h3><ul class="divide-y divide-slate-800">${nuevos.map(nuevo).join('')}</ul></section>` : ''}
-    <details><summary id="ac-agregar" class="${FZ_AZUL} inline-flex items-center cursor-pointer">Agregar a alguien</summary>
-      <ol class="list-decimal pl-5 pt-3 space-y-3 text-base text-slate-100"><li>Abre Supabase y toca «Add user», «Create new user».<br><a href="${GE_USUARIOS()}" target="_blank" rel="noopener" class="${FZ_GRIS} inline-flex items-center mt-2">Abrir Supabase</a></li>
-      <li>Escribe su correo y la contraseña que tú elijas. Deja marcado «Auto Confirm User» y guarda.</li>
-      <li>Vuelve aquí y toca «Actualizar». Saldrá su correo para que digas quién es.<br><button type="button" id="ac-actualizar" class="${FZ_GRIS} mt-2" onclick="acCargar()" ${off}>Actualizar</button></li></ol></details>
+    ${crear}
     ${lista('Choferes', 'conductor')}${lista('Empresas', 'cliente')}${lista('Administradores', 'admin')}`));
+  if ($('ac-clave')) $('ac-clave').value = ac.form.clave;
 }
 
 /* ---------- Panel de cada empresa: qué ve y sus fechas (solo administrador) ---------- */
@@ -10973,9 +11043,9 @@ const AYUDA_ADMIN = [
     ['Agregar una empresa', ['Toca «Empresa nueva» y sigue los pasos. Puedes dejarla a la mitad y seguir después.'], 'empresas', 'cliente nuevo'],
     ['Agregar un chofer', ['Toca «+ Agregar chofer» y llena sus datos.', 'Después ve a Accesos para que pueda entrar.'], 'conductores', 'nuevo'],
     ['Agregar un pasajero', ['Toca «+ Agregar pasajero», elige la empresa y guarda.', 'Después márcalo en el mapa y súmalo a su ruta en «Rutas fijas».'], 'pasajeros', 'trabajador nuevo personal'],
-    ['Darle usuario a un chofer o a una empresa', ['Toca «Agregar a alguien» y sigue los tres pasos.'], 'accesos', 'correo entrar cuenta vincular enlazar'],
-    ['Alguien olvidó su contraseña', ['En la pantalla de entrada, que toque «¿Olvidaste tu contraseña?». Le llega un correo para poner otra.', 'Si no le llega, cámbiala tú en Supabase.'], 'accesos', 'clave recuperar'],
-    ['Quitarle el acceso a alguien', ['Busca a la persona y toca «Quitar acceso».'], 'accesos', 'despedir borrar bloquear'],
+    ['Darle usuario a un chofer o a una empresa', ['Toca «Crear usuario» y elige para quién es.', 'Escribe su correo y la contraseña que tú elijas.', 'Envíale tú esos dos datos.'], 'accesos', 'correo entrar cuenta vincular enlazar crear clave'],
+    ['Alguien olvidó su contraseña', ['En la pantalla de entrada, que toque «¿Olvidaste tu contraseña?». Le llega un correo para poner otra.', 'Si no le llega, busca a la persona aquí, toca «Cambiar» y ponle una nueva.'], 'accesos', 'clave recuperar cambiar nueva'],
+    ['Quitarle el acceso a alguien', ['Busca a la persona, toca «Cambiar» y después «Quitar acceso».'], 'accesos', 'despedir borrar bloquear'],
     ['Cambiar lo que ve una empresa en su panel', ['Abre «Panel de cada empresa» y elige la empresa.', 'Marca o desmarca cada cosa. Se guarda al tocarla.'], 'empresas', 'opciones activar personalizar'],
     ['Mover el punto de una casa o de la empresa', ['Toca arriba «Ubicar pasajeros».', 'Elige a la persona, toca su sitio en el mapa y guarda.', 'El punto de una empresa se marca en Empresas, al completar sus datos.'], 'pasajeros', 'ubicacion direccion mapa'],
     ['Cargar cuándo vencen los papeles', ['Busca el chofer o el carro y pon la fecha.', 'El panel te avisa 30 días antes.'], 'papeles', 'licencia seguro'],
