@@ -8305,7 +8305,7 @@ async function pintarRutasDeAvisos() {
 async function cargarSolicitudes() {
   $('sol-filtros').innerHTML = [['Pendiente', 'Pendientes'], ['todas', 'Todas']].map(([k, t]) =>
     `<button type="button" aria-pressed="${solFiltro === k}" onclick="solFiltro='${k}'; cargarSolicitudes()" class="chip-ruta text-sm px-3 py-1 rounded-full border ${solFiltro === k ? 'chip-on' : ''}">${t}</button>`).join('');
-  let q = db.from('solicitudes').select('*, empresas(nombre, tarifa_por_pasajero_usd), extras_externos(pago_usd), extras_cobro(cobro_usd), extras_pago(pago_usd)').order('creado_en', { ascending: false }).limit(100);
+  let q = db.from('solicitudes').select('*, empresas(nombre, tarifa_por_pasajero_usd, categorias), extras_externos(pago_usd), extras_cobro(cobro_usd), extras_pago(pago_usd), extras_categoria(categoria)').order('creado_en', { ascending: false }).limit(100);
   if (solFiltro === 'Pendiente') q = q.eq('estado', 'Pendiente');
   const [{ data, error }, choferes] = await Promise.all([q, choferesExtra(), leerTarifasTrab()]);
   $('sol-lista').innerHTML = error ? `<li class="py-3 text-rose-400">No se pudo cargar: ${esc(textoFallo(error))} · Revisa tu conexión y vuelve a entrar.</li>`
@@ -8515,7 +8515,7 @@ function solicitudConAcciones(s, donde, choferes) {
       ? `<button type="button" onclick="resolverSolicitud('${esc(s.id)}','Aprobada',this)" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg transition">Aprobar</button>
          <button type="button" onclick="resolverSolicitud('${esc(s.id)}','Rechazada',this)" class="text-xs bg-rose-600 hover:bg-rose-500 text-white px-3 py-1.5 rounded-lg transition">Rechazar</button>`
       : `<button type="button" onclick="resolverSolicitud('${esc(s.id)}','Atendida',this)" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg transition">Marcar atendida</button>`}</div>`;
-  return itemSolicitud(s, true).replace(/<\/li>$/, () => controlChoferHtml(s, donde, choferes) + acciones + xnCobroHtml(s, donde) + xnPagoHtml(s, donde) + xnCancelarHtml(s) + '</li>');
+  return itemSolicitud(s, true).replace(/<\/li>$/, () => controlChoferHtml(s, donde, choferes) + acciones + xnCatHtml(s, donde) + xnCobroHtml(s, donde) + xnPagoHtml(s, donde) + xnCancelarHtml(s) + '</li>');
 }
 
 /* ---------- Pestaña Extras: servicios extra finalizados, para ponerles el precio ---------- */
@@ -8660,7 +8660,7 @@ let sxFiltro = 'proximos';
 async function cargarExtrasEmpresas() {
   $('sx-filtros').innerHTML = [['proximos', 'Pendientes y próximos'], ['todos', 'Todos']].map(([k, t]) =>
     `<button type="button" aria-pressed="${sxFiltro === k}" onclick="sxFiltro='${k}'; cargarExtrasEmpresas()" class="chip-ruta text-sm px-3 py-1 rounded-full border ${sxFiltro === k ? 'chip-on' : ''}">${t}</button>`).join('');
-  let q = db.from('solicitudes').select('*, empresas(nombre, tarifa_por_pasajero_usd), extras_externos(pago_usd), extras_cobro(cobro_usd), extras_pago(pago_usd)').eq('tipo', 'servicio_extra')
+  let q = db.from('solicitudes').select('*, empresas(nombre, tarifa_por_pasajero_usd, categorias), extras_externos(pago_usd), extras_cobro(cobro_usd), extras_pago(pago_usd), extras_categoria(categoria)').eq('tipo', 'servicio_extra')
     .order('fecha', { ascending: sxFiltro === 'proximos', nullsFirst: false }).order('creado_en', { ascending: false }).limit(100);
   if (sxFiltro === 'proximos') q = q.or(`estado.eq.Pendiente,fecha.gte.${hoy()}`).neq('estado', 'Rechazada');
   const [res, choferes] = await Promise.all([q, choferesExtra(), leerTarifasTrab()]), error = res.error;
@@ -8679,7 +8679,7 @@ async function cargarExtrasEmpresas() {
 /* ---------- Pestaña Extras: el administrador carga un servicio extra a nombre de una empresa ---------- */
 const XN_NADA = () => ({ form: null, empresas: null, choferes: [], pasajeros: [], tarifas: [], falla: '', msg: '', ocupado: false, enfocar: '' });
 const xn = { sesion: 0, ...XN_NADA() };
-function xnLimpiar() { xn.sesion++; Object.assign(xn, XN_NADA()); $('xn-cuerpo').innerHTML = ''; Object.keys(cobroExtra).forEach(k => delete cobroExtra[k]); }
+function xnLimpiar() { xn.sesion++; Object.assign(xn, XN_NADA()); $('xn-cuerpo').innerHTML = ''; Object.keys(cobroExtra).forEach(k => delete cobroExtra[k]); Object.keys(catExtra).forEach(k => delete catExtra[k]); }
 function xnEntrar() { if (!xn.ocupado) xn.msg = ''; xnPintar(); }
 const xnAMedias = () => !!(xn.form && (xn.form.empresa || xn.form.destino || xn.form.mensaje));
 const xnEmpresaDe = (id) => (xn.empresas || []).find(e => e.id === id);
@@ -8693,7 +8693,7 @@ async function xnNuevo() {
   let r;
   try {
     r = await Promise.all([
-      db.from('empresas').select('id, nombre, origen_predeterminado, conductor_habitual_id, tarifa_por_pasajero_usd').eq('activa', true).order('nombre'),
+      db.from('empresas').select('id, nombre, origen_predeterminado, conductor_habitual_id, tarifa_por_pasajero_usd, categorias').eq('activa', true).order('nombre'),
       db.from('pasajeros').select('id, nombre, empresa_id').eq('activo', true).order('nombre'),
       db.from('conductores').select('id, nombre, perfil_id').eq('activo', true).not('perfil_id', 'is', null).order('nombre'),
       db.from('tarifas_trabajador').select('pasajero_id, cobro_empresa_usd'),
@@ -8705,14 +8705,14 @@ async function xnNuevo() {
   if (error) xn.falla = 'No se pudo abrir: ' + (textoFallo(error) || 'revisa tu conexión.');
   else {
     [xn.empresas, xn.pasajeros, xn.choferes, xn.tarifas] = r.map(x => x.data || []);
-    xn.form = { empresa: '', fecha: hoy(), hora: '', ids: [], contar: false, num: '', origen: '', destino: '', conductor: '', externo: '', pago: '', cobro: '', mensaje: '', msg: '' };
+    xn.form = { empresa: '', fecha: hoy(), hora: '', ids: [], contar: false, num: '', origen: '', destino: '', conductor: '', externo: '', pago: '', cobro: '', categoria: '', mensaje: '', msg: '' };
     xn.enfocar = 'xn-empresa';
   }
   xnPintar();
 }
 function xnCancelar() { if (xn.ocupado) return; xn.form = null; xn.enfocar = 'xn-nuevo'; xnPintar(); }
 function xnEmpresa(id) {
-  Object.assign(xn.form, { empresa: id, ids: [], origen: xnEmpresaDe(id)?.origen_predeterminado || '' });
+  Object.assign(xn.form, { empresa: id, ids: [], categoria: '', origen: xnEmpresaDe(id)?.origen_predeterminado || '' });
   xn.form.contar = !xnPersonas().length;
   xn.form.conductor = xnHabitual()?.id || '';
   xnPintar();
@@ -8770,6 +8770,37 @@ function xnCobroHtml(s, donde) {
     <button type="submit" class="${FZ_GRIS}">${c == null ? 'Guardar monto' : 'Cambiar monto'}</button>
     <p role="status" class="w-full text-base sm:text-sm break-words empty:hidden ${aviso?.bien ? 'text-emerald-300' : 'text-rose-300'}">${aviso ? esc(aviso.aviso) : ''}</p></form>`;
 }
+/* ---------- Categoría del extra: con la que sale en la factura (solo empresas con lista propia) ---------- */
+const catExtra = {};   // el último aviso de cada servicio; sobrevive a la recarga
+const catPuesta = (s) => (Array.isArray(s.extras_categoria) ? s.extras_categoria[0] : s.extras_categoria)?.categoria || '';
+const catOpciones = (lista, elegida) => `<option value="">Sin categoría</option>${(elegida && !lista.includes(elegida) ? lista.concat(elegida) : lista).map(c => `<option value="${esc(c)}" ${c === elegida ? 'selected' : ''}>${esc(c)}</option>`).join('')}`;
+function xnCatHtml(s, donde) {
+  const lista = s.empresas?.categorias || [];
+  if (s.tipo !== 'servicio_extra' || !lista.length || s.servicio_fijo_id || s.estado === 'Rechazada' || s.respuesta === CANCELADA_C) return '';
+  const v = catExtra[s.id], aviso = v && Date.now() - v.t < 60000 ? v : null, id = 'cat-' + donde + '-' + s.id;
+  return `<div class="w-full flex flex-wrap items-center gap-2 pt-1">
+    <label for="${esc(id)}" class="text-base sm:text-sm text-slate-300">Categoría</label>
+    <select id="${esc(id)}" data-antes="${esc(catPuesta(s))}" onchange="xnCatGuardar(this, '${esc(s.id)}')" class="max-w-full min-h-[44px] bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm text-white">${catOpciones(lista, catPuesta(s))}</select>
+    <p role="status" class="w-full text-base sm:text-sm break-words empty:hidden ${aviso?.bien ? 'text-emerald-300' : 'text-rose-300'}">${aviso ? esc(aviso.aviso) : ''}</p></div>`;
+}
+// Se guarda al elegirla
+async function xnCatGuardar(caja, id) {
+  const categoria = caja.value;
+  caja.disabled = true;
+  let data, error;
+  try { ({ data, error } = await db.rpc('admin_extra_categoria', { p_id: id, p_categoria: categoria })); } catch (e) { error = e; }
+  caja.disabled = false;
+  if (error) {
+    caja.value = caja.dataset.antes;
+    const p = caja.parentElement.querySelector('[role=status]');
+    p.className = 'w-full text-base sm:text-sm break-words text-rose-300';
+    p.textContent = 'No se pudo guardar: ' + (textoFallo(error) || 'revisa tu conexión.');
+    return;
+  }
+  catExtra[id] = { aviso: data === 'factura' ? 'Guardada. La factura ya la muestra.' : 'Guardada. Así saldrá en la factura.', bien: true, t: Date.now() };
+  if (actual === 'gastos') cargarExtrasEmpresas(); else cargarSolicitudes();
+}
+
 /* ---------- Lo que cobra el chofer por un extra, antes de que termine ---------- */
 const pagoPuesto = (s) => (Array.isArray(s.extras_pago) ? s.extras_pago[0] : s.extras_pago)?.pago_usd ?? null;
 const pagoExtra = {};   // lo escrito y el último aviso de cada servicio; sobreviven a la recarga
@@ -8863,8 +8894,13 @@ async function xnGuardar(ev) {
     if (error) throw error;
     if (sesion !== xn.sesion) return;
     const s = (Array.isArray(data) ? data[0] : data) || {}, chofer = xn.choferes.find(c => c.id === s.aceptada_por);
+    // el servicio ya quedó cargado: si la categoría falla, se avisa y se pone en la lista
+    let sinCategoria = false;
+    if (v.categoria) { try { sinCategoria = !!(await db.rpc('admin_extra_categoria', { p_id: s.id, p_categoria: v.categoria })).error; } catch (e) { sinCategoria = true; } }
+    if (sesion !== xn.sesion) return;
     xn.msg = 'Cargado: ' + emp + ', ' + fechaC(v.fecha) + ' a las ' + hora(v.hora) + '. '
-      + (externo ? 'Lo lleva ' + externo + ', chofer externo: avísale tú, porque no entra al panel. Su pago va a Gastos operativos.' : chofer ? 'Lo lleva ' + chofer.nombre + '. ' + textoLeLlega(chofer.perfil_id) : 'Está sin chofer: lo toma el primero que lo acepte.');
+      + (externo ? 'Lo lleva ' + externo + ', chofer externo: avísale tú, porque no entra al panel. Su pago va a Gastos operativos.' : chofer ? 'Lo lleva ' + chofer.nombre + '. ' + textoLeLlega(chofer.perfil_id) : 'Está sin chofer: lo toma el primero que lo acepte.')
+      + (sinCategoria ? ' La categoría no se guardó: elígela abajo, en la lista.' : '');
     xn.form = null; xn.enfocar = 'xn-nuevo';
     if (actual === 'gastos') cargarExtrasEmpresas();
   } catch (e) { falla = 'No se pudo cargar: ' + (textoFallo(e) || 'revisa tu conexión.'); }
@@ -8889,6 +8925,7 @@ function xnFormHtml() {
     ${v.conductor !== 'otra' ? '' : `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${campo('externo', 'Nombre del chofer externo', 'text', 'maxlength="80"')}${campo('pago', 'Cuánto le pagas ($ a tasa BCV)', 'text', 'inputmode="decimal"')}</div>
     <p class="text-base sm:text-sm text-slate-400">Ese pago va a Gastos operativos. La empresa ve el nombre, no el pago.</p>`}
     <div id="xn-cobro-caja">${xnCobroCampo()}</div>
+    ${!xnEmpresaDe(v.empresa)?.categorias?.length ? '' : `<label class="${rotulo}">Categoría en la factura (opcional)<select id="xn-categoria" onchange="xn.form.categoria=this.value" class="${FZ_CAMPO}">${catOpciones(xnEmpresaDe(v.empresa).categorias, v.categoria)}</select></label>`}
     ${campo('mensaje', 'Nota para el chofer (opcional)', 'text', 'maxlength="1000"')}`;
   return `<form id="xn-form" onsubmit="xnGuardar(event)" novalidate class="space-y-3">
     <h3 class="font-semibold text-white">Cargar servicio extra</h3>
@@ -11106,6 +11143,7 @@ function pePintar() {
 // [grupo, [pregunta, pasos, pantalla, otras palabras para encontrarla]]
 const AYUDA_ADMIN = [
   ['Viajes', [
+    ['Poner categoría a un servicio extra', ['Al cargarlo, elige «Categoría en la factura».', 'Si ya está cargado, búscalo en la lista y cambia «Categoría»: se guarda sola.', 'Solo sale en las empresas que tienen lista de categorías en su factura.'], 'gastos', 'categoria categorizar extra factura'],
     ['Cargar un servicio extra', ['Toca «Cargar servicio extra» y elige la empresa.', 'Pon día, hora, de dónde a dónde y quiénes van.', 'Elige el chofer. Si es de fuera, escoge «Chofer externo» y escribe cuánto le pagas.'], 'gastos', 'viaje especial pedir nuevo'],
     ['Cambiar o quitar el chofer de un extra', ['Busca el servicio en la lista.', 'Elige otro chofer y guarda. Solo se puede antes de que lo inicie.'], 'gastos', 'asignar soltar'],
     ['Cambiar lo que cobra el chofer por un extra', ['Antes de terminar: en el servicio, toca «Pago del chofer», escribe el monto y guarda.', 'Ya terminado: en Pagar, abre su pago, busca el extra y toca «Cambiar monto».'], 'gastos', 'pagar monto tarifa'],
