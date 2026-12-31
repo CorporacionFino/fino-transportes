@@ -5799,7 +5799,7 @@ const CAMPOS_HIST = {
   estado: 'Estado', es_viaje_extra: 'Servicio extra', pasajeros: 'Pasajeros', origen: 'Origen', destino: 'Destino', distancia_km: 'Distancia (km)',
   monto_cobro_usd: 'Precio', monto_pago_conductor_usd: 'Pago al chofer', cobro_empresa_usd: 'Paga la empresa', pago_chofer_usd: 'Cobra el chofer',
   desde: 'Desde', hasta: 'Hasta', neto_usd: 'Neto', pagada: 'Pagado', pagada_en: 'Pagado el', numero: 'Número', motivo: 'Motivo', descuento_usd: 'Descuento',
-  forma_pago: 'Forma de pago', real_usd: 'Recibido de verdad', tasa_cobro: 'Tasa de cobro', manual: 'Cargado a mano', total_bs: 'Total en Bs', tasa_bcv: 'Tasa BCV', tasa_binance: 'Tasa Binance', costo_real_usd: 'Costo real', tipo: 'Tipo', extras_usd: 'Extras', descuentos_usd: 'Descuentos',
+  categorias: 'Categorías de factura', forma_pago: 'Forma de pago', real_usd: 'Recibido de verdad', tasa_cobro: 'Tasa de cobro', manual: 'Cargado a mano', total_bs: 'Total en Bs', tasa_bcv: 'Tasa BCV', tasa_binance: 'Tasa Binance', costo_real_usd: 'Costo real', tipo: 'Tipo', extras_usd: 'Extras', descuentos_usd: 'Descuentos',
   base_usd: 'Base', vence: 'Vence', visible_cliente: 'La empresa la ve', cerrada_en: 'Cerrada', archivo: 'Archivo', comprobante: 'Comprobante', orden: 'Orden',
   fecha_pago: 'Se paga en la quincena del', pago_resuelto: 'Pago resuelto aparte', cobro_resuelto: 'Cobro resuelto aparte',
   titular: 'Titular', documento: 'Cédula o RIF', banco: 'Banco', cuenta: 'Cuenta', correo: 'Correo', nota: 'Nota', empresa_ids: 'Empresas que lo ven', metodo: 'Método', referencia: 'Referencia',
@@ -9339,7 +9339,7 @@ function abrirArchivo(est, pagadas, id) {
 
 /* ---------- Facturas de empresas: administrador ---------- */
 const fzFormVacio = () => ({ fecha: '', categoria: '', otra: false, texto: '', descripcion: '', monto: '' });
-const FZ_NADA = () => ({ unir: null, lista: null, reales: [], pagos: [], fallaPagos: '', rechazo: null, msgPago: '', enlacePago: '', empresas: [], falla: '', abierta: null, renglones: null, fallaDetalle: '', categorias: [], form: fzFormVacio(), editando: null, nueva: null, datos: null, msgDatos: '', enlace: '', msg: '', msgForm: '', msgAccion: '', enfocar: '', aviso: null, arch: archNada(), mas: null });
+const FZ_NADA = () => ({ unir: null, lista: null, reales: [], pagos: [], fallaPagos: '', rechazo: null, msgPago: '', enlacePago: '', empresas: [], falla: '', abierta: null, renglones: null, fallaDetalle: '', categorias: [], catEdit: null, msgCat: '', form: fzFormVacio(), editando: null, nueva: null, datos: null, msgDatos: '', enlace: '', msg: '', msgForm: '', msgAccion: '', enfocar: '', aviso: null, arch: archNada(), mas: null });
 const fz = { turno: 0, turnoDetalle: 0, ocupado: false, ...FZ_NADA() };
 const fzActual = () => fz.lista?.find(f => f.id === fz.abierta) || null;
 const fzEmpresa = (id) => fz.empresas.find(e => e.id === id);
@@ -9358,7 +9358,7 @@ async function fzCargar() {
   let em, fa, re;
   try {
     [em, fa, re] = await Promise.all([
-      db.from('empresas').select('id, nombre, rif, razon_social, domicilio_fiscal, persona_contacto, telefono, tarifa_base_mensual_usd, activa, forma_pago, opciones_panel').order('nombre'),
+      db.from('empresas').select('id, nombre, rif, razon_social, domicilio_fiscal, persona_contacto, telefono, tarifa_base_mensual_usd, activa, forma_pago, opciones_panel, categorias').order('nombre'),
       db.from('facturas_empresas').select(FZ_COLUMNAS).order('desde', { ascending: false }),
       db.from('facturas_empresas_real').select(FZ_REAL),
       fzLeerPagos(turno),
@@ -9390,7 +9390,8 @@ async function fzDetalle() {
   if (error) { fz.fallaDetalle = textoFallo(error) || 'Revisa tu conexión.'; return fzPintar(); }
   fz.fallaDetalle = ''; fz.renglones = r.data || [];
   const usadas = [...new Set([...(c.data || []), ...fz.renglones].map(x => x.categoria).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-  fz.categorias = usadas.length ? usadas : [...FZ_CATEGORIAS];
+  const propias = fzEmpresa(f.empresa_id)?.categorias || [];   // su lista, en su orden
+  fz.categorias = propias.length ? [...propias] : usadas.length ? usadas : [...FZ_CATEGORIAS];
   if (!fz.editando && !fzEnPeriodo(f, fz.form.fecha)) fz.form.fecha = fzFechaPropuesta(f);
   fzPintar();
 }
@@ -9401,7 +9402,7 @@ function fzFechaPropuesta(f, ultima = '') {
 }
 async function fzAbrir(id) {
   if (fz.ocupado) return;
-  if (fz.abierta !== id) { fz.renglones = null; fz.form = fzFormVacio(); fz.editando = null; fz.datos = null; fz.rechazo = null; }
+  if (fz.abierta !== id) { fz.catEdit = null; fz.msgCat = ''; fz.renglones = null; fz.form = fzFormVacio(); fz.editando = null; fz.datos = null; fz.rechazo = null; }
   fz.msgPago = ''; fz.enlacePago = '';
   fz.abierta = id; fz.nueva = null; fz.aviso = null; fz.msg = ''; fz.msgForm = ''; fz.msgDatos = ''; fz.msgAccion = ''; fz.enlace = ''; fz.fallaDetalle = '';
   fzPintar();
@@ -9544,6 +9545,48 @@ function fzCategoria(i) {
   if (fz.ocupado) return;
   fz.form.otra = i < 0; fz.form.categoria = i < 0 ? '' : fz.categorias[i]; fz.msgForm = '';
   fz.enfocar = i < 0 ? 'fz-otra' : ''; fzPintar();
+}
+// Lista de categorías de cada empresa, una por línea
+function fzCatAbrir() {
+  if (fz.ocupado) return;
+  fz.catEdit = fz.categorias.join('\n'); fz.msgCat = ''; fz.enfocar = 'fz-cats'; fzPintar();
+}
+function fzCatCerrar() { if (fz.ocupado) return; fz.catEdit = null; fz.msgCat = ''; fzPintar(); }
+async function fzCatGuardar() {
+  const f = fzActual();
+  if (!f || fz.ocupado || fz.catEdit === null) return;
+  const lista = [];
+  for (const c of fz.catEdit.split('\n').map(x => x.trim().replace(/\s+/g, ' ')).filter(Boolean)) {
+    if (c.length > 40) { fz.msgCat = '«' + c.slice(0, 30) + '…» es muy larga (máximo 40 letras).'; return fzPintar(); }
+    if (!lista.some(x => x.toLowerCase() === c.toLowerCase())) lista.push(c);
+  }
+  fz.ocupado = true; fz.msgCat = ''; fzPintar();
+  try {
+    const { data, error } = await db.from('empresas').update({ categorias: lista.length ? lista : null }).eq('id', f.empresa_id).select('id');
+    if (error) throw error;
+    if (!data?.length) throw new Error('no se guardó');
+    const e = fzEmpresa(f.empresa_id); if (e) e.categorias = lista.length ? lista : null;
+    fz.catEdit = null;
+    if (lista.length) fz.categorias = [...lista];
+    if (!fz.form.otra && !fz.categorias.includes(fz.form.categoria)) fz.form.categoria = '';
+  } catch (e) { fz.msgCat = 'No se pudo: ' + (textoFallo(e) || 'revisa tu conexión.'); }
+  fz.ocupado = false; fzPintar();
+  if (fz.catEdit === null && !lista.length) await fzDetalle();
+}
+// Pocas: botones. Muchas: una lista desplegable, para no amontonar
+function fzCatHtml() {
+  const v = fz.form;
+  if (fz.catEdit !== null) return `<div class="space-y-2"><label class="block text-base sm:text-sm text-slate-300">Categorías de esta empresa, una por línea<textarea id="fz-cats" rows="10" oninput="fz.catEdit=this.value" class="${FZ_CAMPO}">${esc(fz.catEdit)}</textarea></label>
+    <p role="status" class="text-base sm:text-sm text-amber-300 break-words">${esc(fz.msgCat)}</p>
+    <div class="flex flex-wrap gap-2">${fzBoton(FZ_AZUL, 'fzCatGuardar()', fz.ocupado ? 'Guardando…' : 'Guardar categorías')}${fzBoton(FZ_GRIS, 'fzCatCerrar()', 'Cancelar')}</div></div>`;
+  const chip = (i, texto, on) => `<button type="button" aria-pressed="${on}" onclick="fzCategoria(${i})" class="chip-ruta ${on ? 'chip-on' : ''} min-h-[44px] max-w-full break-words px-4 py-2 rounded-full border text-base sm:text-sm" ${fz.ocupado ? 'disabled' : ''}>${esc(texto)}</button>`;
+  const i = v.otra ? -1 : fz.categorias.indexOf(v.categoria);
+  const elegir = fz.categorias.length > 6
+    ? `<label class="block text-base sm:text-sm text-slate-300">Categoría<select id="fz-cat" onchange="if (this.value !== '') fzCategoria(Number(this.value))" class="${FZ_CAMPO}" ${fz.ocupado ? 'disabled' : ''}><option value="" ${!v.otra && i < 0 ? 'selected' : ''}>Elige una</option>${fz.categorias.map((c, k) => `<option value="${k}" ${!v.otra && k === i ? 'selected' : ''}>${esc(c)}</option>`).join('')}<option value="-1" ${v.otra ? 'selected' : ''}>Otra…</option></select></label>`
+    : `<p class="text-base sm:text-sm text-slate-300 mb-1">Categoría</p><div role="group" aria-label="Categoría" class="flex flex-wrap gap-2">${fz.categorias.map((c, k) => chip(k, c, k === i)).join('')}${chip(-1, 'Otra', v.otra)}</div>`;
+  return `<div>${elegir}
+      ${v.otra ? `<label class="block text-base sm:text-sm text-slate-300 mt-2">Nombre de la categoría<input id="fz-otra" value="${esc(v.texto)}" oninput="fz.form.texto=this.value" class="${FZ_CAMPO}" maxlength="40"></label>` : ''}
+      <button type="button" onclick="fzCatAbrir()" class="min-h-[44px] text-base sm:text-sm text-slate-400 underline" ${fz.ocupado ? 'disabled' : ''}>Cambiar categorías</button></div>`;
 }
 async function fzGuardarRenglon(ev) {
   ev?.preventDefault();
@@ -9781,13 +9824,11 @@ function fzEstadoHtml(f) {
 }
 function fzFormHtml(f) {
   const v = fz.form;
-  const chip = (i, texto, on) => `<button type="button" aria-pressed="${on}" onclick="fzCategoria(${i})" class="chip-ruta ${on ? 'chip-on' : ''} min-h-[44px] max-w-full break-words px-4 py-2 rounded-full border text-base sm:text-sm" ${fz.ocupado ? 'disabled' : ''}>${esc(texto)}</button>`;
   const campo = (id, k, mas) => `<input id="${id}" value="${esc(v[k])}" oninput="fz.form.${k}=this.value" class="${FZ_CAMPO}" ${mas}>`;
   return `<form onsubmit="fzGuardarRenglon(event)" novalidate class="border border-slate-800 rounded-xl p-3 space-y-3">
     <h4 class="font-semibold text-white">${fz.editando ? 'Editar viaje' : 'Agregar viaje'}</h4>
     <label class="block text-base sm:text-sm text-slate-300">Fecha${campo('fz-fecha', 'fecha', 'type="date"')}</label>
-    <div><p class="text-base sm:text-sm text-slate-300 mb-1">Categoría</p><div role="group" aria-label="Categoría" class="flex flex-wrap gap-2">${fz.categorias.map((c, i) => chip(i, c, !v.otra && v.categoria === c)).join('')}${chip(-1, 'Otra', v.otra)}</div>
-      ${v.otra ? `<label class="block text-base sm:text-sm text-slate-300 mt-2">Nombre de la categoría${campo('fz-otra', 'texto', 'maxlength="40"')}</label>` : ''}</div>
+    ${fzCatHtml()}
     <label class="block text-base sm:text-sm text-slate-300">Descripción${campo('fz-desc', 'descripcion', 'maxlength="200"')}</label>
     <label class="block text-base sm:text-sm text-slate-300">Monto ($)${campo('fz-monto', 'monto', 'inputmode="decimal" autocomplete="off"')}</label>
     <p role="status" class="text-base sm:text-sm text-amber-300 break-words">${esc(fz.msgForm)}</p>
@@ -11081,6 +11122,7 @@ const AYUDA_ADMIN = [
     ['Decir que una empresa no trabaja unos días', ['Abre «Panel de cada empresa» y elige la empresa.', 'Pon «Pausa desde» y «Pausa hasta», y guarda.'], 'empresas', 'vacaciones feriado navidad pausa'],
   ]],
   ['Cobrar', [
+    ['Cambiar las categorías de los viajes de una factura', ['Abre la factura y, debajo de «Categoría», toca «Cambiar categorías».', 'Escribe una por línea y toca «Guardar categorías». Cada empresa tiene las suyas y no cambia lo que ya está anotado.'], 'facturas', 'categoria tipo viaje lista factura'],
     ['Unir dos facturas de la misma empresa', ['Toca «Unir facturas». Sale cuando una empresa tiene dos o más sin pagar.', 'Deja marcadas las que quieras juntar, toca «Unir» y confirma. Queda una sola con todos sus viajes; no se puede deshacer.', 'No se unen las semanales, las pagadas, las cerradas ni dos con base fija de quincenas distintas.'], 'facturas', 'juntar combinar fusionar sumar factura'],
     ['Crear la factura de una empresa', ['Toca «Hacer una factura».', 'Elige la empresa y las fechas. Los extras terminados se suman desde «Viajes por sumar».'], 'facturas', 'nueva cobro recibo'],
     ['Cambiar las fechas, la base o el número de una factura', ['Abre la factura.', 'Toca «Cambiar fechas, base o número». Si está cerrada, primero toca «Abrir para cambiarla».'], 'facturas', 'alargar periodo extender'],
