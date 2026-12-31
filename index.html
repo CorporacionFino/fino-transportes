@@ -3727,10 +3727,10 @@ function ponerCorteHoy(mes, sel, completo) {
   sel.value = String(llenarCortes(sel, mes.value, completo).findIndex(c => c.desde === q.desde) + 1);
 }
 // El rango lo pone el pago a chofer cargado a mano que cubre hoy; si no hay, la factura de empresa vigente más larga que dure 10 días o más
-// (contando los dos extremos: una semanal no es la quincena); si no, la quincena de siempre
+// y 16 como mucho (contando los dos extremos: ni una semanal ni varias unidas son la quincena); si no, la quincena de siempre
 function rangoCuenta(dia, facturas, pagos) {
   const doc = (pagos || []).filter(d => cubre(d, dia)).sort(masNuevo)[0]
-    || (facturas || []).filter(d => cubre(d, dia) && (Date.parse(d.hasta) - Date.parse(d.desde)) / 86400000 + 1 >= 10).sort(masLargo)[0];
+    || (facturas || []).filter(d => { const n = (Date.parse(d.hasta) - Date.parse(d.desde)) / 86400000 + 1; return cubre(d, dia) && n >= 10 && n <= 16; }).sort(masLargo)[0];
   return doc ? { desde: doc.desde, hasta: doc.hasta } : quincenaCorte(dia);
 }
 // Los documentos que mandan hoy, por empresa o por chofer (si se cruzan dos, el de período más nuevo)
@@ -9339,7 +9339,7 @@ function abrirArchivo(est, pagadas, id) {
 
 /* ---------- Facturas de empresas: administrador ---------- */
 const fzFormVacio = () => ({ fecha: '', categoria: '', otra: false, texto: '', descripcion: '', monto: '' });
-const FZ_NADA = () => ({ lista: null, reales: [], pagos: [], fallaPagos: '', rechazo: null, msgPago: '', enlacePago: '', empresas: [], falla: '', abierta: null, renglones: null, fallaDetalle: '', categorias: [], form: fzFormVacio(), editando: null, nueva: null, datos: null, msgDatos: '', enlace: '', msg: '', msgForm: '', msgAccion: '', enfocar: '', aviso: null, arch: archNada(), mas: null });
+const FZ_NADA = () => ({ unir: null, lista: null, reales: [], pagos: [], fallaPagos: '', rechazo: null, msgPago: '', enlacePago: '', empresas: [], falla: '', abierta: null, renglones: null, fallaDetalle: '', categorias: [], form: fzFormVacio(), editando: null, nueva: null, datos: null, msgDatos: '', enlace: '', msg: '', msgForm: '', msgAccion: '', enfocar: '', aviso: null, arch: archNada(), mas: null });
 const fz = { turno: 0, turnoDetalle: 0, ocupado: false, ...FZ_NADA() };
 const fzActual = () => fz.lista?.find(f => f.id === fz.abierta) || null;
 const fzEmpresa = (id) => fz.empresas.find(e => e.id === id);
@@ -9631,7 +9631,6 @@ async function fzGuardarDatos(ev) {
   }, 'msgDatos');
 }
 // la semanal la crea y la cierra el panel por sus fechas: no se tocan
-const fzSemanal = (f) => !!fzEmpresa(f.empresa_id)?.opciones_panel?.includes('pago_semanal');
 function fzDatosHtml(f) {
   if (f.pagada || f.cerrada_en) return '';
   const d = fz.datos;
@@ -9889,11 +9888,70 @@ async function fzCobrada(id) {
     if (!fz.abierta && !fz.nueva && !fz.ocupado && fz.lista) fzPintar();
   }, 2600);
 }
+/* Unir varias facturas sin pagar de una misma empresa en una sola. La base de datos revisa las reglas (admin_unir_facturas) */
+const fzSemanal = (f) => !!fzEmpresa(f.empresa_id)?.opciones_panel?.includes('pago_semanal');
+// Por empresa, las facturas que se pueden unir: sin pagar, abiertas y de las que no son semanales. Solo si hay dos o más
+function fzUnibles() {
+  const r = new Map();
+  (fz.lista || []).filter(f => !f.pagada && !f.cerrada_en && !fzSemanal(f)).sort((a, b) => String(a.desde).localeCompare(String(b.desde)))
+    .forEach(f => r.set(f.empresa_id, [...(r.get(f.empresa_id) || []), f]));
+  return new Map([...r].filter(([, l]) => l.length > 1));
+}
+function fzUnir(empresa) {
+  if (fz.ocupado) return;
+  const u = fzUnibles(), id = u.has(empresa) ? empresa : u.keys().next().value;
+  if (!id) return;
+  fz.unir = { empresa: id, ids: u.get(id).map(f => f.id) }; fz.msg = ''; fzPintar();
+}
+function fzUnirCancelar() { if (fz.ocupado) return; fz.unir = null; fz.msg = ''; fzPintar(); }
+function fzUnirMarcar(id, si) {
+  if (fz.ocupado || !fz.unir) return;
+  fz.unir.ids = fz.unir.ids.filter(x => x !== id).concat(si ? [id] : []); fz.msg = ''; fzPintar();
+}
+// Cómo quedaría la factura unida
+function fzUnirQueda(lista) {
+  return { n: lista.length, desde: lista.map(f => f.desde).sort()[0], hasta: lista.map(f => f.hasta).sort().pop(),
+    total: round2(lista.reduce((t, f) => t + Number(f.monto_usd || 0), 0)),
+    aparece: lista.some(f => f.visible_cliente) && lista.some(f => !f.visible_cliente) };
+}
+function fzUnirHtml() {
+  const u = fzUnibles(), lista = u.get(fz.unir.empresa);
+  if (!lista) return '';
+  const marcadas = lista.filter(f => fz.unir.ids.includes(f.id)), q = marcadas.length > 1 ? fzUnirQueda(marcadas) : null, no = fz.ocupado ? 'disabled' : '';
+  return `<div class="space-y-3 max-w-xl">
+    <h4 class="font-semibold text-white">Unir facturas</h4>
+    ${u.size > 1 ? `<label class="block text-base sm:text-sm text-slate-300">Empresa<select class="${FZ_CAMPO}" onchange="fzUnir(this.value)" ${no}>${[...u.keys()].map(id => `<option value="${esc(id)}" ${id === fz.unir.empresa ? 'selected' : ''}>${esc(fzNombre(id))}</option>`).join('')}</select></label>`
+      : `<p class="text-base sm:text-sm text-slate-300">${esc(fzNombre(fz.unir.empresa))}</p>`}
+    <div>${lista.map(f => `<label class="flex items-center gap-3 min-h-[44px] text-base sm:text-sm text-slate-200"><input type="checkbox" class="w-5 h-5 shrink-0" ${fz.unir.ids.includes(f.id) ? 'checked' : ''} onchange="fzUnirMarcar('${esc(f.id)}', this.checked)" ${no}><span class="min-w-0 flex-1 break-words">${f.numero ? 'N.º ' + esc(f.numero) + ', ' : ''}${esc(fzPeriodoTxt(f))}</span><span class="shrink-0">${usd(f.monto_usd)}</span></label>`).join('')}</div>
+    <p class="text-base sm:text-sm ${q ? 'text-white' : 'text-slate-400'}">${q ? esc('Quedará una sola factura ' + fzPeriodoTxt(q) + ' por ' + usd(q.total) + '.') : 'Marca al menos dos.'}</p>
+    ${q?.aparece ? '<p class="text-base sm:text-sm text-amber-300">Una de ellas está oculta: la factura unida la verá la empresa.</p>' : ''}
+    <p role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(fz.msg)}</p>
+    <div class="flex flex-wrap gap-2"><button type="button" class="${FZ_AZUL}" onclick="fzUnirHacer()" ${!q || fz.ocupado ? 'disabled' : ''}>Unir</button>${fzBoton(FZ_GRIS, 'fzUnirCancelar()', 'Cancelar')}</div>
+  </div>`;
+}
+async function fzUnirHacer() {
+  if (fz.ocupado || !fz.unir) return;
+  const emp = fz.unir.empresa, marcadas = (fzUnibles().get(emp) || []).filter(f => fz.unir.ids.includes(f.id));
+  if (marcadas.length < 2) return;
+  const q = fzUnirQueda(marcadas);
+  if (!await preguntar('¿Unir ' + q.n + ' facturas de ' + fzNombre(emp) + ' en una sola ' + fzPeriodoTxt(q) + ' por ' + usd(q.total) + '?' + (q.aparece ? ' La empresa la verá.' : '') + ' No se puede deshacer.', 'Unir facturas', true)) return;
+  await fzHacer(async () => {
+    const ids = marcadas.map(f => f.id);
+    const { data, error } = await db.rpc('admin_unir_facturas', { p_ids: ids });
+    if (error) throw error;
+    fz.lista = fz.lista.filter(f => f.id === data.id || !ids.includes(f.id));
+    fz.unir = null;
+    await fzRefrescar(data.id);
+    fz.msg = fz.msg || 'Listo: quedó una sola factura de ' + fzNombre(emp) + ' por ' + usd(data.total) + '.';
+    vsCargar();
+  });
+}
 function fzListadoHtml() {
   if (fz.nueva) return fzNuevaHtml();
+  if (fz.unir && fzUnibles().has(fz.unir.empresa)) return fzUnirHtml();
   const orden = [...fz.lista].sort((a, b) => String(b.desde).localeCompare(String(a.desde)));
   const porCobrar = orden.filter(f => !f.pagada || f.id === fzRecien?.id);
-  return fzBoton(FZ_AZUL, 'fzNueva()', 'Hacer una factura')
+  return `<div class="flex flex-wrap gap-2">${fzBoton(FZ_AZUL, 'fzNueva()', 'Hacer una factura')}${fzUnibles().size ? fzBoton(FZ_GRIS, 'fzUnir()', 'Unir facturas') : ''}</div>`
     + `<p role="status" class="text-base sm:text-sm text-amber-300 break-words empty:hidden">${esc(fz.msg)}</p>` + avisoArchivoHtml('fz-aviso', fz.aviso, 'fzVerArchivadas()')
     + (porCobrar.length ? `<div class="peaje">${porCobrar.map(fzCanalHtml).join('')}</div>`
       : '<p class="text-base sm:text-sm text-slate-400">No hay facturas por cobrar.</p>')
@@ -11023,6 +11081,7 @@ const AYUDA_ADMIN = [
     ['Decir que una empresa no trabaja unos días', ['Abre «Panel de cada empresa» y elige la empresa.', 'Pon «Pausa desde» y «Pausa hasta», y guarda.'], 'empresas', 'vacaciones feriado navidad pausa'],
   ]],
   ['Cobrar', [
+    ['Unir dos facturas de la misma empresa', ['Toca «Unir facturas». Sale cuando una empresa tiene dos o más sin pagar.', 'Deja marcadas las que quieras juntar, toca «Unir» y confirma. Queda una sola con todos sus viajes; no se puede deshacer.', 'No se unen las semanales, las pagadas, las cerradas ni dos con base fija de quincenas distintas.'], 'facturas', 'juntar combinar fusionar sumar factura'],
     ['Crear la factura de una empresa', ['Toca «Hacer una factura».', 'Elige la empresa y las fechas. Los extras terminados se suman desde «Viajes por sumar».'], 'facturas', 'nueva cobro recibo'],
     ['Cambiar las fechas, la base o el número de una factura', ['Abre la factura.', 'Toca «Cambiar fechas, base o número». Si está cerrada, primero toca «Abrir para cambiarla».'], 'facturas', 'alargar periodo extender'],
     ['Agregar o quitar un viaje de una factura', ['Abre la factura.', 'Usa «Agregar viaje», o «Editar» y «Borrar» en cada línea.'], 'facturas', 'renglon monto corregir'],
