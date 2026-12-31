@@ -435,19 +435,78 @@
     #factura-chofer > summary:hover { background: var(--verde-osc); }
     #factura-chofer > summary .flecha::after { color: #fff; }
     .tar-cola [data-como] { padding: 1rem 1.25rem 0; }
+    #hoy-saldo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: .75rem 1.25rem 0; background: #fff; border: 1px solid #dfe3e0; border-radius: 16px; overflow: hidden; font-variant-numeric: tabular-nums; }
+    #hoy-saldo > :is(button, p) { display: flex; flex-direction: column; justify-content: space-between; gap: .25rem; min-height: 72px; min-width: 0; padding: .75rem; text-align: left; margin: 0; }
+    #hoy-saldo span { font-size: .875rem; line-height: 1.25; color: #46535B; }
+    #hoy-saldo b { font-size: clamp(1.0625rem, 4.6vw, 1.875rem); font-weight: 800; color: #14201A; white-space: nowrap; }
+    #hoy-saldo button:hover { background: #f2f6f3; }
+    #hoy-saldo button:focus-visible { outline: 3px solid #0F5A33; outline-offset: -3px; }
+    #hoy-saldo button + button { border-left: 1px solid #dfe3e0; }
+    #hoy-saldo p { background: #0F5A33; }
+    #hoy-saldo p span { color: #fff; }
+    #hoy-saldo p b { color: #ffc629; }
+    #hoy-saldo small { grid-column: 1 / -1; padding: .5rem .75rem; border-top: 1px solid #dfe3e0; font-size: .8125rem; color: #46535B; }
+    #hoy-mapa-caja, #hoy-plata, #hoy-crece, #hoy-acciones { display: none; }
     @media screen and (min-width: 1024px) {
-      .tar-volver { display: none; }
       /* Hoy: la columna de la lista va pegada al menú, a todo el alto y con su propio desplazamiento */
       body:has(#vista-app:not(.hidden) > #vista-admin:not(.hidden) > #p-inicio:not(.hidden)) main { padding: 0 !important; max-width: none !important; }
       body:has(#vista-app:not(.hidden) > #vista-admin:not(.hidden) > #p-inicio:not(.hidden)) #vista-app > :first-child { display: none; }
       body:has(#vista-app:not(.hidden) > #vista-admin:not(.hidden) > #p-inicio:not(.hidden)) :is(#vista-admin, #vista-admin > *) { margin-top: 0 !important; }
       #vista-admin > #p-inicio, #vista-app > #vista-admin:has(> #p-inicio:not(.hidden)) { margin-top: 0 !important; }
-      .tar-cola { position: sticky; top: 0; height: 100vh; overflow-y: auto; border-right: 1px solid var(--linea); }
-      .tar-det { padding: 1.75rem 2.5rem 3rem; max-width: 62rem; scroll-margin-top: 0; }
-      #tar-fecha { display: block; }
-      #via-frase { padding: .1rem 2.5rem 1.25rem; }
-      #via-dia { display: inline; }
-      #rutas-aviso { padding: .75rem 2.5rem !important; }
+      /* Hoy: la carretera arriba, debajo lo que pasa (mapa y lista) y al final el dinero. Al tocar un punto, su detalle ocupa el sitio */
+      #p-inicio .tar { display: block; }
+      #p-inicio .tar.ver .tar-cola, #p-inicio .tar:not(.ver) .tar-det { display: none; }
+      #p-inicio .tar-det { padding: 1.5rem 2rem 3rem; max-width: 62rem; scroll-margin-top: 0; }
+      #p-inicio .tar-volver { display: inline-flex; align-items: center; }
+      #via { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 1.5rem; }
+      .via-pista { grid-column: 1 / -1; grid-row: 1; }
+      #via-frase { grid-column: 1; grid-row: 2; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1rem; padding: 1.25rem 0 0 2rem; }
+      #via-dia { display: inline; font-size: 1rem; color: var(--tinta-2, #55605c); }
+      #via-resumen { order: -1; font-size: 1.75rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.2; }
+      #hoy-acciones { grid-column: 2; grid-row: 2; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .6rem; padding: 1.25rem 2rem 0 0; }
+      body #vista-admin #hoy-acciones .senal { min-height: 48px; border: 0; box-shadow: none; outline-offset: 2px; border-radius: 10px; }
+      body #vista-admin #hoy-acciones .senal.clara { background: #dcede3; color: #0F5A33; }
+      #p-inicio .tar-cola { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 1.5rem; padding: 1.5rem 2rem 2.5rem; align-items: start; }
+      .tar-cola > :is(#hoy-saldo, #hoy-plata, .hoy-mas, [data-como]) { grid-column: 1 / -1; }
+      #hoy-saldo { margin: 0; grid-row: 1; }
+      #hoy-saldo > :is(button, p) { padding: 1rem 1.5rem; }
+      #hoy-mapa-caja { display: block; position: relative; }
+      #hoy-mapa-caja { grid-column: 1; grid-row: 2; height: 440px; }
+      #p-inicio .hoy-lista { grid-column: 2; grid-row: 2 / span 2; }
+      #hoy-crece { grid-column: 1; grid-row: 3; }
+      #hoy-crec .crec { grid-template-columns: minmax(0, 1fr); }
+      #hoy-mapa { position: absolute; inset: 0; border-radius: 16px; z-index: 0; }
+      #hoy-mapa-nota { position: absolute; left: 12px; bottom: 12px; z-index: 500; background: #fff; border-radius: 8px; padding: .4rem .75rem; font-size: .875rem; box-shadow: 0 1px 4px rgb(0 0 0 / .2); }
+      #hoy-mapa-nota:empty { display: none; }
+      .hoy-lista { display: flex; flex-direction: column; }
+      .hoy-accesos { display: none; }
+      .hoy-lista > [aria-labelledby="rh-titulo"] { order: -1; }
+      #p-inicio .hoy-lista .tar-grupo { padding: .9rem .25rem .4rem; }
+      #p-inicio .hoy-lista > [aria-labelledby="rh-titulo"] .tar-grupo { padding-top: 0; }
+      .hoy-lista :is(.tar-it, li.px-4) { padding-inline: .25rem; }
+      .hoy-lista #rh-resumen { padding-inline: .25rem; }
+      #hoy-plata { display: grid; grid-template-columns: 330px minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+      #hoy-plata h3 { font-size: 1.125rem; font-weight: 800; }
+      .hoy-queda { background: #0F5A33; color: #fff; border-radius: 16px; padding: 1.25rem 1.5rem; }
+      #vista-admin .hoy-queda :is(h3, p, span, button) { color: #fff; }
+      #vista-admin .hoy-queda #hoy-queda-monto { color: #ffc629; font-size: 3rem; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; margin: .25rem 0 .5rem; }
+      #hoy-queda-cuando { font-size: .875rem; opacity: .85; }
+      .hoy-queda .queda-empresas { border-color: rgb(255 255 255 / .25); }
+      .hoy-queda button { min-height: 44px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+      .hoy-cuentas li { display: flex; justify-content: space-between; gap: 1rem; padding: .6rem 0; border-top: 1px solid var(--linea); }
+      .hoy-cuentas li span:first-child { min-width: 0; overflow-wrap: anywhere; }
+      .hoy-cuentas li span:last-child { white-space: nowrap; font-weight: 700; font-variant-numeric: tabular-nums; }
+      .hoy-cuentas li.total { border-top: 2px solid var(--tinta); font-weight: 800; }
+      .hoy-cuentas li:first-child { margin-top: .5rem; }
+      .hoy-vacio { padding: .6rem 0; color: var(--tinta-2, #55605c); }
+      #hoy-plata .hoy-ir { min-height: 44px; margin-top: .5rem; padding: .5rem 1rem; border-radius: 10px; background: #dcede3; color: #0F5A33; font-weight: 700; }
+      .hoy-mas .tar-grupo { padding-inline: 0 !important; }
+      .hoy-mas ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1.5rem; }
+      .hoy-mas li:has([data-clave="quincena"]) { display: none; }
+      .hoy-mas .tar-it { padding-inline: .25rem; }
+      #hoy-crece { display: block; background: #fff; border: 1px solid var(--linea); border-radius: 16px; padding: 1.25rem 1.5rem; }
+      #hoy-crece:has(#hoy-crec:empty) { display: none; }
+      #rutas-aviso { padding: .75rem 2rem !important; }
     }
     #rutas-aviso:empty + #via, #via + #tar { margin-top: 0 !important; }
     @media (min-width: 1024px) and (max-width: 1279px) { .tar { --lista: 20rem; } .tar-det { padding-inline: 1.5rem; } }
@@ -787,10 +846,19 @@
               <div id="via-marcas" aria-hidden="true"></div>
               <ul id="via-lista"></ul>
             </div>
+            <div id="hoy-acciones" role="group" aria-label="Accesos"></div>
           </section>
           <div id="tar" class="tar">
             <div class="tar-cola">
-              <section aria-labelledby="ha-titulo">
+              <section id="hoy-saldo" aria-label="Lo que te deben y lo que debes">
+                <button type="button" onclick="irAFactura()"><span>Te deben</span><b id="hoy-deben">—</b></button>
+                <button type="button" onclick="mostrar('pagos')"><span>Debes a los choferes</span><b id="hoy-debes">—</b></button>
+                <p><span id="hoy-saldo-t">Te quedaría</span><b id="hoy-saldo-monto">—</b></p>
+                <small id="hoy-saldo-nota">Cuenta las facturas sin cobrar y los pagos guardados sin pagar.</small>
+              </section>
+              <section id="hoy-mapa-caja" aria-label="Carros en el mapa"><div id="hoy-mapa"></div><p id="hoy-mapa-nota" role="status"></p></section>
+              <div class="hoy-lista">
+              <section aria-labelledby="ha-titulo" class="hoy-accesos">
                 <h3 id="ha-titulo" class="tar-grupo">¿Qué quieres hacer?</h3>
                 <div id="a-accesos" class="accesos" role="group" aria-label="Accesos"></div>
               </section>
@@ -807,7 +875,22 @@
                 <h3 id="pj-titulo" class="tar-grupo">Próxima jornada</h3>
                 <ul id="pj-lista"><li class="px-4 py-4 text-slate-400"><span class="esq">Cargando…</span></li></ul>
               </section>
-              <section aria-labelledby="qn-titulo">
+              </div>
+              <div id="hoy-plata">
+                <section class="hoy-queda" aria-label="Te queda esta quincena">
+                  <h3>Te queda esta quincena</h3>
+                  <p id="hoy-queda-cuando"></p>
+                  <p id="hoy-queda-monto">—</p>
+                  <ul id="hoy-queda-empresas" class="queda-empresas" aria-label="Te queda por empresa"></ul>
+                  <button type="button" data-clave="quincena" onclick="elegirPunto(this.dataset.clave)">Ver la cuenta completa</button>
+                </section>
+                <section aria-labelledby="hoy-cobrar-t"><h3 id="hoy-cobrar-t">Por cobrar</h3><div id="hoy-cobrar"></div>
+                  <button type="button" class="hoy-ir" onclick="irAFactura()">Cobrarle a una empresa</button></section>
+                <section aria-labelledby="hoy-pagar-t"><h3 id="hoy-pagar-t">Por pagar</h3><div id="hoy-pagar"></div>
+                  <button type="button" class="hoy-ir" onclick="mostrar('pagos')">Pagarle a un chofer</button></section>
+              </div>
+              <section id="hoy-crece" aria-label="Cómo va el negocio"><div id="hoy-crec"></div></section>
+              <section aria-labelledby="qn-titulo" class="hoy-mas">
                 <h3 id="qn-titulo" class="tar-grupo">La quincena</h3>
                 <ul>
                   <li><button type="button" class="tar-it" data-clave="quincena" onclick="elegirPunto(this.dataset.clave)"><span class="tar-t">Te queda esta quincena</span><span id="qn-monto" class="tar-l">—</span></button></li>
@@ -2344,7 +2427,7 @@ const COMO_USAR = {
   'c-extra': ['Escribe la fecha, de dónde salen y a dónde van.', 'Toca «Enviar solicitud».', 'Aquí mismo verás la respuesta.'],
   'c-avisos': ['Elige qué quieres avisar.', 'Marca a las personas o escribe qué pasó.', 'Toca «Enviar aviso».'],
   'c-avisos-sin': ['Escribe qué pasó.', 'Toca «Enviar aviso».', 'Aquí mismo verás la respuesta.'],
-  'a-inicio': ['Arriba ves la carretera de hoy: toca una camioneta para verla en el mapa.', 'Toca un botón verde para cargar un extra, armar la tarde, cobrar o pagar.', 'Mira «Falta hacer» y toca un punto para resolverlo.'],
+  'a-inicio': ['Arriba ves la carretera de hoy: toca una camioneta para verla en el mapa.', 'Los botones de arriba hacen lo más urgente, cargan un extra o arman la tarde. Ahí ves también lo que te deben, lo que debes y lo que te quedaría.', 'Mira «Falta hacer» y toca un punto para resolverlo.'],
   'a-tarde': ['Elige el turno y el chofer.', 'Toca los pasajeros que van.', 'Guarda: el chofer recibe un aviso.'],
   'a-pagos': ['En «Cobrar» haces las facturas de las empresas; en «Pagar», los pagos a los choferes.', 'Revisa los montos antes de guardar.', 'Cuando el dinero se mueva, márcalo como pagado.'],
 };
@@ -2535,7 +2618,7 @@ function insigniaRutaHoyA(r) {
 let prItems = [], prCargado = false, prFallo = false, rhFilas = [], rhFallo = false;
 let pj = { data: null, error: null }, pjTurno = 0;   // próxima jornada: si una recarga falla se conserva el último dato
 // clave: punto elegido · auto: falta elegir solo el primero · bloque y marca: sección prestada al detalle y su sitio
-const tar = { clave: '', dentro: false, auto: false, bloque: null, marca: null, pintado: {} };
+const tar = { clave: '', dentro: false, bloque: null, marca: null, pintado: {} };
 // Estos puntos se resuelven ahí mismo, con la misma sección (se mueve, no se copia)
 const ALOJABLES = {
   solicitudes: ['p-solicitudes', () => cargarSolicitudes()],
@@ -2660,7 +2743,6 @@ function marcarElegido() {
   });
 }
 function elegirPunto(clave, delUsuario = true) {
-  if (delUsuario) tar.auto = false;
   if (clave !== tar.clave) {
     rzLimpiar();
     soltarBloque();
@@ -2683,7 +2765,7 @@ function volverTareas() {
   const antes = tar.clave;
   rzLimpiar();
   soltarBloque();
-  tar.clave = ''; tar.auto = false;
+  tar.clave = '';
   $('tar').classList.remove('ver');
   pintarDetalle();
   marcarElegido();
@@ -2692,23 +2774,70 @@ function volverTareas() {
 }
 function tareasEntrar() {
   if (tar.dentro) return pintarDetalle();   // se repintó la misma sección: se conserva lo elegido
-  tar.dentro = true; tar.auto = enAncho(); tar.clave = '';
+  tar.dentro = true; tar.clave = '';
   viaVistos.clear();   // en cada entrada las camionetas vuelven a rodar
   $('tar').classList.remove('ver');
   pintarDetalle();
   marcarElegido();
 }
 // Si la pantalla se ensancha y no hay punto elegido, se elige el primero
+// El botón verde es lo primero que falta; los otros dos están siempre
+function pintarHoyAcciones() {
+  const x = prItems[0], boton = (clase, accion, texto) => `<button type="button" class="senal${clase}" onclick="${accion}">${texto}</button>`;
+  pintarSi('hoy-acciones', (x?.b ? `<button type="button" class="senal" data-clave="${esc(x.clave)}" onclick="elegirPunto(this.dataset.clave)">${esc(x.b)}</button>` : '')
+    + boton(' clara', 'cargarExtra()', 'Cargar un extra') + boton(' clara', 'armarTarde()', 'Armar la ruta de la tarde'));
+}
+let hoyMapa = null, hoyCarros = {};
+// El mapa de Hoy se refresca con el mismo reloj de un minuto de la pantalla; solo en computadora
+async function cargarMapaHoy() {
+  if (!enAncho() || typeof L === 'undefined' || !$('hoy-mapa').offsetParent) return;
+  if (!hoyMapa) hoyMapa = crearMapa('hoy-mapa', false);
+  const sesion = sesionAdmin;
+  const { data, error } = await db.from('ubicaciones_vivas').select('conductor_id, lat, lng, rumbo, actualizado_en, conductores(nombre)')
+    .gte('actualizado_en', new Date(Date.now() - 30 * 60000).toISOString());
+  if (sesion !== sesionAdmin) return;
+  if (error) { $('hoy-mapa-nota').textContent = 'No se pudo leer dónde van los carros.'; return; }
+  const vistos = new Set();
+  (data || []).forEach(u => {
+    if (u.lat == null || u.lng == null) return;
+    vistos.add(String(u.conductor_id));
+    hoyCarros[u.conductor_id] = actualizarCarro(hoyMapa.mapa, hoyCarros[u.conductor_id], [u.lat, u.lng], Date.now() - new Date(u.actualizado_en).getTime() < 120000,
+      u.rumbo, esc(u.conductores?.nombre || 'Chofer') + ' · ' + hace(u.actualizado_en));
+  });
+  Object.keys(hoyCarros).forEach(id => { if (!vistos.has(id)) { hoyCarros[id].remove(); delete hoyCarros[id]; } });
+  $('hoy-mapa-nota').textContent = vistos.size ? '' : 'Ningún carro está compartiendo su ubicación ahora.';
+  const puntos = Object.values(hoyCarros).map(m => m.getLatLng());
+  if (puntos.length && !hoyMapa.encuadrado) { hoyMapa.encuadrado = true; hoyMapa.mapa.fitBounds(L.latLngBounds(puntos).pad(.3), { maxZoom: 14 }); }
+}
+// Lista corta de dinero por nombre, con su total
+function pintarSaldo(deben, debes, recibes = deben) {
+  const queda = recibes === null || debes === null ? null : Math.round((recibes - debes) * 100) / 100;
+  $('hoy-saldo-nota').textContent = 'Cuenta las facturas sin cobrar y los pagos guardados sin pagar.'
+    + (deben !== null && Math.abs(deben - recibes) >= .01 ? ' Al cambiar los bolívares recibes ' + usd(recibes) + ', y «Te quedaría» usa esa cifra.' : '');
+  $('hoy-deben').textContent = deben === null ? '—' : usd(deben);
+  $('hoy-debes').textContent = debes === null ? '—' : usd(debes);
+  $('hoy-saldo-t').textContent = queda < 0 ? 'Te faltaría' : 'Te quedaría';
+  $('hoy-saldo-monto').textContent = queda === null ? '—' : usd(Math.abs(queda));
+}
+function hoyCuentas(filas, error, vacio) {
+  if (error) return '<p class="hoy-vacio">No se pudo cargar. Recarga la página.</p>';
+  const suma = new Map();
+  filas.forEach(([nombre, monto]) => suma.set(nombre, (suma.get(nombre) || 0) + monto));
+  const lista = [...suma].filter(x => x[1]).sort((a, b) => b[1] - a[1]);
+  if (!lista.length) return `<p class="hoy-vacio">${vacio}</p>`;
+  return '<ul class="hoy-cuentas">' + lista.map(([n, m]) => `<li><span>${esc(n)}</span><span>${usd(m)}</span></li>`).join('')
+    + `<li class="total"><span>Total</span><span>${usd(lista.reduce((t, x) => t + x[1], 0))}</span></li></ul>`;
+}
 function alEnsanchar(ancha) {
-  if (!ancha || !tar.dentro || tar.clave) return;
-  if (!prCargado) { tar.auto = true; return; }
-  elegirPunto(prItems[0]?.clave || 'quincena', false);
+  if (!ancha || !tar.dentro) return;
+  cargarMapaHoy();
+  graficaCargar('hoy');
 }
 window.matchMedia('(min-width: 1024px)').addEventListener('change', (e) => alEnsanchar(e.matches));
 function tareasSalir() {
   rzLimpiar();
   soltarBloque();
-  tar.dentro = tar.auto = false; tar.clave = '';
+  tar.dentro = false; tar.clave = '';
   $('tar').classList.remove('ver');
   pintarDetalle();
   marcarElegido();
@@ -2883,8 +3012,8 @@ async function cargarPorResolver() {
   pintarPendientes(items.map(x => `<li><button type="button" class="tar-it" data-clave="${esc(x.clave)}" onclick="elegirPunto(this.dataset.clave)"><span class="rombo" aria-hidden="true"><i>!</i></span><span class="pr-txt"><span class="tar-t text-slate-100">${esc(x.t)}</span><span class="tar-l text-xs text-slate-400">${esc(x.d)}</span></span></button></li>`).join('')
     + (fallo ? '<li class="px-4 py-3 text-rose-400">No se pudo revisar todo. Puede faltar algo en esta lista; recarga la página.</li>'
       : items.length ? '' : '<li class="px-4 py-4 text-slate-400">Nada pendiente.</li>'), items.map(x => x.clave));
-  if (tar.auto) { tar.auto = false; elegirPunto(items[0]?.clave || 'quincena', false); }   // una vez por entrada
-  else if (tar.dentro) { pintarDetalle(); marcarElegido(); }
+  if (tar.dentro) { pintarDetalle(); marcarElegido(); }
+  pintarHoyAcciones();
 }
 
 // Un pendiente resuelto sale deslizándose y después se repinta la lista
@@ -3962,13 +4091,16 @@ async function cargarInicio() {
   const sesion = sesionAdmin;
   tareasEntrar();
   pintarVia();             // saludo y carretera al momento, con lo último que se leyó
+  pintarHoyAcciones();
+  cargarMapaHoy();
+  if (enAncho()) graficaCargar('hoy');   // sin await: no frena el resto
   cargarRutasHoyAdmin();   // sin await: no frena las tarjetas
   cargarExtrasEnCurso();
   cargarPuntualidad();     // solo al abrir el Inicio, no cada minuto
   cargarCalificaciones();
   cargarRutasSinSalida();
   clearInterval(relojRutasHoy);
-  relojRutasHoy = setInterval(() => { if (actual === 'inicio' && !document.hidden && !$('vista-admin').classList.contains('hidden')) { pintarVia(); cargarRutasHoyAdmin(); cargarExtrasEnCurso(); cargarRutasSinSalida(); cargarPorResolver(); cargarJornada(); } }, 60000);
+  relojRutasHoy = setInterval(() => { if (actual === 'inicio' && !document.hidden && !$('vista-admin').classList.contains('hidden')) { pintarVia(); cargarRutasHoyAdmin(); cargarExtrasEnCurso(); cargarRutasSinSalida(); cargarPorResolver(); cargarJornada(); cargarMapaHoy(); } }, 60000);
   cargarPorResolver();
   cargarJornada();
   const desde = inicioSemana();
@@ -3990,7 +4122,7 @@ async function cargarInicio() {
     db.from('viajes').select('id, fecha, fecha_pago, pago_resuelto, empresa_id, conductor_id, monto_cobro_usd, monto_pago_conductor_usd, es_viaje_extra, adicional_de, empresas(nombre), solicitudes(servicio_fijo_id)').eq('estado', 'Completado')
       .or(`and(fecha.gte.${qIni},fecha.lte.${qHasta}),and(fecha_pago.gte.${qIni},fecha_pago.lte.${qHasta})`),
     db.from('gastos_operativos').select('monto_usd, empresa_id').gte('fecha', qIni).lte('fecha', qHasta),
-    db.from('facturas_conductores').select('neto_usd, costo_real_usd').eq('pagada', false),
+    db.from('facturas_conductores').select('neto_usd, costo_real_usd, conductores(nombre)').eq('pagada', false),
     db.from('empresas').select('id, nombre, tarifa_base_mensual_usd, activa, forma_pago, opciones_panel'),
     db.from('conductores').select('id, base_botinfy_usd').eq('activo', true),
     db.rpc('admin_dias_no_trabajados'),
@@ -4031,6 +4163,17 @@ async function cargarInicio() {
   const vsExtra = vs(nExtra(v), nExtra(vAnt), n => String(n));   // sin las rutas diarias
   $('qn-monto').textContent = margenMal ? '—' : (margenQ < 0 ? '−' : '') + usd(Math.abs(margenQ));
   menuMonto = margenMal ? '' : $('qn-monto').textContent; pintarQueda();
+  $('hoy-queda-monto').textContent = $('qn-monto').textContent;
+  $('hoy-queda-cuando').textContent = c.titulo + ' · día ' + c.diaN + ' de ' + c.diasTotal;
+  $('hoy-queda-empresas').innerHTML = margenMal ? '' : (c.quedaEmpresas || []).map(x => `<li><span>${esc(x.nombre)}</span><span>${(x.monto < 0 ? '−' : '') + usd(Math.abs(x.monto))}</span></li>`).join('');
+  $('hoy-pagar').innerHTML = hoyCuentas((a.data || []).map(x => [x.conductores?.nombre || 'Chofer', costoPago(x)]), a.error, 'No debes pagos guardados.');
+  const porCobrar = await db.from('facturas_empresas').select('id, empresa_id, monto_usd').eq('pagada', false).eq('visible_cliente', true);   // los borradores no cuentan
+  if (sesion !== sesionAdmin) return;
+  const nombres = new Map((emps.data || []).map(e => [e.id, e.nombre]));
+  const reales = new Map((fr.data || []).map(r => [r.factura_id, r.real_usd]));   // lo que de verdad entra al cambiar bolívares
+  const sumar = (monto) => porCobrar.error ? null : (porCobrar.data || []).reduce((t, f) => t + Number(monto(f)), 0);
+  pintarSaldo(sumar(f => f.monto_usd), a.error ? null : adel, sumar(f => reales.get(f.id) ?? f.monto_usd));
+  $('hoy-cobrar').innerHTML = hoyCuentas((porCobrar.data || []).map(f => [nombres.get(f.empresa_id) || 'Empresa', Number(f.monto_usd)]), porCobrar.error || emps.error, 'Ninguna factura por cobrar.');
   const fila = (titulo, signo, monto, detalle, destino) => `<button type="button" class="cuenta" onclick="mostrar('${destino}')">
       <span><b>${titulo}</b>${detalle ? '<small>' + esc(detalle) + '</small>' : ''}</span><span class="monto">${monto === null ? '—' : signo + usd(monto)}</span></button>`;
   $('kpis').innerHTML = `<div class="cuentas">
@@ -12100,9 +12243,10 @@ function ganHtml(c) {
     <p class="text-base sm:text-xs text-slate-400">Sale de las facturas y pagos que están guardados y de los gastos operativos.</p>`;
 }
 
-const gan = { turno: 0, grafica: 0, crec: 0 };
+const gan = { turno: 0, grafica: 0, crec: 0, hoy: 0 };
 function ganLimpiar() {
-  gan.turno++; gan.grafica++; gan.crec++; $('crec-cuerpo').innerHTML = ''; $('gan-desde').value = ''; $('gan-hasta').value = ''; $('gan-cuerpo').innerHTML = ''; $('gan-grafica-cuerpo').innerHTML = ''; $('gan-bloque').open = false;
+  gan.turno++; gan.grafica++; gan.crec++; gan.hoy++; ['hoy-deben', 'hoy-debes', 'hoy-saldo-monto'].forEach(id => $(id).textContent = '—'); $('crec-cuerpo').innerHTML = ''; ['hoy-crec', 'hoy-queda-empresas', 'hoy-cobrar', 'hoy-pagar', 'hoy-queda-cuando'].forEach(id => $(id).innerHTML = ''); $('hoy-queda-monto').textContent = '—';
+  Object.values(hoyCarros).forEach(m => m.remove()); hoyCarros = {}; $('gan-desde').value = ''; $('gan-hasta').value = ''; $('gan-cuerpo').innerHTML = ''; $('gan-grafica-cuerpo').innerHTML = ''; $('gan-bloque').open = false;
 }
 function ganRefrescar() { if ($('gan-bloque').open) { ganCargar(); graficaCargar(); } }
 // La base entrega un tope de filas por consulta: se pide por tramos hasta que uno llegue vacío
@@ -12117,8 +12261,8 @@ async function todasLasFilas(consulta) {
 }
 // 'grafica': la del bloque desplegable. 'crec': las líneas de arriba, las dos en «Cómo va el negocio»
 async function graficaCargar(cual = 'grafica') {
-  const turno = ++gan[cual], dia = hoy(), caja = $(cual === 'crec' ? 'crec-cuerpo' : 'gan-grafica-cuerpo');
-  if (cual !== 'crec' || !caja.innerHTML) caja.innerHTML = '<p class="text-base sm:text-sm text-slate-400"><span class="esq">Cargando…</span></p>';
+  const turno = ++gan[cual], dia = hoy(), caja = $({ crec: 'crec-cuerpo', hoy: 'hoy-crec', grafica: 'gan-grafica-cuerpo' }[cual]);
+  if (cual === 'grafica' || !caja.innerHTML) caja.innerHTML = '<p class="text-base sm:text-sm text-slate-400"><span class="esq">Cargando…</span></p>';
   let d, personas;
   try {
     const [facturas, reales, pagos] = await Promise.all([
@@ -12150,7 +12294,7 @@ async function graficaCargar(cual = 'grafica') {
     caja.innerHTML = `<p role="alert" class="text-base sm:text-sm text-rose-400">No se pudo cargar la cuenta por quincena.</p><div><button type="button" class="${FZ_GRIS}" onclick="graficaCargar('${cual}')">Reintentar</button></div>`;
     return;
   }
-  if (cual === 'crec') { caja.innerHTML = crecHtml(quincenasGrafica({ hoy: dia, ...d })); return; }
+  if (cual !== 'grafica') { caja.innerHTML = crecHtml(quincenasGrafica({ hoy: dia, ...d })); return; }
   const inicio = quincenaCorte(dia).desde, diaCaracas = (t) => new Date(t).toLocaleDateString('en-CA', { timeZone: 'America/Caracas' });
   const ahora = personas.error ? null : { empresas: d.empresas.data.filter(e => e.activa !== false).length, pasajeros: personas.data.length,
     nuevos: personas.data.filter(x => x.creado_en && diaCaracas(x.creado_en) >= inicio).length };
